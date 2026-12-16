@@ -90,147 +90,112 @@ function addDashboardStyles() {
   document.head.appendChild(style);
 }
 
-function openModule(name) {
-  const module = modules.find(item => item.name === name);
-  if (!module) return;
 
-  document.getElementById("module-panel").innerHTML = `
-    <button class="back-btn" onclick="showHome()">← Dashboard par wapas</button>
-    <h2>${module.icon} ${safe(module.name)}</h2>
-    <p>${safe(module.desc)}</p>
-    <p><b>Agla kaam:</b> Is section ka database connection aur management
-    forms banaye jayenge. Abhi yahan real records add ya edit nahi ho sakte.</p>
-  `;
+async function openModule(moduleName) {
+  const content = document.getElementById("dashboard-content");
 
-  document.getElementById("module-panel").scrollIntoView({
-    behavior: "smooth"
-  });
-}
+  if (moduleName === "Classes") {
+    content.innerHTML = `
+      <h2>Classes Management</h2>
+      <p>Academic Year: 2026-2027</p>
 
-function showHome() {
-  document.getElementById("module-panel").innerHTML = `
-    <h2>Welcome to Principal Dashboard</h2>
-    <p>School management ke liye upar diye gaye section select karein.</p>
-  `;
-}
+      <form id="classForm">
+        <label>Class Name</label>
+        <select id="className" required>
+          <option value="">Select Class</option>
+          ${["Nursery","LKG","UKG","Class 1","Class 2","Class 3","Class 4","Class 5","Class 6","Class 7","Class 8","Class 9","Class 10"].map(c => `<option>${c}</option>`).join("")}
+        </select>
 
-function showDashboard(profile) {
-  addDashboardStyles();
+        <label>Section</label>
+        <input id="sectionName" placeholder="A / B / C / D" required maxlength="5">
 
-  const name = safe(profile.full_name || "Principal");
-  const role = safe(profile.role);
+        <button type="submit">Add Class / Section</button>
+      </form>
 
-  document.body.innerHTML = `
-    <header class="dash-header">
-      <div>
-        <h2>🏫 J L PUBLIC SCHOOL</h2>
-        <p>School Management Portal</p>
-      </div>
-      <button class="logout-btn" onclick="logout()">Logout</button>
-    </header>
+      <div id="classMessage"></div>
+      <div id="classList">Loading classes...</div>
+    `;
 
-    <main class="dash-container">
-      <section class="welcome-box">
-        <h2>Namaste, ${name} ji! 👋</h2>
-        <p>Aapka ${role} dashboard taiyaar hai.</p>
-        <p>Yahan se aap school ke alag-alag sections manage kar sakte hain.</p>
-      </section>
+    const loadClasses = async () => {
+      const { data, error } = await supabase
+        .from("classes")
+        .select("id,class_name,section,is_active")
+        .order("class_name");
 
-      <h2 style="color:#123b70;margin-bottom:16px;">School Management</h2>
+      const list = document.getElementById("classList");
+      if (error) {
+        list.textContent = "Error: " + error.message;
+        return;
+      }
 
-      <section class="dash-grid">
-        ${modules.map(item => `
-          <button class="dash-card"
-            onclick="openModule('${item.name}')">
-            <div class="dash-icon">${item.icon}</div>
-            <h3>${safe(item.name)}</h3>
-            <p>${safe(item.desc)}</p>
+      list.innerHTML = data.map(c => `
+        <div style="padding:10px;border-bottom:1px solid #ddd">
+          <b>${c.class_name} - ${c.section}</b>
+          <span>${c.is_active ? "Active" : "Inactive"}</span>
+          <button onclick="toggleClass('${c.id}',${c.is_active})">
+            ${c.is_active ? "Deactivate" : "Activate"}
           </button>
-        `).join("")}
-      </section>
+        </div>
+      `).join("");
+    };
 
-      <section class="module-panel" id="module-panel">
-        <h2>Welcome to Principal Dashboard</h2>
-        <p>School management ke liye koi section select karein.</p>
-      </section>
-    </main>
+    document.getElementById("classForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const class_name = document.getElementById("className").value;
+      const section = document.getElementById("sectionName").value.trim().toUpperCase();
+      const msg = document.getElementById("classMessage");
+
+      const { data: year, error: yearError } = await supabase
+        .from("academic_years")
+        .select("id")
+        .eq("name", "2026-2027")
+        .single();
+
+      if (yearError) {
+        msg.textContent = yearError.message;
+        return;
+      }
+
+      const { error } = await supabase.from("classes").insert({
+        academic_year_id: year.id,
+        class_name,
+        section,
+        is_active: true
+      });
+
+      msg.textContent = error ? error.message : "Class / Section added successfully!";
+      if (!error) {
+        document.getElementById("classForm").reset();
+        loadClasses();
+      }
+    });
+
+    await loadClasses();
+    return;
+  }
+
+  content.innerHTML = `
+    <h2>${moduleName}</h2>
+    <p>${moduleName} management section.</p>
+    <p>Is module ka working feature agle steps mein banega.</p>
   `;
 }
 
-window.openModule = openModule;
-window.showHome = showHome;
-
-window.logout = async function () {
-  const { error } = await sb.auth.signOut();
-
-  if (error) {
-    alert("Logout nahi hua: " + error.message);
-    return;
-  }
-
-  location.reload();
-};
-
-window.login = async function () {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const selectedRole = document.getElementById("role").value;
-
-  const message = document.getElementById("message");
-
-  if (!email || !password) {
-    message.textContent = "Email aur password bharein.";
-    return;
-  }
-
-  message.textContent = "Login ho raha hai...";
-
-  const { data, error } = await sb.auth.signInWithPassword({
-    email,
-    password
-  });
+async function toggleClass(id, currentStatus) {
+  const { error } = await supabase
+    .from("classes")
+    .update({ is_active: !currentStatus })
+    .eq("id", id);
 
   if (error) {
-    message.textContent = "Login failed: " + error.message;
+    alert(error.message);
     return;
   }
 
-  const { data: profile, error: profileError } = await sb
-    .from("profiles")
-    .select("full_name, role")
-    .eq("user_id", data.user.id)
-    .maybeSingle();
-
-  if (profileError || !profile) {
-    await sb.auth.signOut();
-    message.textContent = "School profile nahi mila.";
-    return;
-  }
-
-  if (profile.role !== selectedRole) {
-    await sb.auth.signOut();
-    message.textContent = "Galat login type select kiya hai.";
-    return;
-  }
-
-  showDashboard(profile);
-};
-
-// Existing login session check
-async function checkSession() {
-  const { data } = await sb.auth.getSession();
-
-  if (!data.session) return;
-
-  const { data: profile, error } = await sb
-    .from("profiles")
-    .select("full_name, role")
-    .eq("user_id", data.session.user.id)
-    .maybeSingle();
-
-  if (!error && profile) {
-    showDashboard(profile);
-  }
+  openModule("Classes");
 }
+
+
 
 checkSession();
