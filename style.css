@@ -1,0 +1,187 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #f3f6fb;
+  color: #263445;
+}
+
+.header {
+  background: #123b70;
+  color: white;
+  padding: 22px 7%;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.logo {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: white;
+  color: #123b70;
+  display: grid;
+  place-items: center;
+  font-size: 25px;
+  font-weight: bold;
+}
+
+.header h1 {
+  font-size: 25px;
+  margin-bottom: 6px;
+}
+
+.header p {
+  font-size: 13px;
+}
+
+.navbar {
+  background: #09294f;
+  padding: 15px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 30px;
+}
+
+.navbar a {
+  color: white;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.navbar a:hover {
+  color: #ffc94d;
+}
+
+.hero {
+  min-height: 400px;
+  background: linear-gradient(135deg, #123b70, #2878b9);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 30px 15px;
+}
+
+.hero h2 {
+  font-size: 36px;
+  margin-bottom: 15px;
+}
+
+.hero p {
+  font-size: 18px;
+  margin-bottom: 25px;
+}
+
+.main-btn {
+  background: #ffc94d;
+  color: #123b70;
+  padding: 13px 25px;
+  border-radius: 7px;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.section {
+  padding: 55px 20px;
+  text-align: center;
+}
+
+.section h2 {
+  color: #123b70;
+  margin-bottom: 22px;
+  font-size: 28px;
+}
+
+.section p {
+  line-height: 1.8;
+}
+
+.login-box {
+  max-width: 400px;
+  margin: auto;
+  background: white;
+  padding: 28px;
+  border-radius: 12px;
+  box-shadow: 0 5px 20px #00000012;
+  text-align: left;
+}
+
+.login-box label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.login-box input,
+.login-box select {
+  width: 100%;
+  padding: 13px;
+  margin-bottom: 15px;
+  border: 1px solid #ccd5e0;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+.login-box button {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  background: #123b70;
+  color: white;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.login-box button:hover {
+  background: #205995;
+}
+
+#message {
+  margin-top: 15px;
+  color: #c0392b;
+  font-size: 14px;
+}
+
+footer {
+  background: #09294f;
+  color: white;
+  padding: 22px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .header {
+    padding: 18px 12px;
+  }
+
+  .header h1 {
+    font-size: 19px;
+  }
+
+  .header p {
+    font-size: 11px;
+  }
+
+  .hero h2 {
+    font-size: 27px;
+  }
+
+  .navbar {
+    gap: 18px;
+  }
+}
