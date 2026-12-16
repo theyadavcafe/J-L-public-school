@@ -199,3 +199,5 @@ async function toggleClass(id, currentStatus) {
 
 
 checkSession();
+window.login = login;
+window.logout = logout;
