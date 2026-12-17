@@ -2690,7 +2690,7 @@ async function openDataModule(moduleName, content) {
       });
     }
     async function loadLedger(){
-      const {data,error}=await sb.from("fee_records").select("id,fee_title,amount,due_date,fee_month,academic_year_id,students(full_name,admission_number),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
+      const {data,error}=await sb.from("fee_records").select("id,fee_title,amount,due_date,fee_month,academic_year_id,students(full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
       if(error)throw error;feeRows=data||[];
       let totalFee=0,totalPaid=0;
       feeRows.forEach(item=>{totalFee+=Number(item.amount||0);totalPaid+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);});
@@ -2707,7 +2707,7 @@ async function openDataModule(moduleName, content) {
         const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid);
         const month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"Older / one-time record";
         const status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";
-        return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(month)+'</b><p>Fee: '+formatAmount(item.amount)+' · Paid: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';
+        return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(month)+'</b>'+(teacher?'<p>Class: '+safe(item.students?.classes?.class_name||"")+' '+safe(item.students?.classes?.section||"")+'</p>':'')+'<p>Fee: '+formatAmount(item.amount)+' · Paid: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';
       }).join("")||"<p>No fee records added yet.</p>";
     }
     await loadLedger();return;
