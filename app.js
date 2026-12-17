@@ -2940,7 +2940,7 @@ async function openDataModule(moduleName, content) {
       });
       document.getElementById("saveResult").addEventListener("click",async()=>{
         const student_id=studentSelect.value,exam_name=document.getElementById("examName").value.trim(),rows=[...subjectRows.querySelectorAll(".result-subject-row")];
-        const entries=rows.map(row=>({subject:row.querySelector(".result-subject").value.trim(),marks_obtained:Number(row.querySelector(".result-obtained").value),max_marks:Number(row.querySelector(".result-maximum").value)})).filter(x=>x.subject||Number.isFinite(x.marks_obtained));
+        const entries=rows.map(row=>{const obtainedRaw=row.querySelector(".result-obtained").value.trim(),maximumRaw=row.querySelector(".result-maximum").value.trim();return {subject:row.querySelector(".result-subject").value.trim(),obtainedRaw,maximumRaw,marks_obtained:Number(obtainedRaw),max_marks:Number(maximumRaw)};}).filter(x=>x.subject||x.obtainedRaw!==""||x.maximumRaw!=="100");
         if(!classSelect.value||!student_id||!exam_name||!entries.length){msg("resultMessage","Class, student, exam aur kam se kam ek subject bharein.",true);return;}
         const names=entries.map(x=>x.subject.toLowerCase());
         if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Har subject ke valid marks bharein. Subject repeat na karein aur obtained marks maximum se zyada na hon.",true);return;}
