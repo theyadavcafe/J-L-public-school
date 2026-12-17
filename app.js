@@ -2379,6 +2379,7 @@ async function exportSchoolBackup() {
 // GLOBAL FUNCTIONS
 
 window.showSuperAdminLogin = showSuperAdminLogin;
+window.openSuperAdminData = openSuperAdminData;
 window.login = login;
 window.logout = logout;
 window.changeLoginType = changeLoginType;
