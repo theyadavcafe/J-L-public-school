@@ -367,6 +367,145 @@ function showSuperAdminLogin() {
   if (forgot) forgot.style.display = "inline-block";
   showMessage("Super Admin login", false);
 }
+function requestSuperAdminTotpCode(options = {}) {
+  return new Promise(resolve => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.72);display:grid;place-items:center;padding:18px";
+    const panel = document.createElement("div");
+    panel.style.cssText = "width:min(100%,440px);max-height:90vh;overflow:auto;background:#fff;color:#172033;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.28)";
+    const heading = document.createElement("h2");
+    heading.textContent = options.qrCode ? "Super Admin Authenticator Setup" : "Super Admin Two-Step Verification";
+    panel.appendChild(heading);
+    const intro = document.createElement("p");
+    intro.textContent = options.qrCode
+      ? "Authenticator app (Google Authenticator, Microsoft Authenticator, 1Password etc.) se QR scan karein. Phir 6 digit code enter karein."
+      : "Authenticator app se current 6 digit verification code enter karein.";
+    panel.appendChild(intro);
+    if (options.qrCode) {
+      const image = document.createElement("img");
+      let qrSource = String(options.qrCode);
+      if (qrSource.trim().startsWith("<svg")) qrSource = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSource);
+      image.src = qrSource;
+      image.alt = "Authenticator QR code";
+      image.style.cssText = "display:block;width:220px;height:220px;max-width:100%;margin:12px auto;border:1px solid #dbe3ef;border-radius:8px";
+      panel.appendChild(image);
+      const manual = document.createElement("p");
+      manual.textContent = "QR scan na ho to ye setup key manually enter karein:";
+      panel.appendChild(manual);
+      const secret = document.createElement("code");
+      secret.textContent = options.secret || "";
+      secret.style.cssText = "display:block;overflow-wrap:anywhere;background:#f1f5f9;padding:10px;border-radius:8px;user-select:all";
+      panel.appendChild(secret);
+      const warning = document.createElement("p");
+      warning.textContent = "Is secret ko kisi ke saath share na karein. Setup complete hone ke baad is screen ko band kar dein.";
+      warning.style.cssText = "color:#9a3412;font-size:13px";
+      panel.appendChild(warning);
+    }
+    const label = document.createElement("label");
+    label.textContent = "6-digit code";
+    label.style.cssText = "display:block;font-weight:700;margin-top:14px";
+    panel.appendChild(label);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.autocomplete = "one-time-code";
+    input.maxLength = 6;
+    input.placeholder = "123456";
+    input.style.cssText = "width:100%;box-sizing:border-box;font-size:22px;letter-spacing:8px;text-align:center;padding:12px;border:1px solid #94a3b8;border-radius:8px;margin:8px 0 14px";
+    panel.appendChild(input);
+    const status = document.createElement("p");
+    status.setAttribute("role","status");
+    status.style.cssText = "color:#b91c1c;min-height:20px";
+    panel.appendChild(status);
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.style.cssText = "padding:10px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155";
+    const verify = document.createElement("button");
+    verify.type = "button";
+    verify.textContent = options.qrCode ? "Enable Two-Step Login" : "Verify & Login";
+    verify.style.cssText = "padding:10px 16px;border:0;border-radius:8px;background:#123b70;color:#fff;font-weight:700";
+    actions.append(cancel,verify);
+    panel.appendChild(actions);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+    const finish = value => { overlay.remove(); resolve(value); };
+    cancel.addEventListener("click",() => finish(null));
+    overlay.addEventListener("click",event => { if(event.target === overlay) finish(null); });
+    verify.addEventListener("click",() => {
+      const code = input.value.replace(/\D/g,"");
+      if (!/^\d{6}$/.test(code)) { status.textContent = "6 digit code enter karein."; input.focus(); return; }
+      verify.disabled = true;
+      verify.textContent = "Verifying...";
+      finish(code);
+    });
+    input.addEventListener("keydown",event => { if(event.key === "Enter") verify.click(); });
+    input.focus();
+  });
+}
+
+async function ensureSuperAdminMfa() {
+  const assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assurance.error) throw assurance.error;
+  if (assurance.data?.currentLevel === "aal2") return true;
+
+  const listed = await sb.auth.mfa.listFactors();
+  if (listed.error) throw listed.error;
+  const factors = listed.data?.totp || [];
+  const verifiedFactor = factors.find(factor => factor.status === "verified");
+
+  if (verifiedFactor) {
+    const challenge = await sb.auth.mfa.challenge({ factorId: verifiedFactor.id });
+    if (challenge.error) throw challenge.error;
+    const code = await requestSuperAdminTotpCode();
+    if (!code) throw new Error("Two-step verification cancel ho gayi. Super Admin login nahi hua.");
+    const result = await sb.auth.mfa.verify({
+      factorId: verifiedFactor.id,
+      challengeId: challenge.data.id,
+      code
+    });
+    if (result.error) throw result.error;
+  } else {
+    const enrollment = await sb.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: "J L PUBLIC SCHOOL Super Admin"
+    });
+    if (enrollment.error) throw enrollment.error;
+    const factorId = enrollment.data.id;
+    const challenge = await sb.auth.mfa.challenge({ factorId });
+    if (challenge.error) {
+      await sb.auth.mfa.unenroll({ factorId });
+      throw challenge.error;
+    }
+    const code = await requestSuperAdminTotpCode({
+      qrCode: enrollment.data.totp?.qr_code,
+      secret: enrollment.data.totp?.secret
+    });
+    if (!code) {
+      await sb.auth.mfa.unenroll({ factorId });
+      throw new Error("Authenticator setup cancel ho gaya. Super Admin login nahi hua.");
+    }
+    const result = await sb.auth.mfa.verify({
+      factorId,
+      challengeId: challenge.data.id,
+      code
+    });
+    if (result.error) {
+      await sb.auth.mfa.unenroll({ factorId });
+      throw result.error;
+    }
+  }
+
+  const confirmed = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (confirmed.error) throw confirmed.error;
+  if (confirmed.data?.currentLevel !== "aal2") {
+    throw new Error("Authenticator verification complete nahi hui. Dobara login karein.");
+  }
+  return true;
+}
+
 async function sendSuperAdminPasswordReset() {
   const email = document.getElementById("email")?.value.trim().toLowerCase();
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
@@ -472,6 +611,11 @@ async function login() {
     if (profile.role !== selectedRole) {
       await sb.auth.signOut();
       throw new Error("Galat Login Type select kiya hai.");
+    }
+    if (profile.role === "super_admin") {
+      currentProfile = profile;
+      showMessage("Authenticator verification zaroori hai...", false);
+      await ensureSuperAdminMfa();
     }
     currentProfile = profile;
     resetProfileState();
@@ -2480,6 +2624,9 @@ async function checkSession() {
 
     const profile = await getProfile(data.session.user.id);
     currentProfile = profile;
+    if (profile.role === "super_admin") {
+      await ensureSuperAdminMfa();
+    }
 
     await showDashboard(profile);
 
