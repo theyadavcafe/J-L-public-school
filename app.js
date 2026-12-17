@@ -2946,7 +2946,7 @@ async function openDataModule(moduleName, content) {
         if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Har subject ke valid marks bharein. Subject repeat na karein aur obtained marks maximum se zyada na hon.",true);return;}
         try{
           const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");
-          const payload=entries.map(x=>({...x,student_id,exam_name,academic_year_id:year.id}));
+          const payload=entries.map(x=>({subject:x.subject,marks_obtained:x.marks_obtained,max_marks:x.max_marks,student_id,exam_name,academic_year_id:year.id}));
           const {error}=await sb.from("results").insert(payload);if(error)throw error;
           msg("resultMessage","Complete marksheet save ho gayi. Total, percentage aur grade neeche dikh rahe hain.");
           subjectRows.innerHTML="";addSubjectRow();document.getElementById("examName").value="";
