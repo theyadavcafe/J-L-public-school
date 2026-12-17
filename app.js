@@ -2354,6 +2354,9 @@ async function setTeacherNoticePermission(userId, enabled) {
     });
     if (error) throw error;
     if (!data?.success) throw new Error(data?.error || "Permission update nahi hui.");
+    const checkbox = document.querySelector('[data-teacher-permission="' + userId + '"]');
+    const stateLabel = checkbox?.closest("label")?.querySelector("small");
+    if (stateLabel) stateLabel.textContent = enabled ? "Allowed" : "Not allowed";
     if (status) {
       status.textContent = enabled
         ? "Teacher ko notice publish permission mil gayi."
