@@ -371,6 +371,10 @@ async function login() {
     await showDashboard(profile);
 
   } catch (error) {
+    if (selectedRole === "super_admin") {
+      await sb.auth.signOut();
+      currentProfile = null;
+    }
     showMessage(getErrorMessage(error));
   } finally {
     if (button) {
@@ -1999,6 +2003,10 @@ async function checkSession() {
     await showDashboard(profile);
 
   } catch (error) {
+    if (currentProfile?.role === "super_admin") {
+      await sb.auth.signOut();
+      currentProfile = null;
+    }
     console.error("Session error:", error.message);
   }
 }
