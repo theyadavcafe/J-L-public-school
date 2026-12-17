@@ -49,6 +49,7 @@
       <option value="parent">Parent / Family</option>
       <option value="teacher">Teacher</option>
       <option value="principal">Principal</option>
+      <option value="super_admin" hidden>Super Admin (Private)</option>
     </select>
 
     <label id="loginIdLabel" for="email">Mobile Number</label>
@@ -69,6 +70,8 @@
 
     <button id="loginButton" onclick="login()">Login</button>
     <p id="message" role="status"></p>
+    <p style="margin-top:10px"><a href="javascript:void(0)" onclick="showSuperAdminLogin()">Private Super Admin Login</a></p>
+    <div id="mfaPanel" style="display:none"></div>
   </div>
 </section>
 
