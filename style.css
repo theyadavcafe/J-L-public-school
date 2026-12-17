@@ -751,3 +751,29 @@ footer {
   outline: 3px solid #2878b9;
   outline-offset: 3px;
 }
+
+
+/* Always-visible language selector on the public school homepage */
+.header { position: relative; }
+.public-language-picker {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.public-language-picker span {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.public-language-picker select {
+  min-height: 40px;
+  cursor: pointer;
+}
+@media(max-width:600px) {
+  .header { flex-wrap: wrap; }
+  .public-language-picker { margin-left: auto; }
+  .public-language-picker span { display: none; }
+}
