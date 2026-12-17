@@ -728,3 +728,26 @@ footer {
     gap: 6px;
   }
 }
+
+
+/* Super Admin overview cards are real, keyboard-accessible buttons */
+.super-admin-data-card {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border: 1px solid #dce6f2;
+  cursor: pointer !important;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
+}
+.super-admin-data-card:hover {
+  border-color: #2878b9;
+  box-shadow: 0 8px 22px #123b7018;
+  transform: translateY(-2px);
+}
+.super-admin-data-card:focus-visible {
+  outline: 3px solid #2878b9;
+  outline-offset: 3px;
+}
