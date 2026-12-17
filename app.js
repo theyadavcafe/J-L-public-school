@@ -122,7 +122,6 @@ async function enableParentNotifications() {
   }
 }
 
-const SCHOOL_VAPID_PUBLIC_KEY = "BITjrPqLVQPNs93RU6irEVSF6jb2y4LTsQguCbdsYOzed9kmQGJRkRTlvl9pjzG4Jke6qZzvEYt0YClxJwp2y8k";
 function urlBase64ToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const raw = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
@@ -132,8 +131,21 @@ async function registerParentPushSubscription() {
   if (currentProfile?.role !== "parent") throw new Error("केवल Parent account alerts चालू कर सकता है।");
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("इस browser में background push supported नहीं है। Android Chrome में installed app खोलें।");
   const registration = portalServiceWorkerRegistration || await navigator.serviceWorker.ready;
+  const { data: vapidConfig, error: vapidError } = await sb.functions.invoke("web-push-vapid-config", { body: {} });
+  if (vapidError) throw vapidError;
+  if (!vapidConfig?.success || !vapidConfig?.publicKey) throw new Error(vapidConfig?.error || "Push server key available nahi hai.");
+  const applicationServerKey = urlBase64ToUint8Array(vapidConfig.publicKey);
   let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(SCHOOL_VAPID_PUBLIC_KEY) });
+  const existingKey = subscription?.options?.applicationServerKey;
+  if (subscription && existingKey) {
+    const oldBytes = Array.from(new Uint8Array(existingKey));
+    const newBytes = Array.from(applicationServerKey);
+    if (oldBytes.length !== newBytes.length || oldBytes.some((byte,index) => byte !== newBytes[index])) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+  }
+  if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
   const { data: sessionData, error: sessionError } = await sb.auth.getSession();
   if (sessionError) throw sessionError;
   const userId = sessionData?.session?.user?.id;
