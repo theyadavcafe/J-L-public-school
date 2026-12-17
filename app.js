@@ -1360,14 +1360,20 @@ async function saveStudent(event) {
   try {
     const { data: created, error } = await sb.from("students").insert(payload).select("id").single();
     if (error) throw error;
+    let photoWarning = "";
     const photo = document.getElementById("studentPhoto")?.files?.[0];
     if (photo) {
-      const photoPath = await uploadStudentPhoto(created.id, photo);
-      const { error: photoError } = await sb.from("students").update({ photo_path: photoPath }).eq("id", created.id);
-      if (photoError) throw photoError;
+      try {
+        const photoPath = await uploadStudentPhoto(created.id, photo);
+        const { error: photoError } = await sb.from("students").update({ photo_path: photoPath }).eq("id", created.id);
+        if (photoError) throw photoError;
+      } catch (photoError) {
+        console.error("Student photo upload failed:", photoError);
+        photoWarning = " Student record save ho gaya, lekin photo upload nahi hui: " + getErrorMessage(photoError);
+      }
     }
 
-    message.textContent = "Student admission successfully save ho gaya!";
+    message.textContent = "Student admission successfully save ho gaya!" + photoWarning;
     document.getElementById("studentForm").reset();
 
     await loadStudents();
