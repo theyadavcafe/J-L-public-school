@@ -114,7 +114,7 @@ async function enableParentNotifications() {
   }
 }
 
-const SCHOOL_VAPID_PUBLIC_KEY = "BNQSIgl823L6y2zh6tOU5Un_HRO0bCfuXqB3jw2K0XcU9vNtJubGGkCubeVjoF3bH0Vg198wUr84taSlcBTUAQI";
+const SCHOOL_VAPID_PUBLIC_KEY = "BITjrPqLVQPNs93RU6irEVSF6jb2y4LTsQguCbdsYOzed9kmQGJRkRTlvl9pjzG4Jke6qZzvEYt0YClxJwp2y8k";
 function urlBase64ToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const raw = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
