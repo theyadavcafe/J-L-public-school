@@ -106,7 +106,13 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Hindi":"हिंदी","English":"अंग्रेज़ी","Mathematics":"गणित","Science":"विज्ञान","SST":"सामाजिक अध्ययन",
   "GK":"सामान्य ज्ञान","GS":"सामान्य अध्ययन","Computer":"कंप्यूटर","Sanskrit":"संस्कृत",
   "Drawing / Art":"चित्रकला","Moral Science":"नैतिक शिक्षा","Physical Education":"शारीरिक शिक्षा",
-  "Publishing all selected subjects...":"सभी विषयों का गृहकार्य प्रकाशित हो रहा है..."
+  "Publishing all selected subjects...":"सभी चुने हुए विषयों का गृहकार्य प्रकाशित हो रहा है...",
+  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"कक्षा चुनें, जिन विषयों का गृहकार्य देना है उन पर टिक करें और प्रत्येक का गृहकार्य लिखें। सभी चुने हुए विषय एक साथ प्रकाशित होंगे।",
+  "Write homework here...":"यहाँ गृहकार्य लिखें...",
+  "Please select your assigned class first.":"कृपया पहले अपनी आवंटित कक्षा चुनें।",
+  "Please select at least one subject.":"कृपया कम से कम एक विषय चुनें।",
+  " homework is empty. Enter the homework or untick that subject.":" का गृहकार्य खाली है। गृहकार्य लिखें या उस विषय का टिक हटाएँ।",
+  "All selected subjects have been published together.":"सभी चुने हुए विषयों का गृहकार्य एक साथ प्रकाशित हो गया है।"
 });
 Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Language / भाषा":"Language chunein","Dashboard":"Dashboard","Open module":"Module kholein",
@@ -141,6 +147,12 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "GK":"GK","GS":"GS","Computer":"Computer","Sanskrit":"Sanskrit",
   "Drawing / Art":"Drawing / Art","Moral Science":"Moral Science","Physical Education":"Physical Education",
   "Publishing all selected subjects...":"Sabhi selected subjects ka homework publish ho raha hai...",
+  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Class chunein, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
+  "Write homework here...":"Homework yahan likhein...",
+  "Please select your assigned class first.":"Pehle apni assigned class select karein.",
+  "Please select at least one subject.":"Kam se kam ek subject select karein.",
+  " homework is empty. Enter the homework or untick that subject.":" ka homework khaali hai. Homework likhein ya uska tick hata dein.",
+  "All selected subjects have been published together.":"Sabhi selected subjects ka homework ek saath publish ho gaya hai.",
   "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Class chunein, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
   "Write homework here...":"Homework yahan likhein...",
   "Please select your assigned class first.":"Pehle apni assigned class select karein.",
@@ -2729,7 +2741,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("hwClass").innerHTML=optionClasses(classes);
       const subjectBox=document.getElementById("hwSubjectList");
       subjectBox.innerHTML=homeworkSubjects.map((subject,index)=>
-        '<div class="homework-subject-row"><label class="homework-subject-check"><input type="checkbox" class="hwSubjectCheck" data-subject="'+safe(subject)+'"> <strong>'+safe(subject)+'</strong></label><textarea class="hwSubjectText" data-subject="'+safe(subject)+'" rows="2" placeholder="'+safe(subject)+' homework yahan likhein..." disabled></textarea></div>'
+        '<div class="homework-subject-row"><label class="homework-subject-check"><input type="checkbox" class="hwSubjectCheck" data-subject="'+safe(subject)+'"> <strong>'+safe(subject)+'</strong></label><textarea class="hwSubjectText" data-subject="'+safe(subject)+'" rows="2" placeholder="Write homework here..." disabled></textarea></div>'
       ).join("");
       subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{
         check.addEventListener("change",()=>{
