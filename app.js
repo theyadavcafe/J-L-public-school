@@ -609,22 +609,27 @@ async function openModule(moduleName) {
 
   resetProfileState();
 
-  if (moduleName === "Students") {
-    await openStudents(content);
-    return;
-  }
+  try {
+    if (moduleName === "Students") {
+      await openStudents(content);
+      return;
+    }
 
-  if (moduleName === "Classes") {
-    await openClasses(content);
-    return;
-  }
+    if (moduleName === "Classes") {
+      await openClasses(content);
+      return;
+    }
 
-  if (moduleName === "Homework Cleanup") {
-    await openHomeworkCleanup(content);
-    return;
-  }
+    if (moduleName === "Homework Cleanup") {
+      await openHomeworkCleanup(content);
+      return;
+    }
 
-  await openDataModule(moduleName, content);
+    await openDataModule(moduleName, content);
+  } catch (error) {
+    console.error("Module load error:", error);
+    content.innerHTML = '<div class="panel"><h2>Module load nahi ho paya</h2><p>' + safe(getErrorMessage(error)) + '</p><button onclick="openModule(\'' + safe(moduleName) + '\')">Retry</button></div>';
+  }
 }
 
 // STUDENT MANAGEMENT
