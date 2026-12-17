@@ -602,7 +602,7 @@ async function showDashboard(profile) {
 
   if (role === "parent") {
     await loadParentChildren();
-    if (Notification.permission === "granted") await subscribeToParentNoticeUpdates();
+    if ("Notification" in window && Notification.permission === "granted") await subscribeToParentNoticeUpdates();
   } else if (isSuperAdmin) {
     await loadSuperAdminOverview();
   }
