@@ -1825,42 +1825,176 @@ async function checkSession() {
 
 
 async function openDataModule(moduleName, content) {
-  const configs = {
-    "Attendance": {table:"attendance", title:"Attendance Records", columns:"attendance_date,status,student_id,class_id", order:"attendance_date"},
-    "Homework": {table:"homework", title:"Homework & Assignments", columns:"title,subject,description,due_date,class_id,created_at", order:"created_at"},
-    "Fees": {table:"fee_records", title:"Fee Records (Teachers: view only)", columns:"fee_title,amount,due_date,student_id,academic_year_id", order:"created_at"},
-    "Results": {table:"results", title:"Examination Results", columns:"exam_name,subject,marks_obtained,max_marks,student_id,academic_year_id", order:"created_at"},
-    "Timetable": {table:"timetable", title:"Class Timetable", columns:"day_of_week,subject,start_time,end_time,class_id,teacher_user_id", order:"day_of_week"},
-    "Notices": {table:"notices", title:"School Notices", columns:"title,message,created_at,published_by", order:"created_at"}
+  const role = currentProfile?.role, principal = role === "principal", teacher = role === "teacher", parent = role === "parent";
+  const msg = (id, text, bad=false) => { const e=document.getElementById(id); if(e){e.textContent=text;e.style.color=bad?"#b91c1c":"#15803d";} };
+  const classesForUser = async () => {
+    if(principal){const r=await sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name");if(r.error)throw r.error;return r.data||[];}
+    if(teacher){const r=await sb.from("teacher_assignments").select("class_id,classes(id,class_name,section,is_active)").eq("teacher_user_id",currentProfile.user_id);if(r.error)throw r.error;return (r.data||[]).map(x=>x.classes).filter(x=>x&&x.is_active);}
+    return [];
   };
-  if (moduleName === "Teachers") {
-    content.innerHTML = "<h2>Teacher Directory & Assignments</h2><div class='panel' id='genericModuleRows'>Loading...</div>";
-    const {data,error}=await sb.from("teacher_assignments").select("teacher_user_id,class_id,is_class_incharge,classes(class_name,section)").order("created_at",{ascending:false});
-    if(error) throw error;
-    const ids=[...new Set((data||[]).map(x=>x.teacher_user_id))];
-    const {data:profiles,error:pe}=ids.length?await sb.from("profiles").select("user_id,full_name,phone").in("user_id",ids):{data:[],error:null};
-    if(pe) throw pe;
-    const map=new Map((profiles||[]).map(p=>[p.user_id,p]));
-    document.getElementById("genericModuleRows").innerHTML=(data||[]).map(a=>{const p=map.get(a.teacher_user_id)||{};return "<p><b>"+safe(p.full_name||"Teacher")+"</b> · "+safe(p.phone||"")+" — "+safe(a.classes?.class_name||"")+" "+safe(a.classes?.section||"")+(a.is_class_incharge?" (Class In-charge)":"")+"</p>";}).join("")||"No teacher assignments.";
-    return;
+  const optionClasses = xs => '<option value="">Select class</option>' + xs.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.class_name)+' - '+safe(x.section)+'</option>').join("");
+  const today = new Date().toLocaleDateString("en-CA");
+
+  if(moduleName==="Attendance"){
+    content.innerHTML='<h2>Attendance Management</h2>'+
+      (!parent?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Class select karein.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
+      '<div class="panel"><h3>Attendance History</h3><div id="attHistory">Loading...</div></div>';
+    if(!parent){
+      const classes=await classesForUser(), sel=document.getElementById("attClass");sel.innerHTML=optionClasses(classes);
+      const loadRoster=async()=>{
+        const cid=sel.value,date=document.getElementById("attDate").value,box=document.getElementById("attRoster"),save=document.getElementById("saveAttendance");
+        if(!cid||!date){box.textContent="Class aur date select karein.";save.disabled=true;return;}
+        box.textContent="Loading students...";
+        try{
+          const [sr,ar]=await Promise.all([
+            sb.from("students").select("id,full_name,admission_number").eq("class_id",cid).eq("status","active").order("full_name"),
+            sb.from("attendance").select("student_id,status").eq("class_id",cid).eq("attendance_date",date)
+          ]);
+          if(sr.error)throw sr.error;if(ar.error)throw ar.error;
+          const map=new Map((ar.data||[]).map(x=>[x.student_id,x.status]));
+          box.innerHTML=(sr.data||[]).map(s=>'<div class="class-row attendance-row" data-id="'+safe(s.id)+'"><b>'+safe(s.full_name)+'</b> <small>'+safe(s.admission_number||"")+'</small><select class="att-status">'+["present","absent","late"].map(v=>'<option value="'+v+'" '+((map.get(s.id)||"present")===v?"selected":"")+'>'+v.toUpperCase()+'</option>').join("")+'</select></div>').join("")||"<p>No active students.</p>";
+          save.disabled=!(sr.data||[]).length;
+        }catch(e){box.textContent=getErrorMessage(e);save.disabled=true;}
+      };
+      sel.addEventListener("change",loadRoster);document.getElementById("attDate").addEventListener("change",loadRoster);
+      document.getElementById("saveAttendance").addEventListener("click",async()=>{
+        const rows=[...document.querySelectorAll(".attendance-row")],button=document.getElementById("saveAttendance");
+        if(!rows.length)return;button.disabled=true;msg("attMessage","Saving attendance...");
+        try{
+          const records=rows.map(r=>({student_id:r.dataset.id,class_id:sel.value,attendance_date:document.getElementById("attDate").value,status:r.querySelector("select").value,marked_by:currentProfile.user_id}));
+          const {error}=await sb.from("attendance").upsert(records,{onConflict:"student_id,attendance_date"});if(error)throw error;
+          msg("attMessage",records.length+" students ki attendance save ho gayi.");await loadHistory();
+        }catch(e){msg("attMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
+      });
+    }
+    async function loadHistory(){
+      const box=document.getElementById("attHistory");const {data,error}=await sb.from("attendance").select("attendance_date,status,students(full_name),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(150);
+      if(error)throw error;
+      box.innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.students?.full_name||"Student")+'</b><p>'+safe(formatDate(x.attendance_date))+' · '+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+' · '+safe(String(x.status).toUpperCase())+'</p></div>').join("")||"<p>No attendance records.</p>";
+    }
+    await loadHistory();return;
   }
-  if (moduleName === "Academic Years") {
-    content.innerHTML="<h2>Academic Years</h2><div class='panel' id='genericModuleRows'>Loading...</div>";
-    const {data,error}=await sb.from("academic_years").select("name,start_date,end_date,is_active").order("start_date",{ascending:false});
-    if(error) throw error;
-    document.getElementById("genericModuleRows").innerHTML=(data||[]).map(y=>"<p><b>"+safe(y.name)+"</b> · "+formatDate(y.start_date)+" to "+formatDate(y.end_date)+" · "+(y.is_active?"ACTIVE":"Inactive")+"</p>").join("")||"No academic years.";
-    return;
+
+  if(moduleName==="Homework"){
+    content.innerHTML='<h2>Homework & Assignments</h2>'+
+      (!parent?'<div class="panel"><h3>Publish Homework</h3><label>Class</label><select id="hwClass"></select><label>Subject</label><input id="hwSubject"><label>Title</label><input id="hwTitle"><label>Description</label><textarea id="hwDescription" rows="4"></textarea><label>Due Date</label><input id="hwDue" type="date"><button id="saveHomework">Publish Homework</button><p id="hwMessage"></p></div>':'')+
+      '<div class="panel"><h3>Homework List</h3><div id="hwList">Loading...</div></div>';
+    if(!parent){
+      const classes=await classesForUser();document.getElementById("hwClass").innerHTML=optionClasses(classes);
+      document.getElementById("saveHomework").addEventListener("click",async()=>{
+        const class_id=document.getElementById("hwClass").value,subject=document.getElementById("hwSubject").value.trim(),title=document.getElementById("hwTitle").value.trim(),description=document.getElementById("hwDescription").value.trim(),due_date=document.getElementById("hwDue").value||null;
+        if(!class_id||!subject||!title){msg("hwMessage","Class, subject aur title zaroori hain.",true);return;}
+        const b=document.getElementById("saveHomework");b.disabled=true;
+        try{const {error}=await sb.from("homework").insert({class_id,subject,title,description,due_date,uploaded_by:currentProfile.user_id});if(error)throw error;msg("hwMessage","Homework publish ho gaya.");await loadHomework();}
+        catch(e){msg("hwMessage",getErrorMessage(e),true);}finally{b.disabled=false;}
+      });
+    }
+    async function loadHomework(){
+      const {data,error}=await sb.from("homework").select("title,subject,description,due_date,created_at,classes(class_name,section)").order("created_at",{ascending:false}).limit(200);if(error)throw error;
+      document.getElementById("hwList").innerHTML=(data||[]).map(x=>'<article class="class-row"><b>'+safe(x.title)+'</b><p>'+safe(x.subject)+' · '+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+'</p><p>'+safe(x.description||"")+'</p><small>Due: '+safe(formatDate(x.due_date))+'</small></article>').join("")||"<p>No homework available.</p>";
+    }
+    await loadHomework();return;
   }
-  const cfg=configs[moduleName];
-  if(!cfg){content.textContent="Module not available.";return;}
-  content.innerHTML="<h2>"+safe(cfg.title)+"</h2><div class='panel'><p>Records are loaded according to your signed-in role and Supabase Row Level Security.</p><div id='genericModuleRows'>Loading records...</div></div>";
-  const {data,error}=await sb.from(cfg.table).select(cfg.columns).order(cfg.order,{ascending:false}).limit(200);
-  if(error) throw error;
-  const rows=data||[];
-  const box=document.getElementById("genericModuleRows");
-  if(!rows.length){box.textContent="No records found.";return;}
-  box.innerHTML=rows.map(row=>"<article class='panel'>"+Object.entries(row).map(([k,v])=>"<p><b>"+safe(k.replace(/_/g," "))+":</b> "+safe(v===null?"—":v)+"</p>").join("")+"</article>").join("");
+
+  if(moduleName==="Fees"){
+    content.innerHTML='<h2>Fee Records & Payments</h2>'+
+      (principal?'<div class="panel"><h3>Create Fee</h3><label>Student</label><select id="feeStudent"></select><label>Fee Title</label><input id="feeTitle"><label>Amount (₹)</label><input id="feeAmount" type="number" min="0.01" step="0.01"><label>Due Date</label><input id="feeDue" type="date"><button id="createFee">Create Fee</button><p id="feeMessage"></p></div><div class="panel"><h3>Record Payment</h3><label>Fee Record</label><select id="paymentFee"></select><label>Amount Paid (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
+      '<div class="panel"><h3>Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
+    if(principal){
+      const sr=await sb.from("students").select("id,full_name,admission_number").order("full_name");if(sr.error)throw sr.error;
+      document.getElementById("feeStudent").innerHTML='<option value="">Select student</option>'+(sr.data||[]).map(s=>'<option value="'+safe(s.id)+'">'+safe(s.full_name)+' ('+safe(s.admission_number||"") +')</option>').join("");
+      const fr=await sb.from("fee_records").select("id,fee_title,amount,students(full_name)").order("created_at",{ascending:false}).limit(300);if(fr.error)throw fr.error;
+      document.getElementById("paymentFee").innerHTML='<option value="">Select fee</option>'+(fr.data||[]).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.students?.full_name||"Student")+' · '+safe(x.fee_title)+' · '+formatAmount(x.amount)+'</option>').join("");
+      document.getElementById("createFee").addEventListener("click",async()=>{
+        const student_id=document.getElementById("feeStudent").value,fee_title=document.getElementById("feeTitle").value.trim(),amount=Number(document.getElementById("feeAmount").value),due_date=document.getElementById("feeDue").value||null;
+        if(!student_id||!fee_title||!Number.isFinite(amount)||amount<=0){msg("feeMessage","Student, title aur valid amount bharein.",true);return;}
+        try{const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");const {error}=await sb.from("fee_records").insert({student_id,fee_title,amount,due_date,academic_year_id:year.id});if(error)throw error;msg("feeMessage","Fee record create ho gaya.");await loadLedger();}
+        catch(e){msg("feeMessage",getErrorMessage(e),true);}
+      });
+      document.getElementById("recordPayment").addEventListener("click",async()=>{
+        const fee_record_id=document.getElementById("paymentFee").value,amount_paid=Number(document.getElementById("paymentAmount").value),payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value,receipt_number=document.getElementById("receiptNumber").value.trim()||null;
+        if(!fee_record_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Fee, valid amount aur date zaroori hain.",true);return;}
+        try{const {error}=await sb.from("fee_payments").insert({fee_record_id,amount_paid,payment_date,payment_method,receipt_number,recorded_by:currentProfile.user_id});if(error)throw error;msg("paymentMessage","Payment save ho gayi.");await loadLedger();}
+        catch(e){msg("paymentMessage",getErrorMessage(e),true);}
+      });
+    }
+    async function loadLedger(){
+      const {data,error}=await sb.from("fee_records").select("fee_title,amount,due_date,students(full_name),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("created_at",{ascending:false}).limit(300);if(error)throw error;
+      document.getElementById("feeLedger").innerHTML=(data||[]).map(x=>{const paid=(x.fee_payments||[]).reduce((a,p)=>a+Number(p.amount_paid||0),0);return '<article class="class-row"><b>'+safe(x.students?.full_name||"Student")+' · '+safe(x.fee_title)+'</b><p>Fee: '+formatAmount(x.amount)+' · Payments recorded: '+formatAmount(paid)+' · Due: '+safe(formatDate(x.due_date))+'</p>'+(x.fee_payments||[]).map(p=>'<small>'+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small>').join("<br>")+'</article>';}).join("")||"<p>No fee records.</p>";
+    }
+    await loadLedger();return;
+  }
+
+  if(moduleName==="Results"){
+    content.innerHTML='<h2>Examination Results</h2>'+(principal?'<div class="panel"><h3>Enter Result</h3><label>Student</label><select id="resultStudent"></select><label>Exam Name</label><input id="examName"><label>Subject</label><input id="resultSubject"><label>Marks Obtained</label><input id="marksObtained" type="number" min="0" step="0.01"><label>Maximum Marks</label><input id="maxMarks" type="number" min="0.01" step="0.01"><button id="saveResult">Save Result</button><p id="resultMessage"></p></div>':'')+'<div class="panel"><h3>Results</h3><div id="resultList">Loading...</div></div>';
+    if(principal){
+      const sr=await sb.from("students").select("id,full_name,admission_number").order("full_name");if(sr.error)throw sr.error;
+      document.getElementById("resultStudent").innerHTML='<option value="">Select student</option>'+(sr.data||[]).map(s=>'<option value="'+safe(s.id)+'">'+safe(s.full_name)+' ('+safe(s.admission_number||"") +')</option>').join("");
+      document.getElementById("saveResult").addEventListener("click",async()=>{
+        const student_id=document.getElementById("resultStudent").value,exam_name=document.getElementById("examName").value.trim(),subject=document.getElementById("resultSubject").value.trim(),marks_obtained=Number(document.getElementById("marksObtained").value),max_marks=Number(document.getElementById("maxMarks").value);
+        if(!student_id||!exam_name||!subject||!Number.isFinite(marks_obtained)||!Number.isFinite(max_marks)||max_marks<=0||marks_obtained<0||marks_obtained>max_marks){msg("resultMessage","Valid student, exam, subject aur marks bharein.",true);return;}
+        try{const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");const {error}=await sb.from("results").insert({student_id,exam_name,subject,marks_obtained,max_marks,academic_year_id:year.id});if(error)throw error;msg("resultMessage","Result save ho gaya.");await loadResults();}
+        catch(e){msg("resultMessage",getErrorMessage(e),true);}
+      });
+    }
+    async function loadResults(){const {data,error}=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,created_at,students(full_name)").order("created_at",{ascending:false}).limit(300);if(error)throw error;document.getElementById("resultList").innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.students?.full_name||"Student")+'</b><p>'+safe(x.exam_name)+' · '+safe(x.subject)+' · '+safe(x.marks_obtained)+' / '+safe(x.max_marks)+'</p></div>').join("")||"<p>No results available.</p>";}
+    await loadResults();return;
+  }
+
+  if(moduleName==="Notices"){
+    let canPublish=principal;
+    if(teacher){const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();if(pr.error)throw pr.error;canPublish=!!pr.data?.can_publish_notices;}
+    content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea><button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
+    if(canPublish)document.getElementById("publishNotice").addEventListener("click",async()=>{
+      const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim();if(!title||!messageText){msg("noticeStatus","Title aur message zaroori hain.",true);return;}
+      try{const {error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id});if(error)throw error;msg("noticeStatus","Notice publish ho gaya.");await loadNotices();}
+      catch(e){msg("noticeStatus",getErrorMessage(e),true);}
+    });
+    async function loadNotices(){const {data,error}=await sb.from("notices").select("title,message,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;document.getElementById("noticeList").innerHTML=(data||[]).map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices.</p>";}
+    await loadNotices();return;
+  }
+
+  if(moduleName==="Teachers"){
+    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
+    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+    document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
+    document.getElementById("assignClass").innerHTML=optionClasses(cr.data||[]);
+    document.getElementById("saveAssignment").addEventListener("click",async()=>{const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,is_class_incharge=document.getElementById("classIncharge").checked;if(!teacher_user_id||!class_id){msg("assignmentMessage","Teacher aur class select karein.",true);return;}try{const {error}=await sb.from("teacher_assignments").upsert({teacher_user_id,class_id,is_class_incharge},{onConflict:"teacher_user_id,class_id"});if(error)throw error;msg("assignmentMessage","Assignment save ho gaya.");await loadAssignments();}catch(e){msg("assignmentMessage",getErrorMessage(e),true);}});
+    async function loadAssignments(){const r=await sb.from("teacher_assignments").select("id,teacher_user_id,is_class_incharge,classes(class_name,section)").order("created_at",{ascending:false});if(r.error)throw r.error;const map=new Map((tr.data||[]).map(t=>[t.user_id,t]));document.getElementById("teacherList").innerHTML=(r.data||[]).map(a=>{const t=map.get(a.teacher_user_id)||{};return '<div class="class-row"><b>'+safe(t.full_name||"Teacher")+'</b><p>'+safe(a.classes?.class_name||"")+' '+safe(a.classes?.section||"")+(a.is_class_incharge?" · Class In-charge":"")+'</p><button onclick="removeTeacherAssignment(\''+safe(a.id)+'\')">Remove</button></div>';}).join("")||"<p>No assignments.</p>";}
+    await loadAssignments();return;
+  }
+
+  if(moduleName==="Academic Years"){
+    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
+    document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Valid session name aur dates bharein.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session create ho gaya. Activate karne ke liye list se select karein.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
+    async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
+    await loadYears();return;
+  }
+
+  const configs={
+    "Timetable":{table:"timetable",title:"Class Timetable",select:"day_of_week,subject,start_time,end_time,classes(class_name,section),teacher_user_id",order:"day_of_week"},
+  };
+  const cfg=configs[moduleName];if(!cfg){content.textContent="Module not available.";return;}
+  content.innerHTML='<h2>'+safe(cfg.title)+'</h2><div class="panel" id="genericModuleRows">Loading records...</div>';
+  const {data,error}=await sb.from(cfg.table).select(cfg.select).order(cfg.order).limit(200);if(error)throw error;
+  document.getElementById("genericModuleRows").innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.day_of_week)+' · '+safe(x.subject)+'</b><p>'+safe(x.classes?.class_name||"")+' '+safe(x.classes?.section||"")+' · '+safe(x.start_time)+' - '+safe(x.end_time)+'</p></div>').join("")||"<p>No timetable entries.</p>";
 }
+
+async function removeTeacherAssignment(id) {
+  if(!hasRole("principal")||!confirm("Teacher assignment remove karna hai?"))return;
+  const {error}=await sb.from("teacher_assignments").delete().eq("id",id);
+  if(error){alert(getErrorMessage(error));return;}await openModule("Teachers");
+}
+
+async function activateAcademicYear(id) {
+  if(!hasRole("principal")||!confirm("Is session ko active karein? Existing session deactivate ho jayega."))return;
+  const a=await sb.from("academic_years").update({is_active:false}).eq("is_active",true);if(a.error){alert(getErrorMessage(a.error));return;}
+  const b=await sb.from("academic_years").update({is_active:true}).eq("id",id);if(b.error){alert(getErrorMessage(b.error));return;}
+  await getActiveAcademicYear();await openModule("Academic Years");
+}
+
 // GLOBAL FUNCTIONS
 
 window.login = login;
