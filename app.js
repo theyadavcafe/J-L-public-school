@@ -108,6 +108,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Drawing / Art":"चित्रकला","Moral Science":"नैतिक शिक्षा","Physical Education":"शारीरिक शिक्षा",
   "EVS":"पर्यावरण अध्ययन","Urdu":"उर्दू","Art & Craft":"कला एवं शिल्प",
   "Value Education":"मूल्य शिक्षा","Library":"पुस्तकालय",
+  "Other Subject":"अन्य विषय",
   "Weekly Schedule":"साप्ताहिक समय-सारणी","Add Period":"पीरियड जोड़ें",
   "Assigned Teacher (optional)":"आवंटित शिक्षक (वैकल्पिक)",
   "Periods are arranged by day and start time.":"पीरियड दिन और शुरू होने के समय के अनुसार व्यवस्थित हैं।",
@@ -156,6 +157,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Drawing / Art":"Drawing / Art","Moral Science":"Moral Science","Physical Education":"Physical Education",
   "EVS":"EVS","Urdu":"Urdu","Art & Craft":"Art & Craft",
   "Value Education":"Value Education","Library":"Library",
+  "Other Subject":"Other Subject",
   "Weekly Schedule":"Weekly Time Table","Add Period":"Period add karein",
   "Assigned Teacher (optional)":"Assigned Teacher (optional)",
   "Periods are arranged by day and start time.":"Periods day aur start time ke hisaab se hain.",
@@ -2769,7 +2771,7 @@ async function openDataModule(moduleName, content) {
     const homeworkSubjects = [
       "Hindi","English","Mathematics","Science","SST","GK","GS",
       "Computer","Sanskrit","EVS","Urdu","Drawing / Art","Art & Craft",
-      "Moral Science","Value Education","Physical Education","Library"
+      "Moral Science","Value Education","Physical Education","Library","Other Subject"
     ];
     content.innerHTML='<h2>Homework & Assignments</h2>'+
       (!parent?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
@@ -2779,12 +2781,14 @@ async function openDataModule(moduleName, content) {
       document.getElementById("hwClass").innerHTML=optionClasses(classes);
       const subjectBox=document.getElementById("hwSubjectList");
       subjectBox.innerHTML=homeworkSubjects.map((subject,index)=>
-        '<div class="homework-subject-row"><label class="homework-subject-check"><input type="checkbox" class="hwSubjectCheck" data-subject="'+safe(subject)+'"> <strong>'+safe(subject)+'</strong></label><textarea class="hwSubjectText" data-subject="'+safe(subject)+'" rows="2" placeholder="Write homework here..." disabled></textarea></div>'
+        '<div class="homework-subject-row"><label class="homework-subject-check"><input type="checkbox" class="hwSubjectCheck" data-subject="'+safe(subject)+'"> <strong>'+safe(subject)+'</strong></label>'+(subject==="Other Subject"?'<input class="hwSubjectName" data-subject="'+safe(subject)+'" placeholder="Enter subject name" disabled>':'')+'<textarea class="hwSubjectText" data-subject="'+safe(subject)+'" rows="2" placeholder="Write homework here..." disabled></textarea></div>'
       ).join("");
       subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{
         check.addEventListener("change",()=>{
           const textarea=subjectBox.querySelector('.hwSubjectText[data-subject="'+CSS.escape(check.dataset.subject)+'"]');
+          const nameInput=subjectBox.querySelector('.hwSubjectName[data-subject="'+CSS.escape(check.dataset.subject)+'"]');
           if(textarea){textarea.disabled=!check.checked;if(check.checked)textarea.focus();else textarea.value="";}
+          if(nameInput){nameInput.disabled=!check.checked;if(!check.checked)nameInput.value="";}
         });
       });
       document.getElementById("saveHomework").addEventListener("click",async()=>{
@@ -2794,11 +2798,13 @@ async function openDataModule(moduleName, content) {
         const entries=selected.map(check=>{
           const subject=check.dataset.subject;
           const textarea=subjectBox.querySelector('.hwSubjectText[data-subject="'+CSS.escape(subject)+'"]');
-          return {subject,description:(textarea?.value||"").trim()};
+          const nameInput=subjectBox.querySelector('.hwSubjectName[data-subject="'+CSS.escape(subject)+'"]');
+          const finalSubject=subject==="Other Subject"?(nameInput?.value||"").trim():subject;
+          return {subject:finalSubject,description:(textarea?.value||"").trim()};
         });
         if(!class_id){msg("hwMessage","Please select your assigned class first.",true);return;}
         if(!entries.length){msg("hwMessage","Please select at least one subject.",true);return;}
-        const empty=entries.find(x=>!x.description);
+        const empty=entries.find(x=>!x.subject||!x.description);
         if(empty){msg("hwMessage","Please complete every checked subject or untick it.",true);return;}
         const button=document.getElementById("saveHomework");
         button.disabled=true;button.textContent="Publishing all selected subjects...";
@@ -2812,7 +2818,7 @@ async function openDataModule(moduleName, content) {
           if(error)throw error;
           msg("hwMessage","All selected subjects have been published together.");
           subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{check.checked=false;});
-          subjectBox.querySelectorAll(".hwSubjectText").forEach(area=>{area.value="";area.disabled=true;});
+          subjectBox.querySelectorAll(".hwSubjectText,.hwSubjectName").forEach(area=>{area.value="";area.disabled=true;});
           document.getElementById("hwDue").value="";
           await loadHomework();
         }catch(e){msg("hwMessage",getErrorMessage(e),true);}
