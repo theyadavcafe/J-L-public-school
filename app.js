@@ -2308,7 +2308,42 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Family Accounts"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Family Account Management</h2><div class="panel"><h3>Reset Family Password</h3><p>Family ka registered mobile number daalein. System naya temporary password banayega; purana password kabhi dikhaya nahi ja sakta.</p><label>Family Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10 digit mobile number"><button id="resetFamilyButton">Generate New Temporary Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
+    content.innerHTML='<h2>Family Account Management</h2><div class="panel"><h3>Family Directory & Linked Children</h3><p>Existing family accounts aur unke linked students yahan dekhein. Unlink karne se student record ya family login delete nahi hota.</p><label>Family</label><select id="familyLinkParent"><option value="">Loading families...</option></select><label>Student to link</label><select id="familyLinkStudent"><option value="">Loading students...</option></select><label>Relation</label><select id="familyLinkRelation"><option>Parent</option><option>Father</option><option>Mother</option><option>Guardian</option></select><button type="button" id="addFamilyStudentLink">Link Student to Family</button><p id="familyLinkMessage"></p><div id="familyDirectory">Loading family accounts...</div></div><div class="panel"><h3>Reset Family Password</h3><p>Family ka registered mobile number daalein. System naya temporary password banayega; purana password kabhi dikhaya nahi ja sakta.</p><label>Family Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10 digit mobile number"><button id="resetFamilyButton">Generate New Temporary Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
+    async function loadFamilyDirectory() {
+      const box=document.getElementById("familyDirectory");
+      const familySelect=document.getElementById("familyLinkParent");
+      const studentSelect=document.getElementById("familyLinkStudent");
+      const [families,students]=await Promise.all([
+        sb.from("parents").select("id,full_name,phone,parent_students(id,student_id,relation,students(full_name,admission_number,classes(class_name,section)))").order("full_name"),
+        sb.from("students").select("id,full_name,admission_number").order("full_name")
+      ]);
+      if(families.error)throw families.error;
+      if(students.error)throw students.error;
+      familySelect.innerHTML='<option value="">Select family</option>'+(families.data||[]).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.full_name)+' · '+safe(x.phone||"")+'</option>').join("");
+      studentSelect.innerHTML='<option value="">Select student</option>'+(students.data||[]).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.full_name)+' · '+safe(x.admission_number)+'</option>').join("");
+      box.innerHTML=(families.data||[]).map(f=>{
+        const childHtml=(f.parent_students||[]).map(link=>'<div class="class-row"><span>'+safe(link.students?.full_name||"Student")+' · '+safe(link.students?.admission_number||"")+' · '+safe(link.students?.classes?.class_name||"Unassigned")+' '+safe(link.students?.classes?.section||"")+'</span> <button type="button" data-unlink="'+safe(link.id)+'">Unlink</button></div>').join("");
+        return '<div class="class-row"><b>'+safe(f.full_name)+'</b><p>Mobile: '+safe(f.phone||"Not provided")+'</p><p>Linked children: '+(f.parent_students||[]).length+'</p>'+ (childHtml || '<p class="muted">No children linked.</p>') + '</div>';
+      }).join("") || "<p>No family accounts created yet.</p>";
+      box.querySelectorAll("[data-unlink]").forEach(button=>button.addEventListener("click",()=>removeFamilyStudentLink(button.dataset.unlink)));
+    }
+    await loadFamilyDirectory();
+    document.getElementById("addFamilyStudentLink").addEventListener("click",async()=>{
+      const parent_id=document.getElementById("familyLinkParent").value;
+      const student_id=document.getElementById("familyLinkStudent").value;
+      const relation=document.getElementById("familyLinkRelation").value;
+      const status=document.getElementById("familyLinkMessage");
+      if(!parent_id||!student_id){status.textContent="Family aur student select karein.";return;}
+      const button=document.getElementById("addFamilyStudentLink");
+      button.disabled=true;status.textContent="Link save ho raha hai...";
+      try{
+        const {error}=await sb.from("parent_students").insert({parent_id,student_id,relation});
+        if(error)throw error;
+        status.textContent="Student family account se link ho gaya.";
+        await loadFamilyDirectory();
+      }catch(e){status.textContent="Link failed: "+getErrorMessage(e);}
+      finally{button.disabled=false;}
+    });
     document.getElementById("resetFamilyButton").addEventListener("click",async()=>{
       const phone=document.getElementById("resetFamilyPhone").value.trim();
       const status=document.getElementById("resetFamilyMessage"),result=document.getElementById("resetFamilyResult"),button=document.getElementById("resetFamilyButton");
@@ -2342,6 +2377,13 @@ async function openDataModule(moduleName, content) {
   content.innerHTML='<h2>'+safe(cfg.title)+'</h2><div class="panel" id="genericModuleRows">Loading records...</div>';
   const {data,error}=await sb.from(cfg.table).select(cfg.select).order(cfg.order).limit(200);if(error)throw error;
   document.getElementById("genericModuleRows").innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.day_of_week)+' · '+safe(x.subject)+'</b><p>'+safe(x.classes?.class_name||"")+' '+safe(x.classes?.section||"")+' · '+safe(x.start_time)+' - '+safe(x.end_time)+'</p></div>').join("")||"<p>No timetable entries.</p>";
+}
+
+async function removeFamilyStudentLink(linkId) {
+  if (!hasRole("principal") || !confirm("Is family se sirf student link hatana hai? Student aur family login delete nahi honge.")) return;
+  const { error } = await sb.from("parent_students").delete().eq("id", linkId);
+  if (error) { alert("Unlink failed: " + getErrorMessage(error)); return; }
+  await openModule("Family Accounts");
 }
 
 async function setTeacherNoticePermission(userId, enabled) {
@@ -2453,6 +2495,7 @@ window.copyTeacherTempPassword = copyTeacherTempPassword;
 window.copyResetFamilyPassword = copyResetFamilyPassword;
 window.removeTeacherAssignment = removeTeacherAssignment;
 window.setTeacherNoticePermission = setTeacherNoticePermission;
+window.removeFamilyStudentLink = removeFamilyStudentLink;
 window.activateAcademicYear = activateAcademicYear;
 window.exportSchoolBackup = exportSchoolBackup;
 window.selectChild = selectChild;
