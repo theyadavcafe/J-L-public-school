@@ -1,6 +1,6 @@
 
-// J L PUBLIC SCHOOL - Integrated Portal Release 2
-// Blue & White Professional Dashboard
+// J L PUBLIC SCHOOL - Integrated Portal Release 3
+// Student Complete Profile + Blue & White Professional Dashboard
 
 const sb = window.supabase.createClient(
   window.SUPABASE_URL,
@@ -16,6 +16,8 @@ const sb = window.supabase.createClient(
 let currentProfile = null;
 let selectedStudent = null;
 let activeAcademicYear = null;
+let profileStudents = [];
+let profileClasses = [];
 
 const modules = [
   { name: "Students", icon: "🎓", roles: ["principal", "teacher"] },
@@ -31,6 +33,8 @@ const modules = [
   { name: "Academic Years", icon: "📅", roles: ["principal"] }
 ];
 
+// COMMON HELPERS
+
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;",
@@ -39,6 +43,12 @@ function safe(value) {
     '"': "&quot;",
     "'": "&#39;"
   })[c]);
+}
+
+function displayValue(value) {
+  return value === null || value === undefined || value === ""
+    ? "Not provided"
+    : safe(value);
 }
 
 function showMessage(message, isError = true) {
@@ -56,6 +66,22 @@ function normalizePhone(value) {
   if (digits.length === 12 && digits.startsWith("91")) return digits;
 
   return null;
+}
+
+function formatDate(value) {
+  if (!value) return "Not provided";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return safe(value);
+
+  return date.toLocaleDateString("en-IN");
+}
+
+function formatAmount(value) {
+  return "₹" + Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 }
 
 function changeLoginType() {
@@ -90,7 +116,22 @@ async function getProfile(userId) {
   return data;
 }
 
+async function getActiveAcademicYear() {
+  const { data, error } = await sb
+    .from("academic_years")
+    .select("id,name")
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  activeAcademicYear = data || null;
+  return activeAcademicYear;
+}
+
 // LOGIN
+
 async function login() {
   const loginId = document.getElementById("email")?.value.trim();
   const password = document.getElementById("password")?.value;
@@ -158,6 +199,7 @@ async function login() {
 }
 
 // PROFESSIONAL DASHBOARD
+
 async function showDashboard(profile) {
   currentProfile = profile;
 
@@ -169,7 +211,7 @@ async function showDashboard(profile) {
   );
 
   const descriptions = {
-    "Students": "Admissions and student records",
+    "Students": "Admissions and complete student profiles",
     "Teachers": "Teacher information and management",
     "Classes": "Classes and sections",
     "Attendance": "Student attendance records",
@@ -312,19 +354,15 @@ async function showDashboard(profile) {
     await loadParentChildren();
   }
 
-  if (role === "principal") {
-    const { data } = await sb
-      .from("academic_years")
-      .select("id,name")
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-
-    activeAcademicYear = data || null;
+  try {
+    await getActiveAcademicYear();
+  } catch (error) {
+    console.error("Academic year:", error.message);
   }
 }
 
 // SIDEBAR
+
 function togglePortalSidebar() {
   document.getElementById("portalShell")
     ?.classList.toggle("sidebar-open");
@@ -355,7 +393,8 @@ function showPortalHome() {
     ?.classList.remove("sidebar-open");
 }
 
-// PARENT: LOAD LINKED CHILDREN
+// PARENT: LINKED CHILDREN
+
 async function loadParentChildren() {
   const content = document.getElementById("dashboard-content");
   if (!content) return;
@@ -402,6 +441,7 @@ async function loadParentChildren() {
     <div class="dashboard-grid">
       ${children.map(link => {
         const s = link.students;
+
         return `
           <div class="module-card">
             <h3>${safe(s.full_name)}</h3>
@@ -409,7 +449,7 @@ async function loadParentChildren() {
             <p>Class: ${safe(s.classes?.class_name || "Not assigned")}
               ${safe(s.classes?.section || "")}</p>
             <button onclick="selectChild('${safe(s.id)}')">
-              View Records
+              View Complete Profile
             </button>
           </div>
         `;
@@ -423,7 +463,14 @@ async function loadParentChildren() {
 async function selectChild(studentId) {
   const { data, error } = await sb
     .from("students")
-    .select("id,full_name,admission_number,class_id")
+    .select(`
+      id,admission_number,full_name,date_of_birth,admission_date,
+      class_id,status,gender,father_name,father_phone,
+      mother_name,mother_phone,guardian_name,guardian_relation,
+      guardian_phone,address,emergency_contact_name,
+      emergency_contact_phone,
+      classes(class_name,section)
+    `)
     .eq("id", studentId)
     .single();
 
@@ -440,16 +487,18 @@ async function selectChild(studentId) {
   panel.innerHTML = `
     <div class="panel">
       <h2>${safe(data.full_name)}</h2>
-      <p>Admission No: ${safe(data.admission_number)}</p>
-      <h3>Student Records</h3>
-      <button onclick="loadChildRecords('attendance')">Attendance</button>
-      <button onclick="loadChildRecords('homework')">Homework</button>
-      <button onclick="loadChildRecords('results')">Results</button>
-      <button onclick="loadChildRecords('fee_records')">Fees</button>
-      <div id="child-data"></div>
+      <p>Admission No: ${displayValue(data.admission_number)}</p>
+      <button onclick="showCompleteStudentProfile('${safe(data.id)}','child-records')">
+        Open Complete Profile
+      </button>
+      <div id="parent-complete-profile"></div>
     </div>
   `;
+
+  await showCompleteStudentProfile(data.id, "parent-complete-profile");
 }
+
+// PARENT RECORDS
 
 async function loadChildRecords(table) {
   if (!selectedStudent) return;
@@ -460,6 +509,17 @@ async function loadChildRecords(table) {
   target.textContent = "Loading...";
 
   try {
+    const allowedTables = [
+      "attendance",
+      "homework",
+      "results",
+      "fee_records"
+    ];
+
+    if (!allowedTables.includes(table)) {
+      throw new Error("Invalid record type.");
+    }
+
     let query = sb.from(table).select("*");
 
     if (table === "homework") {
@@ -483,7 +543,7 @@ async function loadChildRecords(table) {
         ${data.map(row => `
           <div class="class-row">
             ${Object.entries(row).map(([key, value]) => `
-              <p><b>${safe(key)}:</b> ${safe(value)}</p>
+              <p><b>${safe(key)}:</b> ${displayValue(value)}</p>
             `).join("")}
           </div>
         `).join("")}
@@ -495,6 +555,7 @@ async function loadChildRecords(table) {
 }
 
 // MODULE ROUTER
+
 async function openModule(moduleName) {
   const content = document.getElementById("dashboard-content");
   if (!content || !currentProfile) return;
@@ -546,24 +607,60 @@ async function openModule(moduleName) {
   `;
 }
 
-// STUDENTS AND ADMISSION
+// STUDENT MANAGEMENT + ADMISSION + PROFILE
+
 async function openStudents(content) {
+  const isPrincipal = currentProfile.role === "principal";
+
   content.innerHTML = `
     <h2>Student Management</h2>
+    <p>Class select karke student ki complete personal aur academic profile dekhein.</p>
 
-    ${currentProfile.role === "principal" ? `
+    <div class="panel">
+      <h3>Student Complete Profile</h3>
+
+      <label>Select Class</label>
+      <select id="studentProfileClass">
+        <option value="">Loading classes...</option>
+      </select>
+
+      <label>Select Student</label>
+      <select id="studentProfileStudent" disabled>
+        <option value="">Pehle class select karein</option>
+      </select>
+
+      <div id="studentProfileMessage" class="muted"></div>
+      <div id="studentCompleteProfile"></div>
+    </div>
+
+    ${isPrincipal ? `
       <div class="panel">
         <h3>New Student Admission</h3>
 
         <form id="studentForm">
-          <label>Admission Number</label>
+
+          <label>Admission Number *</label>
           <input id="admissionNumber" required>
 
-          <label>Student Full Name</label>
+          <label>Student Full Name *</label>
           <input id="studentName" required>
 
-          <label>Date of Birth</label>
-          <input id="studentDob" type="date">
+          <div class="form-grid">
+            <div>
+              <label>Date of Birth</label>
+              <input id="studentDob" type="date">
+            </div>
+
+            <div>
+              <label>Gender</label>
+              <select id="studentGender">
+                <option value="">Select Gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
 
           <label>Admission Date</label>
           <input id="studentAdmissionDate" type="date">
@@ -572,6 +669,44 @@ async function openStudents(content) {
           <select id="studentClass">
             <option value="">Select Class</option>
           </select>
+
+          <h3>Father Details</h3>
+
+          <label>Father Name</label>
+          <input id="fatherName">
+
+          <label>Father Mobile</label>
+          <input id="fatherPhone" type="tel">
+
+          <h3>Mother Details</h3>
+
+          <label>Mother Name</label>
+          <input id="motherName">
+
+          <label>Mother Mobile</label>
+          <input id="motherPhone" type="tel">
+
+          <h3>Guardian Details (if applicable)</h3>
+
+          <label>Guardian Name</label>
+          <input id="guardianName">
+
+          <label>Guardian Relation</label>
+          <input id="guardianRelation" placeholder="Uncle / Aunt / Other">
+
+          <label>Guardian Mobile</label>
+          <input id="guardianPhone" type="tel">
+
+          <h3>Address & Emergency Contact</h3>
+
+          <label>Full Address</label>
+          <textarea id="studentAddress" rows="3"></textarea>
+
+          <label>Emergency Contact Name</label>
+          <input id="emergencyName">
+
+          <label>Emergency Contact Mobile</label>
+          <input id="emergencyPhone" type="tel">
 
           <button type="submit">Save Student Admission</button>
         </form>
@@ -609,95 +744,273 @@ async function openStudents(content) {
     </div>
   `;
 
-  if (currentProfile.role === "principal") {
+  if (isPrincipal) {
     await loadAdmissionClasses();
+
     document.getElementById("studentForm")
       ?.addEventListener("submit", saveStudent);
   }
 
+  await loadProfileClasses();
   await loadStudents();
+
+  document.getElementById("studentProfileClass")
+    ?.addEventListener("change", loadProfileStudents);
+
+  document.getElementById("studentProfileStudent")
+    ?.addEventListener("change", async event => {
+      if (event.target.value) {
+        await showCompleteStudentProfile(
+          event.target.value,
+          "studentCompleteProfile"
+        );
+      }
+    });
 }
+
+// LOAD CLASSES FOR ADMISSION
 
 async function loadAdmissionClasses() {
   const select = document.getElementById("studentClass");
   if (!select) return;
 
-  const { data: year } = await sb
-    .from("academic_years")
-    .select("id")
-    .eq("name", "2026-2027")
-    .single();
+  try {
+    const year = await getActiveAcademicYear();
 
-  if (!year) return;
+    if (!year) {
+      select.innerHTML = "<option value=''>Active academic year nahi mila</option>";
+      return;
+    }
 
-  const { data, error } = await sb
-    .from("classes")
-    .select("id,class_name,section")
-    .eq("academic_year_id", year.id)
-    .eq("is_active", true)
-    .order("class_name");
+    const { data, error } = await sb
+      .from("classes")
+      .select("id,class_name,section")
+      .eq("academic_year_id", year.id)
+      .eq("is_active", true)
+      .order("class_name");
 
-  if (error) {
+    if (error) throw error;
+
+    select.innerHTML = `
+      <option value="">Select Class</option>
+      ${(data || []).map(c => `
+        <option value="${safe(c.id)}">
+          ${safe(c.class_name)} - ${safe(c.section)}
+        </option>
+      `).join("")}
+    `;
+
+  } catch (error) {
     select.innerHTML = "<option value=''>Class loading error</option>";
+    console.error(error);
+  }
+}
+
+// PROFILE CLASS OPTIONS
+// Principal: active classes
+// Teacher: assigned classes only
+
+async function loadProfileClasses() {
+  const select = document.getElementById("studentProfileClass");
+  const message = document.getElementById("studentProfileMessage");
+
+  if (!select) return;
+
+  select.innerHTML = "<option value=''>Loading classes...</option>";
+
+  try {
+    let classes = [];
+
+    if (currentProfile.role === "principal") {
+      const year = await getActiveAcademicYear();
+
+      if (!year) {
+        throw new Error("Active academic year nahi mila.");
+      }
+
+      const { data, error } = await sb
+        .from("classes")
+        .select("id,class_name,section")
+        .eq("academic_year_id", year.id)
+        .eq("is_active", true)
+        .order("class_name");
+
+      if (error) throw error;
+      classes = data || [];
+
+    } else if (currentProfile.role === "teacher") {
+      const { data, error } = await sb
+        .from("teacher_assignments")
+        .select(`
+          class_id,
+          classes (
+            id,class_name,section,is_active,academic_year_id
+          )
+        `)
+        .eq("teacher_user_id", currentProfile.user_id);
+
+      if (error) throw error;
+
+      const year = await getActiveAcademicYear();
+
+      classes = (data || [])
+        .map(item => item.classes)
+        .filter(item =>
+          item &&
+          item.is_active &&
+          (!year || item.academic_year_id === year.id)
+        );
+
+      const unique = new Map();
+      classes.forEach(item => unique.set(item.id, item));
+      classes = Array.from(unique.values());
+    }
+
+    profileClasses = classes;
+
+    select.innerHTML = `
+      <option value="">Select Class</option>
+      ${classes.map(c => `
+        <option value="${safe(c.id)}">
+          ${safe(c.class_name)} - ${safe(c.section)}
+        </option>
+      `).join("")}
+    `;
+
+    if (!classes.length && message) {
+      message.textContent = "Aapke liye koi active assigned class nahi mili.";
+    }
+
+  } catch (error) {
+    select.innerHTML = "<option value=''>Class load nahi hui</option>";
+    if (message) message.textContent = error.message;
+  }
+}
+
+// PROFILE STUDENT OPTIONS
+
+async function loadProfileStudents() {
+  const classSelect = document.getElementById("studentProfileClass");
+  const studentSelect = document.getElementById("studentProfileStudent");
+  const message = document.getElementById("studentProfileMessage");
+  const profileBox = document.getElementById("studentCompleteProfile");
+
+  if (!classSelect || !studentSelect) return;
+
+  const classId = classSelect.value;
+
+  studentSelect.disabled = true;
+  studentSelect.innerHTML = "<option value=''>Loading students...</option>";
+
+  if (profileBox) profileBox.innerHTML = "";
+  if (message) message.textContent = "";
+
+  if (!classId) {
+    studentSelect.innerHTML = "<option value=''>Pehle class select karein</option>";
     return;
   }
 
-  select.innerHTML = `
-    <option value="">Select Class</option>
-    ${(data || []).map(c => `
-      <option value="${safe(c.id)}">
-        ${safe(c.class_name)} - ${safe(c.section)}
-      </option>
-    `).join("")}
-  `;
+  try {
+    const { data, error } = await sb
+      .from("students")
+      .select("id,full_name,admission_number")
+      .eq("class_id", classId)
+      .eq("status", "active")
+      .order("full_name");
+
+    if (error) throw error;
+
+    profileStudents = data || [];
+
+    studentSelect.innerHTML = `
+      <option value="">Select Student</option>
+      ${profileStudents.map(student => `
+        <option value="${safe(student.id)}">
+          ${safe(student.full_name)}
+          ${student.admission_number
+            ? " - " + safe(student.admission_number)
+            : ""}
+        </option>
+      `).join("")}
+    `;
+
+    studentSelect.disabled = false;
+
+    if (!profileStudents.length && message) {
+      message.textContent = "Is class mein active student nahi mila.";
+    }
+
+  } catch (error) {
+    studentSelect.innerHTML = "<option value=''>Student load error</option>";
+    if (message) message.textContent = error.message;
+  }
 }
+
+// SAVE NEW STUDENT
 
 async function saveStudent(event) {
   event.preventDefault();
 
+  if (currentProfile?.role !== "principal") return;
+
   const message = document.getElementById("studentMessage");
 
-  const admission_number =
-    document.getElementById("admissionNumber").value.trim();
+  const payload = {
+    admission_number: document.getElementById("admissionNumber").value.trim(),
+    full_name: document.getElementById("studentName").value.trim(),
+    date_of_birth: document.getElementById("studentDob").value || null,
+    gender: document.getElementById("studentGender").value || null,
+    admission_date: document.getElementById("studentAdmissionDate").value || null,
+    class_id: document.getElementById("studentClass").value || null,
 
-  const full_name =
-    document.getElementById("studentName").value.trim();
+    father_name: document.getElementById("fatherName").value.trim() || null,
+    father_phone: document.getElementById("fatherPhone").value.trim() || null,
 
-  const date_of_birth =
-    document.getElementById("studentDob").value || null;
+    mother_name: document.getElementById("motherName").value.trim() || null,
+    mother_phone: document.getElementById("motherPhone").value.trim() || null,
 
-  const admission_date =
-    document.getElementById("studentAdmissionDate").value || null;
+    guardian_name: document.getElementById("guardianName").value.trim() || null,
+    guardian_relation: document.getElementById("guardianRelation").value.trim() || null,
+    guardian_phone: document.getElementById("guardianPhone").value.trim() || null,
 
-  const class_id =
-    document.getElementById("studentClass").value || null;
+    address: document.getElementById("studentAddress").value.trim() || null,
 
-  if (!admission_number || !full_name) {
+    emergency_contact_name:
+      document.getElementById("emergencyName").value.trim() || null,
+
+    emergency_contact_phone:
+      document.getElementById("emergencyPhone").value.trim() || null,
+
+    status: "active"
+  };
+
+  if (!payload.admission_number || !payload.full_name) {
     message.textContent = "Admission number aur student name zaroori hain.";
     return;
   }
 
   message.textContent = "Student save ho raha hai...";
 
-  const { error } = await sb.from("students").insert({
-    admission_number,
-    full_name,
-    date_of_birth,
-    admission_date,
-    class_id,
-    status: "active"
-  });
+  try {
+    const { error } = await sb
+      .from("students")
+      .insert(payload);
 
-  if (error) {
+    if (error) throw error;
+
+    message.textContent = "Student admission successfully save ho gaya!";
+
+    document.getElementById("studentForm").reset();
+
+    await loadStudents();
+    await loadProfileStudents();
+
+  } catch (error) {
     message.textContent = "Save error: " + error.message;
-    return;
   }
-
-  message.textContent = "Student admission successfully save ho gaya!";
-  document.getElementById("studentForm").reset();
-
-  await loadStudents();
 }
+
+// STUDENT LIST
 
 async function loadStudents() {
   const list = document.getElementById("studentList");
@@ -727,16 +1040,24 @@ async function loadStudents() {
           <th>Admission No.</th>
           <th>Name</th>
           <th>Class</th>
+          <th>Status</th>
+          <th>Profile</th>
           ${currentProfile.role === "principal" ? "<th>Select Family</th>" : ""}
         </tr>
       </thead>
       <tbody>
         ${(data || []).map(s => `
           <tr>
-            <td>${safe(s.admission_number)}</td>
+            <td>${displayValue(s.admission_number)}</td>
             <td>${safe(s.full_name)}</td>
             <td>${safe(s.classes?.class_name || "Not assigned")}
               ${safe(s.classes?.section || "")}</td>
+            <td>${displayValue(s.status)}</td>
+            <td>
+              <button onclick="showCompleteStudentProfile('${safe(s.id)}','studentCompleteProfile')">
+                View
+              </button>
+            </td>
             ${currentProfile.role === "principal" ? `
               <td>
                 <input type="checkbox" class="family-student"
@@ -753,14 +1074,298 @@ async function loadStudents() {
 
   if (currentProfile.role === "principal") {
     const familyList = document.getElementById("familyStudentList");
+
     if (familyList) {
       familyList.textContent =
-        "Students ki list upar table mein checkbox se select karein.";
+        "Family account ke liye upar table mein student checkbox select karein.";
     }
   }
 }
 
+// COMPLETE STUDENT PROFILE
+
+async function showCompleteStudentProfile(studentId, targetId = "studentCompleteProfile") {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+
+  target.innerHTML = "<p>Complete student profile load ho rahi hai...</p>";
+
+  try {
+    const { data: student, error: studentError } = await sb
+      .from("students")
+      .select(`
+        id,admission_number,full_name,date_of_birth,admission_date,
+        class_id,status,gender,father_name,father_phone,
+        mother_name,mother_phone,guardian_name,guardian_relation,
+        guardian_phone,address,emergency_contact_name,
+        emergency_contact_phone,created_at,
+        classes(class_name,section)
+      `)
+      .eq("id", studentId)
+      .single();
+
+    if (studentError) throw studentError;
+
+    selectedStudent = student;
+
+    const [attendanceResult, feeResult, homeworkResult, resultResult] =
+      await Promise.all([
+        sb.from("attendance")
+          .select("attendance_date,status")
+          .eq("student_id", studentId)
+          .order("attendance_date", { ascending: false })
+          .limit(100),
+
+        sb.from("fee_records")
+          .select("id,fee_title,amount,due_date,academic_year_id,created_at")
+          .eq("student_id", studentId)
+          .order("created_at", { ascending: false }),
+
+        sb.from("homework")
+          .select("id,title,subject,description,due_date,created_at,class_id")
+          .eq("class_id", student.class_id)
+          .order("created_at", { ascending: false })
+          .limit(50),
+
+        sb.from("results")
+          .select("exam_name,subject,marks_obtained,max_marks,academic_year_id,created_at")
+          .eq("student_id", studentId)
+          .order("created_at", { ascending: false })
+      ]);
+
+    if (attendanceResult.error) throw attendanceResult.error;
+    if (feeResult.error) throw feeResult.error;
+    if (homeworkResult.error) throw homeworkResult.error;
+    if (resultResult.error) throw resultResult.error;
+
+    const attendance = attendanceResult.data || [];
+    const fees = feeResult.data || [];
+    const homework = homeworkResult.data || [];
+    const results = resultResult.data || [];
+
+    let payments = [];
+
+    const feeIds = fees.map(fee => fee.id).filter(Boolean);
+
+    if (feeIds.length) {
+      const { data, error } = await sb
+        .from("fee_payments")
+        .select("fee_record_id,amount_paid,payment_date,payment_method,receipt_number")
+        .in("fee_record_id", feeIds)
+        .order("payment_date", { ascending: false });
+
+      if (error) throw error;
+      payments = data || [];
+    }
+
+    const totalFees = fees.reduce(
+      (sum, fee) => sum + Number(fee.amount || 0), 0
+    );
+
+    const totalPaid = payments.reduce(
+      (sum, payment) => sum + Number(payment.amount_paid || 0), 0
+    );
+
+    const presentCount = attendance.filter(
+      item => item.status === "present"
+    ).length;
+
+    const absentCount = attendance.filter(
+      item => item.status === "absent"
+    ).length;
+
+    const lateCount = attendance.filter(
+      item => item.status === "late"
+    ).length;
+
+    target.innerHTML = `
+      <div class="panel student-profile-card">
+
+        <div class="row between">
+          <div>
+            <h2>${safe(student.full_name)}</h2>
+            <p class="muted">Complete Student Profile</p>
+          </div>
+          <span class="tag">${safe(student.status || "active")}</span>
+        </div>
+
+        <div class="profile-section">
+          <h3>🎓 Basic Information</h3>
+          <div class="profile-grid">
+            <div><b>Admission Number</b><p>${displayValue(student.admission_number)}</p></div>
+            <div><b>Student Name</b><p>${displayValue(student.full_name)}</p></div>
+            <div><b>Date of Birth</b><p>${formatDate(student.date_of_birth)}</p></div>
+            <div><b>Gender</b><p>${displayValue(student.gender)}</p></div>
+            <div><b>Admission Date</b><p>${formatDate(student.admission_date)}</p></div>
+            <div><b>Class</b><p>${displayValue(student.classes?.class_name)} ${safe(student.classes?.section || "")}</p></div>
+            <div><b>Student Status</b><p>${displayValue(student.status)}</p></div>
+          </div>
+        </div>
+
+        <div class="profile-section">
+          <h3>👨 Father Details</h3>
+          <div class="profile-grid">
+            <div><b>Father Name</b><p>${displayValue(student.father_name)}</p></div>
+            <div><b>Father Mobile</b><p>${displayValue(student.father_phone)}</p></div>
+          </div>
+        </div>
+
+        <div class="profile-section">
+          <h3>👩 Mother Details</h3>
+          <div class="profile-grid">
+            <div><b>Mother Name</b><p>${displayValue(student.mother_name)}</p></div>
+            <div><b>Mother Mobile</b><p>${displayValue(student.mother_phone)}</p></div>
+          </div>
+        </div>
+
+        <div class="profile-section">
+          <h3>👪 Guardian Details</h3>
+          <div class="profile-grid">
+            <div><b>Guardian Name</b><p>${displayValue(student.guardian_name)}</p></div>
+            <div><b>Relation</b><p>${displayValue(student.guardian_relation)}</p></div>
+            <div><b>Guardian Mobile</b><p>${displayValue(student.guardian_phone)}</p></div>
+          </div>
+        </div>
+
+        <div class="profile-section">
+          <h3>📍 Address & Emergency Contact</h3>
+          <div class="profile-grid">
+            <div><b>Address</b><p>${displayValue(student.address)}</p></div>
+            <div><b>Emergency Contact Name</b><p>${displayValue(student.emergency_contact_name)}</p></div>
+            <div><b>Emergency Contact Mobile</b><p>${displayValue(student.emergency_contact_phone)}</p></div>
+          </div>
+        </div>
+
+        <div class="profile-section">
+          <h3>📋 Attendance Summary</h3>
+          <div class="profile-stats">
+            <div><b>${presentCount}</b><span>Present</span></div>
+            <div><b>${absentCount}</b><span>Absent</span></div>
+            <div><b>${lateCount}</b><span>Late</span></div>
+          </div>
+
+          ${attendance.length ? `
+            <div class="profile-table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${attendance.map(item => `
+                    <tr>
+                      <td>${formatDate(item.attendance_date)}</td>
+                      <td>${displayValue(item.status)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : "<p class='muted'>Attendance record abhi available nahi hai.</p>"}
+        </div>
+
+        <div class="profile-section">
+          <h3>💰 Fee Records & Payments</h3>
+
+          <div class="profile-stats">
+            <div><b>${formatAmount(totalFees)}</b><span>Total Fees</span></div>
+            <div><b>${formatAmount(totalPaid)}</b><span>Total Paid</span></div>
+            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid))}</b><span>Difference</span></div>
+          </div>
+
+          ${fees.length ? `
+            <div class="profile-table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Fee</th><th>Amount</th><th>Due Date</th></tr>
+                </thead>
+                <tbody>
+                  ${fees.map(fee => `
+                    <tr>
+                      <td>${displayValue(fee.fee_title)}</td>
+                      <td>${formatAmount(fee.amount)}</td>
+                      <td>${formatDate(fee.due_date)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : "<p class='muted'>Fee record abhi available nahi hai.</p>"}
+
+          <h4>Payment History</h4>
+
+          ${payments.length ? `
+            <div class="profile-table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Amount</th><th>Method</th><th>Receipt</th></tr>
+                </thead>
+                <tbody>
+                  ${payments.map(payment => `
+                    <tr>
+                      <td>${formatDate(payment.payment_date)}</td>
+                      <td>${formatAmount(payment.amount_paid)}</td>
+                      <td>${displayValue(payment.payment_method)}</td>
+                      <td>${displayValue(payment.receipt_number)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : "<p class='muted'>Payment history abhi available nahi hai.</p>"}
+        </div>
+
+        <div class="profile-section">
+          <h3>📚 Homework Records</h3>
+
+          ${homework.length ? `
+            ${homework.map(item => `
+              <div class="class-row">
+                <b>${displayValue(item.title)}</b>
+                <p>Subject: ${displayValue(item.subject)}</p>
+                <p>Details: ${displayValue(item.description)}</p>
+                <p>Due Date: ${formatDate(item.due_date)}</p>
+              </div>
+            `).join("")}
+          ` : "<p class='muted'>Homework record abhi available nahi hai.</p>"}
+        </div>
+
+        <div class="profile-section">
+          <h3>📊 Examination Results</h3>
+
+          ${results.length ? `
+            <div class="profile-table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Maximum</th></tr>
+                </thead>
+                <tbody>
+                  ${results.map(item => `
+                    <tr>
+                      <td>${displayValue(item.exam_name)}</td>
+                      <td>${displayValue(item.subject)}</td>
+                      <td>${displayValue(item.marks_obtained)}</td>
+                      <td>${displayValue(item.max_marks)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : "<p class='muted'>Examination result abhi available nahi hai.</p>"}
+        </div>
+
+      </div>
+    `;
+
+  } catch (error) {
+    target.innerHTML = `
+      <div class="panel">
+        <h3>Profile load nahi ho payi</h3>
+        <p>${safe(error.message)}</p>
+      </div>
+    `;
+  }
+}
+
 // CREATE FAMILY ACCOUNT
+
 async function createFamilyAccount() {
   if (currentProfile?.role !== "principal") {
     alert("Only Principal can create family accounts.");
@@ -831,6 +1436,7 @@ async function createFamilyAccount() {
 
     document.getElementById("familyName").value = "";
     document.getElementById("familyPhone").value = "";
+
     document.querySelectorAll(".family-student:checked")
       .forEach(input => input.checked = false);
 
@@ -858,10 +1464,11 @@ function copyFamilyPassword() {
 }
 
 // CLASSES MANAGEMENT
+
 async function openClasses(content) {
   content.innerHTML = `
     <h2>Classes Management</h2>
-    <p>Academic Year: 2026-2027</p>
+    <p>Active Academic Year ke liye classes aur sections manage karein.</p>
 
     <form id="classForm">
       <label>Class Name</label>
@@ -888,14 +1495,10 @@ async function openClasses(content) {
     const list = document.getElementById("classList");
     if (!list) return;
 
-    const { data: year, error: yearError } = await sb
-      .from("academic_years")
-      .select("id")
-      .eq("name", "2026-2027")
-      .single();
+    const year = await getActiveAcademicYear();
 
-    if (yearError) {
-      list.textContent = yearError.message;
+    if (!year) {
+      list.textContent = "Active academic year nahi mila.";
       return;
     }
 
@@ -936,14 +1539,10 @@ async function openClasses(content) {
         return;
       }
 
-      const { data: year, error: yearError } = await sb
-        .from("academic_years")
-        .select("id")
-        .eq("name", "2026-2027")
-        .single();
+      const year = await getActiveAcademicYear();
 
-      if (yearError) {
-        message.textContent = yearError.message;
+      if (!year) {
+        message.textContent = "Active academic year nahi mila.";
         return;
       }
 
@@ -968,6 +1567,7 @@ async function openClasses(content) {
 }
 
 // MONTHLY HOMEWORK CLEANUP
+
 async function openHomeworkCleanup(content) {
   content.innerHTML = `
     <h2>Monthly Homework Cleanup</h2>
@@ -1104,6 +1704,7 @@ async function confirmHomeworkCleanup(month) {
 }
 
 // ACTIVATE / DEACTIVATE CLASS
+
 async function toggleClass(id, currentStatus) {
   if (currentProfile?.role !== "principal") return;
 
@@ -1121,6 +1722,7 @@ async function toggleClass(id, currentStatus) {
 }
 
 // LOGOUT
+
 async function logout() {
   const { error } = await sb.auth.signOut();
 
@@ -1135,6 +1737,7 @@ async function logout() {
 }
 
 // RESTORE SESSION
+
 async function checkSession() {
   try {
     const { data, error } = await sb.auth.getSession();
@@ -1144,6 +1747,7 @@ async function checkSession() {
 
     const profile = await getProfile(data.session.user.id);
     currentProfile = profile;
+
     await showDashboard(profile);
 
   } catch (error) {
@@ -1152,6 +1756,7 @@ async function checkSession() {
 }
 
 // GLOBAL FUNCTIONS
+
 window.login = login;
 window.logout = logout;
 window.changeLoginType = changeLoginType;
@@ -1165,7 +1770,9 @@ window.selectChild = selectChild;
 window.loadChildRecords = loadChildRecords;
 window.togglePortalSidebar = togglePortalSidebar;
 window.showPortalHome = showPortalHome;
+window.showCompleteStudentProfile = showCompleteStudentProfile;
 
 // START
+
 changeLoginType();
 checkSession();
