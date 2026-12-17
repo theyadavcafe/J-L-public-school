@@ -843,3 +843,46 @@ footer {
   .homework-subject-list { grid-template-columns: 1fr; }
   .homework-batch-card { padding: 12px; }
 }
+
+
+/* Weekly timetable layout */
+.timetable-day {
+  margin: 14px 0 20px;
+}
+.timetable-day h4 {
+  margin: 0 0 9px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #123b70;
+  background: #eaf2ff;
+}
+.timetable-period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  margin: 8px 0;
+  border: 1px solid #e2eaf4;
+  border-radius: 10px;
+  background: #fff;
+}
+.timetable-period p { margin: 5px 0 0; color: #64748b; }
+.timetable-actions { display: flex; gap: 7px; flex-shrink: 0; }
+.timetable-actions button {
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 7px 10px;
+  cursor: pointer;
+  background: #f4f8ff;
+  color: #123b70;
+}
+.timetable-actions button.danger {
+  background: #fff1f1;
+  color: #a32121;
+  border-color: #f0caca;
+}
+@media(max-width:600px) {
+  .timetable-period { align-items: flex-start; flex-direction: column; }
+  .timetable-actions { width: 100%; }
+}
