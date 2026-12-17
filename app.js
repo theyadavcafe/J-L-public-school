@@ -1514,6 +1514,8 @@ function copyResetFamilyPassword() {
   else{document.execCommand("copy");alert("Password copied.");}
 }
 
+function copyTeacherTempPassword(){const input=document.getElementById("newTeacherTempPassword");if(!input)return;input.select();input.setSelectionRange(0,99999);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(input.value).then(()=>alert("Password copied.")).catch(()=>alert("Select karke copy karein."));else{document.execCommand("copy");alert("Password copied.");}}
+
 // CLASSES MANAGEMENT
 
 async function openClasses(content) {
@@ -2000,8 +2002,21 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Teachers"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
+    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+    document.getElementById("createTeacherButton").addEventListener("click",async()=>{
+      const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
+      if(!full_name||!normalizePhone(phone)){status.textContent="Teacher ka naam aur valid 10 digit mobile number bharein.";return;}
+      if(!confirm("Naya teacher login create karein?"))return;
+      button.disabled=true;status.textContent="Teacher account create ho raha hai...";out.innerHTML="";
+      try{
+        const {data,error}=await sb.functions.invoke("create-teacher-account",{body:{full_name,phone}});
+        if(error)throw error;if(!data?.success)throw new Error(data?.error||"Teacher account create nahi hua.");
+        out.innerHTML='<div class="panel"><h3 class="success">Teacher Account Created</h3><p><b>Name:</b> '+safe(data.full_name)+'</p><p><b>Login Mobile:</b> '+safe(data.login_mobile)+'</p><label>Initial Password (shown only once)</label><input id="newTeacherTempPassword" readonly value="'+safe(data.password)+'"><button type="button" onclick="copyTeacherTempPassword()">Copy Password</button><p class="muted">Password ko teacher ko securely share karein. Baad mein original password retrieve nahi kiya ja sakta.</p></div>';
+        status.textContent="Account created. Ab neeche class assign kar sakte hain.";document.getElementById("newTeacherName").value="";document.getElementById("newTeacherPhone").value="";
+      }catch(e){status.textContent="Create failed: "+getErrorMessage(e);}
+      finally{button.disabled=false;}
+    });
     document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
     document.getElementById("assignClass").innerHTML=optionClasses(cr.data||[]);
     document.getElementById("saveAssignment").addEventListener("click",async()=>{const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,is_class_incharge=document.getElementById("classIncharge").checked;if(!teacher_user_id||!class_id){msg("assignmentMessage","Teacher aur class select karein.",true);return;}try{const {error}=await sb.from("teacher_assignments").upsert({teacher_user_id,class_id,is_class_incharge},{onConflict:"teacher_user_id,class_id"});if(error)throw error;msg("assignmentMessage","Assignment save ho gaya.");await loadAssignments();}catch(e){msg("assignmentMessage",getErrorMessage(e),true);}});
@@ -2169,6 +2184,7 @@ window.previewHomeworkCleanup = previewHomeworkCleanup;
 window.confirmHomeworkCleanup = confirmHomeworkCleanup;
 window.createFamilyAccount = createFamilyAccount;
 window.copyFamilyPassword = copyFamilyPassword;
+window.copyTeacherTempPassword = copyTeacherTempPassword;
 window.copyResetFamilyPassword = copyResetFamilyPassword;
 window.removeTeacherAssignment = removeTeacherAssignment;
 window.activateAcademicYear = activateAcademicYear;
