@@ -2914,18 +2914,58 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Results"){
-    content.innerHTML='<h2>Examination Results</h2>'+(principal?'<div class="panel"><h3>Enter Result</h3><label>Student</label><select id="resultStudent"></select><label>Exam Name</label><input id="examName"><label>Subject</label><input id="resultSubject"><label>Marks Obtained</label><input id="marksObtained" type="number" min="0" step="0.01"><label>Maximum Marks</label><input id="maxMarks" type="number" min="0.01" step="0.01"><button id="saveResult">Save Result</button><p id="resultMessage"></p></div>':'')+'<div class="panel"><h3>Results</h3><div id="resultList">Loading...</div></div>';
-    if(principal){
-      const sr=await sb.from("students").select("id,full_name,admission_number").order("full_name");if(sr.error)throw sr.error;
-      document.getElementById("resultStudent").innerHTML='<option value="">Select student</option>'+(sr.data||[]).map(s=>'<option value="'+safe(s.id)+'">'+safe(s.full_name)+' ('+safe(s.admission_number||"") +')</option>').join("");
+    content.innerHTML='<h2>Subject-wise Marksheet</h2>'+
+      ((principal||teacher)?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Ek student ke saare subjects ke marks ek saath bharein. Total, percentage aur grade apne-aap niklenge.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
+      '<div class="panel"><h3>Published Marksheets</h3><div id="resultList">Loading...</div></div>';
+    if(principal||teacher){
+      const classes=await classesForUser();
+      const classSelect=document.getElementById("resultClass"),studentSelect=document.getElementById("resultStudent");
+      classSelect.innerHTML=optionClasses(classes);
+      const subjectRows=document.getElementById("subjectMarkRows");
+      const addSubjectRow=()=>{
+        const row=document.createElement("div");row.className="class-row result-subject-row";
+        row.innerHTML='<label>Subject</label><input class="result-subject" placeholder="Subject name"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Marks Obtained</label><input class="result-obtained" type="number" min="0" step="0.01" placeholder="0"></div><div><label>Maximum Marks</label><input class="result-maximum" type="number" min="0.01" step="0.01" value="100"></div></div><button type="button" class="secondary result-remove-row">Remove Subject</button>';
+        row.querySelector(".result-remove-row").addEventListener("click",()=>{if(subjectRows.children.length>1)row.remove();});
+        subjectRows.appendChild(row);
+      };
+      addSubjectRow();
+      document.getElementById("addSubjectMark").addEventListener("click",addSubjectRow);
+      classSelect.addEventListener("change",async()=>{
+        studentSelect.disabled=true;studentSelect.innerHTML='<option value="">Loading students...</option>';
+        if(!classSelect.value){studentSelect.innerHTML='<option value="">Select class first</option>';return;}
+        const {data,error}=await sb.from("students").select("id,full_name,admission_number").eq("class_id",classSelect.value).order("full_name");
+        if(error){msg("resultMessage",getErrorMessage(error),true);return;}
+        studentSelect.innerHTML='<option value="">Select student</option>'+(data||[]).map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' ('+safe(st.admission_number||"") +')</option>').join("");
+        studentSelect.disabled=false;
+      });
       document.getElementById("saveResult").addEventListener("click",async()=>{
-        const student_id=document.getElementById("resultStudent").value,exam_name=document.getElementById("examName").value.trim(),subject=document.getElementById("resultSubject").value.trim(),marks_obtained=Number(document.getElementById("marksObtained").value),max_marks=Number(document.getElementById("maxMarks").value);
-        if(!student_id||!exam_name||!subject||!Number.isFinite(marks_obtained)||!Number.isFinite(max_marks)||max_marks<=0||marks_obtained<0||marks_obtained>max_marks){msg("resultMessage","Valid student, exam, subject aur marks bharein.",true);return;}
-        try{const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");const {error}=await sb.from("results").insert({student_id,exam_name,subject,marks_obtained,max_marks,academic_year_id:year.id});if(error)throw error;msg("resultMessage","Result save ho gaya.");await loadResults();}
-        catch(e){msg("resultMessage",getErrorMessage(e),true);}
+        const student_id=studentSelect.value,exam_name=document.getElementById("examName").value.trim(),rows=[...subjectRows.querySelectorAll(".result-subject-row")];
+        const entries=rows.map(row=>({subject:row.querySelector(".result-subject").value.trim(),marks_obtained:Number(row.querySelector(".result-obtained").value),max_marks:Number(row.querySelector(".result-maximum").value)})).filter(x=>x.subject||Number.isFinite(x.marks_obtained));
+        if(!classSelect.value||!student_id||!exam_name||!entries.length){msg("resultMessage","Class, student, exam aur kam se kam ek subject bharein.",true);return;}
+        const names=entries.map(x=>x.subject.toLowerCase());
+        if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Har subject ke valid marks bharein. Subject repeat na karein aur obtained marks maximum se zyada na hon.",true);return;}
+        try{
+          const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");
+          const payload=entries.map(x=>({...x,student_id,exam_name,academic_year_id:year.id}));
+          const {error}=await sb.from("results").insert(payload);if(error)throw error;
+          msg("resultMessage","Complete marksheet save ho gayi. Total, percentage aur grade neeche dikh rahe hain.");
+          subjectRows.innerHTML="";addSubjectRow();document.getElementById("examName").value="";
+          await loadResults();
+        }catch(e){msg("resultMessage",getErrorMessage(e),true);}
       });
     }
-    async function loadResults(){const {data,error}=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,created_at,students(full_name)").order("created_at",{ascending:false}).limit(300);if(error)throw error;document.getElementById("resultList").innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.students?.full_name||"Student")+'</b><p>'+safe(x.exam_name)+' · '+safe(x.subject)+' · '+safe(x.marks_obtained)+' / '+safe(x.max_marks)+'</p></div>').join("")||"<p>No results available.</p>";}
+    function gradeFor(pct){if(pct>=90)return "A+";if(pct>=80)return "A";if(pct>=70)return "B";if(pct>=60)return "C";if(pct>=50)return "D";if(pct>=33)return "E";return "F";}
+    async function loadResults(){
+      const {data,error}=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(500);
+      if(error)throw error;
+      const groups=new Map();
+      (data||[]).forEach(x=>{const student=x.students||{},key=(student.admission_number||student.full_name||"Student")+"|"+x.exam_name;if(!groups.has(key))groups.set(key,{student,exam:x.exam_name,subjects:[]});groups.get(key).subjects.push(x);});
+      const html=[...groups.values()].map(g=>{
+        const obtained=g.subjects.reduce((n,x)=>n+Number(x.marks_obtained||0),0),maximum=g.subjects.reduce((n,x)=>n+Number(x.max_marks||0),0),pct=maximum?obtained/maximum*100:0;
+        return '<section class="class-row result-marksheet"><h3>'+safe(g.student.full_name||"Student")+'</h3><p><b>'+safe(g.exam)+'</b> · '+safe(g.student.classes?.class_name||"")+' '+safe(g.student.classes?.section||"")+'</p><table class="data-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Maximum</th></tr></thead><tbody>'+g.subjects.map(x=>'<tr><td>'+safe(x.subject)+'</td><td>'+safe(x.marks_obtained)+'</td><td>'+safe(x.max_marks)+'</td></tr>').join("")+'</tbody></table><p><b>Total:</b> '+obtained+' / '+maximum+' &nbsp; <b>Percentage:</b> '+pct.toFixed(2)+'% &nbsp; <b>Grade:</b> '+gradeFor(pct)+'</p></section>';
+      }).join("");
+      document.getElementById("resultList").innerHTML=html||"<p>No results available. Principal ya assigned Teacher pehle marksheet enter karein.</p>";
+    }
     await loadResults();return;
   }
 
