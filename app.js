@@ -111,8 +111,19 @@ function createLanguageSelect() {
   return select;
 }
 function addPortalLanguageSelectors() {
-  const nav=document.querySelector(".navbar");
-  if(nav&&!nav.querySelector("[data-jlps-language]")) nav.appendChild(createLanguageSelect());
+  // Public homepage: keep the language picker immediately visible in the
+  // school header, before a visitor reaches the login form.
+  const header=document.querySelector(".header");
+  if(header&&!header.querySelector(".public-language-picker")) {
+    const wrap=document.createElement("div");
+    wrap.className="public-language-picker";
+    const label=document.createElement("span");
+    label.textContent="Language / भाषा";
+    wrap.appendChild(label);
+    wrap.appendChild(createLanguageSelect());
+    header.appendChild(wrap);
+  }
+  // Signed-in portal: keep the same picker available on every dashboard.
   const topbar=document.querySelector(".portal-topbar");
   if(topbar&&!topbar.querySelector("[data-jlps-language]")) {
     const user=topbar.querySelector(".portal-user");
