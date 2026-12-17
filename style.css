@@ -777,3 +777,69 @@ footer {
   .public-language-picker { margin-left: auto; }
   .public-language-picker span { display: none; }
 }
+
+
+/* Combined multi-subject homework publisher */
+.homework-subject-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.homework-subject-row {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #dce6f2;
+  border-radius: 11px;
+  background: #f8fbff;
+}
+.homework-subject-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.homework-subject-check input { width: auto; }
+.homework-subject-row textarea {
+  width: 100%;
+  min-height: 68px;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  resize: vertical;
+  font: inherit;
+}
+.homework-subject-row textarea:disabled {
+  background: #edf1f6;
+  cursor: not-allowed;
+}
+.homework-batch-card {
+  border: 1px solid #dce6f2;
+  border-radius: 12px;
+  padding: 15px;
+  margin: 12px 0;
+  background: #fff;
+}
+.homework-batch-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.homework-batch-heading small { color: #64748b; }
+.homework-batch-subject {
+  border-top: 1px solid #e8eef6;
+  padding: 11px 0 2px;
+  margin-top: 10px;
+}
+.homework-batch-subject p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media(max-width:600px) {
+  .homework-subject-list { grid-template-columns: 1fr; }
+  .homework-batch-card { padding: 12px; }
+}
