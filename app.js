@@ -2695,22 +2695,76 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Homework"){
+    const homeworkSubjects = [
+      "Hindi","English","Mathematics","Science","SST","GK","GS",
+      "Computer","Sanskrit","Drawing / Art","Moral Science","Physical Education"
+    ];
     content.innerHTML='<h2>Homework & Assignments</h2>'+
-      (!parent?'<div class="panel"><h3>Publish Homework</h3><label>Class</label><select id="hwClass"></select><label>Subject</label><input id="hwSubject"><label>Title</label><input id="hwTitle"><label>Description</label><textarea id="hwDescription" rows="4"></textarea><label>Due Date</label><input id="hwDue" type="date"><button id="saveHomework">Publish Homework</button><p id="hwMessage"></p></div>':'')+
-      '<div class="panel"><h3>Homework List</h3><div id="hwList">Loading...</div></div>';
+      (!parent?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Class select karein. Jis subject ka homework dena hai, us par tick karein aur uske saamne homework likhein. Sab selected subjects ek hi baar mein publish honge.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
+      '<div class="panel"><h3>'+(parent?'Homework for Your Children':'Published Homework')+'</h3><div id="hwList">Loading...</div></div>';
     if(!parent){
-      const classes=await classesForUser();document.getElementById("hwClass").innerHTML=optionClasses(classes);
+      const classes=await classesForUser();
+      document.getElementById("hwClass").innerHTML=optionClasses(classes);
+      const subjectBox=document.getElementById("hwSubjectList");
+      subjectBox.innerHTML=homeworkSubjects.map((subject,index)=>
+        '<div class="homework-subject-row"><label class="homework-subject-check"><input type="checkbox" class="hwSubjectCheck" data-subject="'+safe(subject)+'"> <strong>'+safe(subject)+'</strong></label><textarea class="hwSubjectText" data-subject="'+safe(subject)+'" rows="2" placeholder="'+safe(subject)+' homework yahan likhein..." disabled></textarea></div>'
+      ).join("");
+      subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{
+        check.addEventListener("change",()=>{
+          const textarea=subjectBox.querySelector('.hwSubjectText[data-subject="'+CSS.escape(check.dataset.subject)+'"]');
+          if(textarea){textarea.disabled=!check.checked;if(check.checked)textarea.focus();else textarea.value="";}
+        });
+      });
       document.getElementById("saveHomework").addEventListener("click",async()=>{
-        const class_id=document.getElementById("hwClass").value,subject=document.getElementById("hwSubject").value.trim(),title=document.getElementById("hwTitle").value.trim(),description=document.getElementById("hwDescription").value.trim(),due_date=document.getElementById("hwDue").value||null;
-        if(!class_id||!subject||!title){msg("hwMessage","Class, subject aur title zaroori hain.",true);return;}
-        const b=document.getElementById("saveHomework");b.disabled=true;
-        try{const {error}=await sb.from("homework").insert({class_id,subject,title,description,due_date,uploaded_by:currentProfile.user_id});if(error)throw error;msg("hwMessage","Homework publish ho gaya.");await loadHomework();}
-        catch(e){msg("hwMessage",getErrorMessage(e),true);}finally{b.disabled=false;}
+        const class_id=document.getElementById("hwClass").value;
+        const due_date=document.getElementById("hwDue").value||null;
+        const selected=[...subjectBox.querySelectorAll(".hwSubjectCheck:checked")];
+        const entries=selected.map(check=>{
+          const subject=check.dataset.subject;
+          const textarea=subjectBox.querySelector('.hwSubjectText[data-subject="'+CSS.escape(subject)+'"]');
+          return {subject,description:(textarea?.value||"").trim()};
+        });
+        if(!class_id){msg("hwMessage","Pehle apni assigned class select karein.",true);return;}
+        if(!entries.length){msg("hwMessage","Kam se kam ek subject par tick karein.",true);return;}
+        const empty=entries.find(x=>!x.description);
+        if(empty){msg("hwMessage",empty.subject+" ka homework likhein ya uska tick hata dein.",true);return;}
+        const button=document.getElementById("saveHomework");
+        button.disabled=true;button.textContent="Publishing all subjects...";
+        try{
+          const batch_id=crypto.randomUUID();
+          const rows=entries.map(item=>({
+            batch_id,class_id,subject:item.subject,title:item.subject+" Homework",
+            description:item.description,due_date,uploaded_by:currentProfile.user_id
+          }));
+          const {error}=await sb.from("homework").insert(rows);
+          if(error)throw error;
+          msg("hwMessage","Sabhi "+rows.length+" subjects ka homework ek saath publish ho gaya.");
+          subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{check.checked=false;});
+          subjectBox.querySelectorAll(".hwSubjectText").forEach(area=>{area.value="";area.disabled=true;});
+          document.getElementById("hwDue").value="";
+          await loadHomework();
+        }catch(e){msg("hwMessage",getErrorMessage(e),true);}
+        finally{button.disabled=false;button.textContent="Publish All Selected Subjects Together";}
       });
     }
     async function loadHomework(){
-      const {data,error}=await sb.from("homework").select("title,subject,description,due_date,created_at,classes(class_name,section)").order("created_at",{ascending:false}).limit(200);if(error)throw error;
-      document.getElementById("hwList").innerHTML=(data||[]).map(x=>'<article class="class-row"><b>'+safe(x.title)+'</b><p>'+safe(x.subject)+' · '+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+'</p><p>'+safe(x.description||"")+'</p><small>Due: '+safe(formatDate(x.due_date))+'</small></article>').join("")||"<p>No homework available.</p>";
+      const {data,error}=await sb.from("homework")
+        .select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)")
+        .order("created_at",{ascending:false}).limit(1000);
+      if(error)throw error;
+      const grouped=new Map();
+      (data||[]).forEach(item=>{
+        const key=item.batch_id||("legacy:"+item.class_id+":"+item.created_at);
+        if(!grouped.has(key))grouped.set(key,{batch_id:item.batch_id,created_at:item.created_at,due_date:item.due_date,class_id:item.class_id,classes:item.classes,items:[]});
+        grouped.get(key).items.push(item);
+      });
+      const batches=[...grouped.values()];
+      document.getElementById("hwList").innerHTML=batches.map(batch=>
+        '<article class="homework-batch-card"><div class="homework-batch-heading"><b>'+safe((batch.classes?.class_name||"Class")+" "+(batch.classes?.section||""))+'</b><small>'+safe(formatDate(batch.created_at))+'</small></div>'+
+        '<p class="muted">Due: '+safe(formatDate(batch.due_date))+'</p>'+
+        batch.items.map(item=>'<div class="homework-batch-subject"><b>'+safe(item.subject)+'</b><p>'+safe(item.description||"")+'</p></div>').join("")+
+        '</article>'
+      ).join("")||"<p>No homework available.</p>";
     }
     await loadHomework();return;
   }
