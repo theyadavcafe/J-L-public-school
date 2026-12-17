@@ -1836,7 +1836,7 @@ async function lookupFamilyByPhone() {
 
 async function createFamilyAccount() {
   if (!hasRole("principal")) {
-    alert("Only Principal can create family accounts.");
+    alert("Only Principal can create Parent mobile logins.");
     return;
   }
   await lookupFamilyByPhone();
