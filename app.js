@@ -19,6 +19,118 @@ let activeAcademicYear = null;
 let profileStudents = [];
 let profileClasses = [];
 
+let pwaInstallPrompt = null;
+let noticeRealtimeChannel = null;
+let portalServiceWorkerRegistration = null;
+
+async function initializePWA() {
+  if ("serviceWorker" in navigator) {
+    try {
+      portalServiceWorkerRegistration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      navigator.serviceWorker.addEventListener("message", event => {
+        if (event.data?.type === "OPEN_NOTICES" && currentProfile?.role === "parent") openModule("Notices");
+      });
+    } catch (error) {
+      console.warn("PWA service worker:", error);
+    }
+  }
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    pwaInstallPrompt = event;
+    updateInstallButton();
+  });
+  window.addEventListener("appinstalled", () => {
+    pwaInstallPrompt = null;
+    updateInstallButton();
+  });
+}
+
+function ensurePortalQuickActions() {
+  const user = document.querySelector(".portal-user");
+  if (!user) return;
+  if (!document.getElementById("installPortalApp")) {
+    const install = document.createElement("button");
+    install.id = "installPortalApp";
+    install.type = "button";
+    install.textContent = "📲 Install App";
+    install.style.cssText = "background:#eaf2ff;color:#123b70;border:1px solid #c9dcf5;border-radius:8px;padding:9px 11px;font-weight:700;cursor:pointer";
+    install.addEventListener("click", installSchoolApp);
+    user.insertBefore(install, user.querySelector(".portal-logout"));
+  }
+  if (currentProfile?.role === "parent" && !document.getElementById("enableParentNotifications")) {
+    const notify = document.createElement("button");
+    notify.id = "enableParentNotifications";
+    notify.type = "button";
+    notify.textContent = "🔔 Enable Alerts";
+    notify.style.cssText = "background:#fff7e6;color:#8a4b08;border:1px solid #f5d59a;border-radius:8px;padding:9px 11px;font-weight:700;cursor:pointer";
+    notify.addEventListener("click", enableParentNotifications);
+    user.insertBefore(notify, user.querySelector(".portal-logout"));
+  }
+  updateInstallButton();
+}
+
+function updateInstallButton() {
+  const button = document.getElementById("installPortalApp");
+  if (!button) return;
+  const installed = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
+  button.textContent = installed ? "✓ App Installed" : "📲 Install App";
+  button.disabled = !!installed;
+}
+
+async function installSchoolApp() {
+  if (pwaInstallPrompt) {
+    pwaInstallPrompt.prompt();
+    await pwaInstallPrompt.userChoice;
+    pwaInstallPrompt = null;
+    updateInstallButton();
+    return;
+  }
+  alert("Chrome menu (⋮) खोलें और 'Install app' या 'Add to Home screen' चुनें।");
+}
+
+async function enableParentNotifications() {
+  if (currentProfile?.role !== "parent") return;
+  if (!("Notification" in window)) {
+    alert("इस browser में notifications supported नहीं हैं। Chrome में portal खोलें।");
+    return;
+  }
+  let permission = Notification.permission;
+  if (permission === "default") permission = await Notification.requestPermission();
+  if (permission !== "granted") {
+    alert("Notifications की अनुमति नहीं मिली। Chrome Site Settings में Notifications को Allow करें।");
+    return;
+  }
+  await subscribeToParentNoticeUpdates();
+  const button = document.getElementById("enableParentNotifications");
+  if (button) { button.textContent = "✓ Alerts Enabled"; button.disabled = true; }
+  alert("Notice alerts चालू हो गए। नए notice आने पर, जब portal खुला रहेगा, मोबाइल पर notification दिखेगा।");
+}
+
+async function subscribeToParentNoticeUpdates() {
+  if (currentProfile?.role !== "parent" || noticeRealtimeChannel) return;
+  noticeRealtimeChannel = sb.channel("parent-school-notices-" + currentProfile.user_id)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "notices" }, async payload => {
+      const notice = payload.new || {};
+      const title = notice.title || "School Notice";
+      const body = String(notice.message || "A new notice has been published.").slice(0, 220);
+      try {
+        const registration = portalServiceWorkerRegistration || await navigator.serviceWorker.ready;
+        await registration.showNotification("J L PUBLIC SCHOOL: " + title, {
+          body,
+          icon: "./icon.svg",
+          badge: "./icon.svg",
+          tag: "school-notice-" + (notice.id || Date.now()),
+          data: { url: "./", noticeId: notice.id }
+        });
+      } catch (error) {
+        console.warn("Notice notification:", error);
+      }
+    })
+    .subscribe(status => console.log("Parent notice alerts:", status));
+}
+
+
+
 const modules = [
   { name: "Students", icon: "🎓", roles: ["principal", "teacher"] },
   { name: "Teachers", icon: "👩‍🏫", roles: ["principal"] },
@@ -474,6 +586,8 @@ async function showDashboard(profile) {
     </div>
   `;
 
+  ensurePortalQuickActions();
+
   try {
     await getActiveAcademicYear();
     const sessionLabel = document.querySelector(".portal-session");
@@ -488,6 +602,7 @@ async function showDashboard(profile) {
 
   if (role === "parent") {
     await loadParentChildren();
+    if (Notification.permission === "granted") await subscribeToParentNoticeUpdates();
   } else if (isSuperAdmin) {
     await loadSuperAdminOverview();
   }
@@ -2237,6 +2352,10 @@ async function logout() {
     return;
   }
 
+  if (noticeRealtimeChannel) {
+    await sb.removeChannel(noticeRealtimeChannel);
+    noticeRealtimeChannel = null;
+  }
   currentProfile = null;
   resetProfileState();
   window.location.reload();
@@ -2852,6 +2971,7 @@ window.editStudentProfile = editStudentProfile;
 // START
 
 changeLoginType();
+initializePWA();
 if (new URLSearchParams(window.location.search).get("portal") === "superadmin") showSuperAdminLogin();
 sb.auth.onAuthStateChange((event) => { if (event === "PASSWORD_RECOVERY") showSuperAdminNewPasswordForm(); });
 checkSession();
