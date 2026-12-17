@@ -1796,7 +1796,7 @@ async function lookupFamilyByPhone() {
       return;
     }
     if (!matches.length) {
-      info.innerHTML = '<p class="muted">Is number par abhi family account nahi mila. Naya family login create hoga.</p>';
+      info.innerHTML = '<p class="muted">Is number par abhi Parent login nahi mila. Naya mobile login create hoga.</p>';
       return;
     }
 
@@ -1825,7 +1825,7 @@ async function lookupFamilyByPhone() {
       '<p><b>Family:</b> ' + safe(parent.full_name) + '</p><p><b>Login Mobile:</b> ' +
       safe(parent.phone) + '</p><p><b>Already linked children:</b> ' + links.length + '</p>' +
       (childList ? '<ul>' + childList + '</ul>' : '<p>No child linked yet.</p>') +
-      '<p class="success">Isi family login mein naye selected students add honge. Naya password nahi banega.</p></div>';
+      '<p class="success">Isi mobile login mein naye selected students add honge. Naya password nahi banega.</p></div>';
   } catch (error) {
     familyLookup = null;
     info.textContent = "Family search failed: " + getErrorMessage(error);
@@ -1857,17 +1857,17 @@ async function createFamilyAccount() {
 
   const existing = !!familyLookup && familyLookup.phoneKey === normalizePhone(phone).slice(-10);
   const prompt = existing
-    ? "Is existing family account mein selected naye bachche link karne hain? Purana login aur password wahi rahega."
-    : "Is mobile number ke liye naya Family Login create karna hai?";
+    ? "Is mobile login mein selected naye bachche jodne hain? Purana login aur password wahi rahega."
+    : "Is mobile number ke liye naya Parent Login create karna hai?";
   if (!confirm(prompt)) return;
 
-  result.textContent = existing ? "Existing family mein bachche link ho rahe hain..." : "Family account create ho raha hai...";
+  result.textContent = existing ? "Existing mobile login mein bachche add ho rahe hain..." : "Parent mobile login create ho raha hai...";
   try {
     const { data, error } = await sb.functions.invoke("create-user-account", {
       body: { full_name, phone, student_ids, relation }
     });
     if (error) throw error;
-    if (!data?.success) throw new Error(data?.error || data?.message || "Family account process nahi hua.");
+    if (!data?.success) throw new Error(data?.error || data?.message || "Parent login process nahi hua.");
 
     if (data.existing_account) {
       result.innerHTML = '<div class="panel"><h3 class="success">Existing Family Updated</h3>' +
@@ -1879,7 +1879,7 @@ async function createFamilyAccount() {
     } else {
       result.innerHTML = `
         <div class="panel">
-          <h3 class="success">Family Account Created</h3>
+          <h3 class="success">Parent Login Created</h3>
           <p><b>Family:</b> ${safe(data.full_name)}</p>
           <p><b>Mobile:</b> ${safe(data.login_mobile)}</p>
           <p><b>Children:</b> ${safe(data.student_count)}</p>
@@ -1904,7 +1904,7 @@ async function createFamilyAccount() {
       await lookupFamilyByPhone();
     }
   } catch (error) {
-    result.textContent = "Family account error: " + getErrorMessage(error);
+    result.textContent = "Parent login error: " + getErrorMessage(error);
   }
 }
 
