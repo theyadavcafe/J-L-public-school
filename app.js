@@ -360,8 +360,14 @@ async function showDashboard(profile) {
 
   try {
     await getActiveAcademicYear();
+    const sessionLabel = document.querySelector(".portal-session");
+    if (sessionLabel) {
+      sessionLabel.textContent = "Academic Session: " + (activeAcademicYear?.name || "Not set");
+    }
   } catch (error) {
     console.error("Academic year:", error.message);
+    const sessionLabel = document.querySelector(".portal-session");
+    if (sessionLabel) sessionLabel.textContent = "Academic Session: Not available";
   }
 
   if (role === "parent") {
