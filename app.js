@@ -1090,16 +1090,8 @@ async function showCompleteStudentProfile(
   const target = document.getElementById(targetId);
   if (!target || !currentProfile) return;
 
-  // Teacher must choose a class already assigned to them.
-  if (hasRole("teacher")) {
-    const permittedStudent = profileStudents.some(s => s.id === studentId);
-
-    if (!permittedStudent) {
-      target.textContent = "Aapko is student ki profile dekhne ki permission nahi hai.";
-      return;
-    }
-  }
-
+  // Student access is checked against the fetched class, not the current dropdown.
+  // This allows the View button in the student list while still restricting teachers.
   target.innerHTML = "<p>Complete student profile load ho rahi hai...</p>";
 
   try {
@@ -1117,6 +1109,14 @@ async function showCompleteStudentProfile(
       .single();
 
     if (studentError) throw studentError;
+
+    if (
+      hasRole("teacher") &&
+      !profileClasses.some(item => item.id === student.class_id)
+    ) {
+      target.textContent = "Aapko is student ki profile dekhne ki permission nahi hai.";
+      return;
+    }
 
     selectedStudent = student;
 
