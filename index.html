@@ -44,19 +44,31 @@
   <h2>School Portal Login</h2>
 
   <div class="login-box">
-    <label>Select Login Type</label>
-    <select id="role">
-      <option value="parent">Parent</option>
-      <option value="student">Student</option>
+    <label for="role">Select Login Type</label>
+    <select id="role" onchange="changeLoginType()">
+      <option value="parent">Parent / Family</option>
       <option value="teacher">Teacher</option>
       <option value="principal">Principal</option>
     </select>
 
-    <input id="email" type="email" placeholder="Email Address">
-    <input id="password" type="password" placeholder="Password">
+    <label id="loginIdLabel" for="email">Mobile Number</label>
+    <input
+      id="email"
+      type="tel"
+      placeholder="10 digit mobile number"
+      autocomplete="username"
+    >
 
-    <button onclick="login()">Login</button>
-    <p id="message"></p>
+    <label for="password">Password</label>
+    <input
+      id="password"
+      type="password"
+      placeholder="Enter password"
+      autocomplete="current-password"
+    >
+
+    <button id="loginButton" onclick="login()">Login</button>
+    <p id="message" role="status"></p>
   </div>
 </section>
 
