@@ -735,9 +735,20 @@ async function showDashboard(profile) {
   const isSuperAdmin = role === "super_admin";
   const name = profile.full_name || (isSuperAdmin ? "Super Admin" : role.toUpperCase());
 
+  // Class-in-charge-only tools should not appear for other teachers.
+  let teacherIsClassIncharge = false;
+  if (role === "teacher") {
+    const assignmentCheck = await sb.from("teacher_assignments")
+      .select("id").eq("teacher_user_id", profile.user_id)
+      .eq("is_class_incharge", true).limit(1);
+    if (assignmentCheck.error) throw assignmentCheck.error;
+    teacherIsClassIncharge = (assignmentCheck.data || []).length > 0;
+  }
+
   // Super Admin gets a dedicated read-only oversight dashboard.
   const allowedModules = isSuperAdmin ? [] : modules.filter(item =>
-    item.roles.includes(role)
+    item.roles.includes(role) &&
+    (item.name !== "Homework Cleanup" || role === "principal" || teacherIsClassIncharge)
   );
 
   const descriptions = {
@@ -2460,6 +2471,16 @@ async function openHomeworkCleanup(content) {
     content.textContent = "Aapko permission nahi hai.";
     return;
   }
+  if (hasRole("teacher")) {
+    const { data, error } = await sb.from("teacher_assignments")
+      .select("id").eq("teacher_user_id", currentProfile.user_id)
+      .eq("is_class_incharge", true).limit(1);
+    if (error) throw error;
+    if (!(data || []).length) {
+      content.innerHTML = '<div class="panel"><h2>Homework Cleanup</h2><p>Yeh facility sirf Class In-charge teacher ke liye hai. Aap apni assigned class ka homework normal Homework section se dekh sakte hain.</p></div>';
+      return;
+    }
+  }
 
   content.innerHTML = `
     <h2>Monthly Homework Cleanup</h2>
@@ -2955,8 +2976,17 @@ async function openDataModule(moduleName, content) {
         const end_time=document.getElementById("ttEnd").value;
         const teacher_user_id=document.getElementById("ttTeacher").value||null;
         if(!class_id||!subject||!start_time||!end_time||end_time<=start_time){msg("ttMessage","Class, subject aur valid time range bharein.",true);return;}
-        const clash=timetableRows.find(x=>x.class_id===class_id&&x.day_of_week===day_of_week&&start_time<x.end_time&&end_time>x.start_time);
-        if(clash){msg("ttMessage","Is class ka is time par pehle se period hai: "+clash.subject,true);return;}
+        const clash=timetableRows.find(x=>
+          x.day_of_week===day_of_week &&
+          start_time<x.end_time && end_time>x.start_time &&
+          (x.class_id===class_id || (teacher_user_id && x.teacher_user_id===teacher_user_id))
+        );
+        if(clash){
+          msg("ttMessage",clash.class_id===class_id
+            ? "Is class ka is time par pehle se period hai: "+clash.subject
+            : "Yeh teacher kisi doosri class mein isi time par assigned hai: "+clash.subject,true);
+          return;
+        }
         const button=document.getElementById("saveTimetable");button.disabled=true;
         try{
           const {error}=await sb.from("timetable").insert({class_id,day_of_week,subject,start_time,end_time,teacher_user_id});
@@ -2999,8 +3029,12 @@ async function openDataModule(moduleName, content) {
           const start_time=prompt("Start time (HH:MM):",String(item.start_time||"").slice(0,5));if(start_time===null)return;
           const end_time=prompt("End time (HH:MM):",String(item.end_time||"").slice(0,5));if(end_time===null)return;
           if(!subject.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end_time)||end_time<=start_time){alert("Subject aur valid time range enter karein.");return;}
-          const clash=timetableRows.find(x=>x.id!==item.id&&x.class_id===item.class_id&&x.day_of_week===item.day_of_week&&start_time<x.end_time&&end_time>x.start_time);
-          if(clash){alert("Is class ka is time par pehle se period hai: "+clash.subject);return;}
+          const clash=timetableRows.find(x=>
+            x.id!==item.id && x.day_of_week===item.day_of_week &&
+            start_time<x.end_time && end_time>x.start_time &&
+            (x.class_id===item.class_id || (item.teacher_user_id && x.teacher_user_id===item.teacher_user_id))
+          );
+          if(clash){alert("Is class ya assigned teacher ka is time par pehle se period hai: "+clash.subject);return;}
           const {error}=await sb.from("timetable").update({subject:subject.trim(),start_time,end_time}).eq("id",item.id);
           if(error){alert(getErrorMessage(error));return;}await loadTimetable();
         }));
