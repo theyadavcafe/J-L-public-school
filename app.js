@@ -13,6 +13,128 @@ const sb = window.supabase.createClient(
   }
 );
 
+
+/* English / Hindi / Hinglish portal language selector */
+const JLPS_LANGUAGE_PACK = {
+  hi: {
+    "Home":"होम","About":"हमारे बारे में","Contact":"संपर्क","Login":"लॉगिन",
+    "Welcome to J L PUBLIC SCHOOL":"जे एल पब्लिक स्कूल में आपका स्वागत है","Education is the key to success.":"शिक्षा सफलता की कुंजी है।",
+    "Portal Login":"पोर्टल लॉगिन","About Our School":"हमारे विद्यालय के बारे में","School Portal Login":"स्कूल पोर्टल लॉगिन",
+    "Select Login Type":"लॉगिन का प्रकार चुनें","Parent":"अभिभावक","Teacher":"शिक्षक","Principal":"प्रधानाचार्य",
+    "Password":"पासवर्ड","Enter password":"पासवर्ड दर्ज करें","Contact Us":"हमसे संपर्क करें","View School Location":"विद्यालय का स्थान देखें",
+    "Students":"विद्यार्थी","Teachers":"शिक्षक","Classes":"कक्षाएँ","Attendance":"उपस्थिति","Homework":"गृहकार्य",
+    "Homework Cleanup":"गृहकार्य हटाएँ","Results":"परिणाम","Timetable":"समय-सारणी","Notices":"सूचनाएँ",
+    "Academic Years":"शैक्षणिक सत्र","Parent Mobile Logins":"अभिभावक मोबाइल लॉगिन","Year-end Cleanup":"सत्र समाप्ति सफाई",
+    "Student Complete Profile":"विद्यार्थी की पूरी जानकारी","New Student Admission":"नया प्रवेश","Student Records":"विद्यार्थी रिकॉर्ड",
+    "Save Student Admission":"प्रवेश सुरक्षित करें","Admission Number *":"प्रवेश संख्या *","Student Full Name *":"विद्यार्थी का पूरा नाम *",
+    "Date of Birth":"जन्म तिथि","Gender":"लिंग","Admission Date":"प्रवेश तिथि","Class / Section":"कक्षा / सेक्शन",
+    "Father Details":"पिता का विवरण","Father Name":"पिता का नाम","Father Mobile":"पिता का मोबाइल","Mother Details":"माता का विवरण",
+    "Mother Name":"माता का नाम","Mother Mobile":"माता का मोबाइल","Guardian Details":"अभिभावक का विवरण","Guardian Name":"अभिभावक का नाम",
+    "Guardian Relation":"अभिभावक से संबंध","Guardian Mobile":"अभिभावक का मोबाइल","Address & Emergency Contact":"पता और आपातकालीन संपर्क",
+    "Full Address":"पूरा पता","Emergency Contact Name":"आपातकालीन संपर्क का नाम","Emergency Contact Mobile":"आपातकालीन संपर्क मोबाइल",
+    "Select Class":"कक्षा चुनें","Select Student":"विद्यार्थी चुनें","Not provided":"जानकारी उपलब्ध नहीं","Not assigned":"आवंटित नहीं",
+    "Loading...":"लोड हो रहा है...","Loading students...":"विद्यार्थियों की सूची लोड हो रही है...","Fees":"शुल्क",
+    "Add":"जोड़ें","Save":"सुरक्षित करें","Cancel":"रद्द करें","Update":"अपडेट करें","Delete":"हटाएँ","Edit":"संपादित करें",
+    "Search":"खोजें","Submit":"जमा करें","Name":"नाम","Mobile":"मोबाइल","Class":"कक्षा","Section":"सेक्शन",
+    "Date":"तिथि","Status":"स्थिति","Amount":"राशि","Payment":"भुगतान","Total":"कुल","Balance":"बाकी राशि",
+    "Paid":"जमा","Pending":"बाकी","Present":"उपस्थित","Absent":"अनुपस्थित","Select Gender":"लिंग चुनें",
+    "Male":"पुरुष","Female":"महिला","Other":"अन्य","Enable Alerts":"अलर्ट चालू करें","🔔 Enable Alerts":"🔔 अलर्ट चालू करें",
+    "✓ Background Alerts Enabled":"✓ बैकग्राउंड अलर्ट चालू हैं","Install App":"ऐप इंस्टॉल करें","📲 Install App":"📲 ऐप इंस्टॉल करें",
+    "Logout":"लॉगआउट","Forgot password?":"पासवर्ड भूल गए?","View Complete Profile":"पूरी जानकारी देखें",
+    "Select Child":"बच्चा चुनें","Choose Student":"विद्यार्थी चुनें"
+  },
+  hinglish: {
+    "Home":"Home","About":"School ke baare mein","Contact":"Sampark","Login":"Login",
+    "Welcome to J L PUBLIC SCHOOL":"J L PUBLIC SCHOOL mein aapka swagat hai","Education is the key to success.":"Shiksha safalta ki kunji hai.",
+    "Portal Login":"Portal Login","About Our School":"Hamare School ke baare mein","School Portal Login":"School Portal Login",
+    "Select Login Type":"Login ka type chunein","Parent":"Abhibhavak","Teacher":"Teacher","Principal":"Principal",
+    "Password":"Password","Enter password":"Password daalein","Contact Us":"Humse sampark karein","View School Location":"School ka location dekhein",
+    "Students":"Students","Teachers":"Teachers","Classes":"Classes","Attendance":"Hazri","Homework":"Home Work",
+    "Homework Cleanup":"Homework saaf karein","Results":"Result","Timetable":"Time Table","Notices":"Notices",
+    "Academic Years":"Academic Session","Parent Mobile Logins":"Parent Mobile Login","Year-end Cleanup":"Session end safai",
+    "Student Complete Profile":"Student ki poori jankari","New Student Admission":"Naya Admission","Student Records":"Student Records",
+    "Save Student Admission":"Admission save karein","Admission Number *":"Admission Number *","Student Full Name *":"Student ka poora naam *",
+    "Date of Birth":"Janam ki tareekh","Gender":"Gender","Admission Date":"Admission ki tareekh","Class / Section":"Class / Section",
+    "Father Details":"Father ki details","Father Name":"Father ka naam","Father Mobile":"Father ka mobile","Mother Details":"Mother ki details",
+    "Mother Name":"Mother ka naam","Mother Mobile":"Mother ka mobile","Guardian Details":"Guardian ki details","Guardian Name":"Guardian ka naam",
+    "Guardian Relation":"Guardian se rishta","Guardian Mobile":"Guardian ka mobile","Address & Emergency Contact":"Address aur Emergency Contact",
+    "Full Address":"Poora address","Emergency Contact Name":"Emergency contact ka naam","Emergency Contact Mobile":"Emergency contact mobile",
+    "Select Class":"Class chunein","Select Student":"Student chunein","Not provided":"Di nahi gayi","Not assigned":"Assign nahi hai",
+    "Loading...":"Load ho raha hai...","Loading students...":"Students load ho rahe hain...","Fees":"Fees",
+    "Add":"Add karein","Save":"Save karein","Cancel":"Cancel","Update":"Update karein","Delete":"Delete karein",
+    "Edit":"Edit karein","Search":"Search karein","Submit":"Submit karein","Name":"Naam","Mobile":"Mobile",
+    "Class":"Class","Section":"Section","Date":"Date","Status":"Status","Amount":"Amount","Payment":"Payment",
+    "Total":"Total","Balance":"Baaki","Paid":"Jama","Pending":"Baaki","Present":"Present","Absent":"Absent",
+    "Select Gender":"Gender chunein","Male":"Male","Female":"Female","Other":"Other","Enable Alerts":"Alerts chalu karein",
+    "🔔 Enable Alerts":"🔔 Alerts chalu karein","✓ Background Alerts Enabled":"✓ Background alerts chalu hain",
+    "Install App":"App install karein","📲 Install App":"📲 App install karein","Logout":"Logout",
+    "Forgot password?":"Password bhool gaye?","View Complete Profile":"Poori details dekhein"
+  }
+};
+let jlpsCurrentLanguage = "en";
+const jlpsOriginalText = new WeakMap();
+const jlpsOriginalAttributes = new WeakMap();
+function jlpsTranslateNode(node) {
+  if (!node || node.nodeType !== Node.TEXT_NODE) return;
+  if (!jlpsOriginalText.has(node)) jlpsOriginalText.set(node,node.nodeValue);
+  const original=jlpsOriginalText.get(node), key=original.trim();
+  if (!key) return;
+  const translated=jlpsCurrentLanguage==="en" ? original : (JLPS_LANGUAGE_PACK[jlpsCurrentLanguage]?.[key] ?? original);
+  if (node.nodeValue!==translated) node.nodeValue=translated;
+}
+function jlpsTranslateElement(element) {
+  if (!element || element.nodeType!==Node.ELEMENT_NODE || ["SCRIPT","STYLE","NOSCRIPT","CODE","PRE"].includes(element.tagName)) return;
+  const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT), nodes=[];
+  while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(jlpsTranslateNode);
+  ["placeholder","title","aria-label"].forEach(attr=>{
+    if(!element.hasAttribute(attr)) return;
+    let original=jlpsOriginalAttributes.get(element);
+    if(!original){original={};jlpsOriginalAttributes.set(element,original);}
+    if(!(attr in original)) original[attr]=element.getAttribute(attr);
+    const value=original[attr];
+    element.setAttribute(attr,jlpsCurrentLanguage==="en"?value:(JLPS_LANGUAGE_PACK[jlpsCurrentLanguage]?.[value]??value));
+  });
+}
+function setPortalLanguage(language) {
+  jlpsCurrentLanguage=["en","hi","hinglish"].includes(language)?language:"en";
+  try{localStorage.setItem("jlps_language",jlpsCurrentLanguage);}catch(_){}
+  jlpsTranslateElement(document.body);
+  document.querySelectorAll("[data-jlps-language]").forEach(select=>select.value=jlpsCurrentLanguage);
+}
+function createLanguageSelect() {
+  const select=document.createElement("select");
+  select.dataset.jlpsLanguage="true";select.setAttribute("aria-label","Select language");
+  select.style.cssText="padding:8px 10px;border-radius:7px;border:1px solid #cbd5e1;font-weight:700;background:white;color:#123b70;max-width:116px";
+  select.innerHTML='<option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>';
+  select.value=jlpsCurrentLanguage;select.addEventListener("change",()=>setPortalLanguage(select.value));
+  return select;
+}
+function addPortalLanguageSelectors() {
+  const nav=document.querySelector(".navbar");
+  if(nav&&!nav.querySelector("[data-jlps-language]")) nav.appendChild(createLanguageSelect());
+  const topbar=document.querySelector(".portal-topbar");
+  if(topbar&&!topbar.querySelector("[data-jlps-language]")) {
+    const user=topbar.querySelector(".portal-user");
+    topbar.insertBefore(createLanguageSelect(),user||null);
+  }
+}
+function initializePortalLanguages() {
+  try{jlpsCurrentLanguage=localStorage.getItem("jlps_language")||"en";}catch(_){jlpsCurrentLanguage="en";}
+  if(!["en","hi","hinglish"].includes(jlpsCurrentLanguage)) jlpsCurrentLanguage="en";
+  addPortalLanguageSelectors();jlpsTranslateElement(document.body);
+  if(!window.__jlpsLanguageObserver) {
+    window.__jlpsLanguageObserver=new MutationObserver(records=>{
+      records.forEach(record=>record.addedNodes.forEach(node=>{
+        if(node.nodeType===Node.TEXT_NODE) jlpsTranslateNode(node);
+        else if(node.nodeType===Node.ELEMENT_NODE) jlpsTranslateElement(node);
+      }));
+      addPortalLanguageSelectors();
+    });
+    window.__jlpsLanguageObserver.observe(document.body,{childList:true,subtree:true});
+  }
+}
+
 let currentProfile = null;
 let selectedStudent = null;
 let activeAcademicYear = null;
@@ -3297,6 +3419,7 @@ window.editStudentProfile = editStudentProfile;
 
 // START
 
+initializePortalLanguages();
 changeLoginType();
 initializePWA();
 if (new URLSearchParams(window.location.search).get("portal") === "superadmin") showSuperAdminLogin();
