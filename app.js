@@ -1029,6 +1029,9 @@ async function openStudents(content) {
           <label>Admission Date</label>
           <input id="studentAdmissionDate" type="date">
 
+          <label>Student Photo (JPG / PNG / WebP, max 2 MB)</label>
+          <input id="studentPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+
           <label>Class / Section</label>
           <select id="studentClass">
             <option value="">Select Class</option>
@@ -1294,6 +1297,28 @@ async function loadProfileStudents() {
 
 // SAVE NEW STUDENT
 
+async function uploadStudentPhoto(studentId, file) {
+  if (!hasRole("principal")) throw new Error("Sirf Principal student photo upload kar sakte hain.");
+  if (!file) return null;
+  const allowed = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowed.includes(file.type)) throw new Error("Photo JPG, PNG ya WebP format mein honi chahiye.");
+  if (file.size > 2 * 1024 * 1024) throw new Error("Photo ka size 2 MB se kam hona chahiye.");
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = studentId + "/" + crypto.randomUUID() + "." + extension;
+  const { error } = await sb.storage.from("student-photos").upload(path, file, {
+    contentType: file.type, cacheControl: "3600", upsert: false
+  });
+  if (error) throw error;
+  return path;
+}
+
+async function getStudentPhotoUrl(path) {
+  if (!path) return null;
+  const { data, error } = await sb.storage.from("student-photos").createSignedUrl(path, 3600);
+  if (error) { console.warn("Student photo URL:", error); return null; }
+  return data?.signedUrl || null;
+}
+
 async function saveStudent(event) {
   event.preventDefault();
 
@@ -1333,8 +1358,14 @@ async function saveStudent(event) {
   message.textContent = "Student save ho raha hai...";
 
   try {
-    const { error } = await sb.from("students").insert(payload);
+    const { data: created, error } = await sb.from("students").insert(payload).select("id").single();
     if (error) throw error;
+    const photo = document.getElementById("studentPhoto")?.files?.[0];
+    if (photo) {
+      const photoPath = await uploadStudentPhoto(created.id, photo);
+      const { error: photoError } = await sb.from("students").update({ photo_path: photoPath }).eq("id", created.id);
+      if (photoError) throw photoError;
+    }
 
     message.textContent = "Student admission successfully save ho gaya!";
     document.getElementById("studentForm").reset();
@@ -1443,7 +1474,7 @@ async function showCompleteStudentProfile(
         class_id,status,gender,father_name,father_phone,
         mother_name,mother_phone,guardian_name,guardian_relation,
         guardian_phone,address,emergency_contact_name,
-        emergency_contact_phone,created_at,
+        emergency_contact_phone,photo_path,created_at,
         classes(class_name,section)
       `)
       .eq("id", studentId)
@@ -1460,6 +1491,7 @@ async function showCompleteStudentProfile(
     }
 
     selectedStudent = student;
+    const studentPhotoUrl = await getStudentPhotoUrl(student.photo_path);
 
     const [
       attendanceResult,
@@ -1547,8 +1579,9 @@ async function showCompleteStudentProfile(
 
         ${hasRole("principal") ? '<button type="button" data-edit-student>Edit Student Details</button>' : ''}
         <div class="row between">
-          <div>
-            <h2>${safe(student.full_name)}</h2>
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            ${studentPhotoUrl ? `<img src="${safe(studentPhotoUrl)}" alt="Student photo" style="width:104px;height:104px;object-fit:cover;border-radius:14px;border:2px solid #dbeafe">` : `<div style="width:104px;height:104px;display:grid;place-items:center;border-radius:14px;background:#eaf1fa;color:#123b70;font-size:36px">🎓</div>`}
+            <div><h2>${safe(student.full_name)}</h2>
             <p class="muted">Complete Student Profile</p>
           </div>
           <span class="tag">${safe(student.status || "active")}</span>
@@ -1857,6 +1890,8 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
       ["Male","Female","Other"].map(x=>'<option value="'+x+'" '+(student.gender===x?"selected":"")+'>'+x+'</option>').join("") +
       '</select>' +
       field("Admission Date","editAdmissionDate",student.admission_date,"date") +
+      (student.photo_path ? '<p class="muted">Current student photo is saved.</p>' : '<p class="muted">No student photo uploaded yet.</p>') +
+      '<label for="editStudentPhoto">Upload / Replace Student Photo (max 2 MB)</label><input id="editStudentPhoto" type="file" accept="image/jpeg,image/png,image/webp">' +
       '<label>Class / Section</label><select id="editStudentClass"><option value="">Not assigned</option>' +
       classes.map(x=>'<option value="'+safe(x.id)+'" '+(x.id===student.class_id?"selected":"")+'>'+safe(x.class_name)+' - '+safe(x.section||"")+'</option>').join("") +
       '</select><label>Status</label><select id="editStudentStatus">' +
@@ -1904,6 +1939,16 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
       try{
         const {error}=await sb.from("students").update(payload).eq("id",studentId);
         if(error)throw error;
+        const photoFile = document.getElementById("editStudentPhoto")?.files?.[0];
+        if (photoFile) {
+          const newPhotoPath = await uploadStudentPhoto(studentId, photoFile);
+          const { error: photoError } = await sb.from("students").update({ photo_path: newPhotoPath }).eq("id", studentId);
+          if (photoError) throw photoError;
+          if (student.photo_path) {
+            const { error: oldPhotoError } = await sb.storage.from("student-photos").remove([student.photo_path]);
+            if (oldPhotoError) console.warn("Old photo cleanup:", oldPhotoError);
+          }
+        }
         await loadStudents();
         await showCompleteStudentProfile(studentId,targetId);
       }catch(error){status.textContent="Update failed: "+getErrorMessage(error);if(button)button.disabled=false;}
