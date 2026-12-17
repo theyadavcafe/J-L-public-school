@@ -1995,10 +1995,10 @@ async function checkSession() {
     if (!data.session) return;
 
     const profile = await getProfile(data.session.user.id);
+    currentProfile = profile;
     if (profile.role === "super_admin") {
       await ensureSuperAdminMFA();
     }
-    currentProfile = profile;
 
     await showDashboard(profile);
 
