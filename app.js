@@ -2701,7 +2701,7 @@ async function openDataModule(moduleName, content) {
     content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Sirf selected teachers ko school notice publish karne ki permission milegi.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const activeYear = await getActiveAcademicYear();
     if (!activeYear) throw new Error("Active academic session nahi mila.");
-    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone,can_publish_notices").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone,can_publish_notices,is_active").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
     document.getElementById("createTeacherButton").addEventListener("click",async()=>{
       const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
       if(!full_name||!normalizePhone(phone)){status.textContent="Teacher ka naam aur valid 10 digit mobile number bharein.";return;}
@@ -2720,7 +2720,7 @@ async function openDataModule(moduleName, content) {
           teacherSelect.value=data.user_id;
         }
         if (data.user_id && !tr.data.some(t => t.user_id === data.user_id)) {
-          tr.data.push({ user_id: data.user_id, full_name: data.full_name, phone: data.login_mobile, can_publish_notices: false });
+          tr.data.push({ user_id: data.user_id, full_name: data.full_name, phone: data.login_mobile, can_publish_notices: false, is_active: true });
           renderTeacherPermissions();
         }
         status.textContent="Account created. Ab teacher ko mobile number se login karwa sakte hain aur class assign karein.";
@@ -2733,16 +2733,40 @@ async function openDataModule(moduleName, content) {
       const box = document.getElementById("teacherPermissions");
       if (!box) return;
       box.innerHTML = (tr.data || []).map(t =>
-        '<div class="class-row"><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> <b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + ' <small>' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</small></label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Teacher Details</button></div>'
+        '<div class="class-row"><div><b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + '<p class="muted">' + (t.is_active === false ? 'Inactive — login blocked' : 'Active') + ' · Notices: ' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</p></div><div><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> Notice permission</label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Details</button><button type="button" data-toggle-teacher="' + safe(t.user_id) + '" data-active="' + (t.is_active === false ? 'false' : 'true') + '">' + (t.is_active === false ? 'Reactivate' : 'Deactivate') + '</button></div></div>'
       ).join("") || "<p>No teacher accounts yet.</p>";
       box.querySelectorAll("[data-teacher-permission]").forEach(input => input.addEventListener("change", () => setTeacherNoticePermission(input.dataset.teacherPermission,input.checked)));
       box.querySelectorAll("[data-edit-teacher]").forEach(button => button.addEventListener("click", () => {
         const teacher = (tr.data || []).find(item => item.user_id === button.dataset.editTeacher);
         if (teacher) editTeacherAccount(teacher.user_id, teacher.full_name, teacher.phone || "");
       }));
+      box.querySelectorAll("[data-toggle-teacher]").forEach(button => button.addEventListener("click", async () => {
+        const teacher = (tr.data || []).find(item => item.user_id === button.dataset.toggleTeacher);
+        if (!teacher) return;
+        const nextActive = button.dataset.active === "false";
+        const warning = nextActive
+          ? "Teacher ko dobara login ki permission deni hai? Class assignment phir se manually karna hoga."
+          : "Teacher ka login band karna hai? Is teacher ki class assignments remove hongi, lekin attendance, homework aur doosre historical records safe rahenge.";
+        if (!confirm(warning)) return;
+        button.disabled = true;
+        try {
+          const {data,error} = await sb.functions.invoke("set-teacher-status",{body:{user_id:teacher.user_id,active:nextActive}});
+          if (error) throw error;
+          if (!data?.success) throw new Error(data?.error || "Teacher status update nahi hua.");
+          teacher.is_active = nextActive;
+          if (!nextActive) teacher.can_publish_notices = false;
+          renderTeacherPermissions();
+          document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).filter(t=>t.is_active!==false).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
+          await loadAssignments();
+          alert(nextActive ? "Teacher account reactivate ho gaya. Class assign dobara karein." : "Teacher login deactivate ho gaya. Purane school records safe hain.");
+        } catch(error) {
+          alert("Teacher status update failed: " + getErrorMessage(error));
+          button.disabled = false;
+        }
+      }));
     }
     renderTeacherPermissions();
-    document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
+    document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).filter(t=>t.is_active!==false).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
     document.getElementById("assignClass").innerHTML=optionClasses(cr.data||[]);
     document.getElementById("saveAssignment").addEventListener("click",async()=>{const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,is_class_incharge=document.getElementById("classIncharge").checked;if(!teacher_user_id||!class_id){msg("assignmentMessage","Teacher aur class select karein.",true);return;}try{const {error}=await sb.from("teacher_assignments").upsert({teacher_user_id,class_id,is_class_incharge},{onConflict:"teacher_user_id,class_id"});if(error)throw error;msg("assignmentMessage","Assignment save ho gaya.");await loadAssignments();}catch(e){msg("assignmentMessage",getErrorMessage(e),true);}});
     async function loadAssignments(){const r=await sb.from("teacher_assignments").select("id,teacher_user_id,is_class_incharge,classes(class_name,section)").order("created_at",{ascending:false});if(r.error)throw r.error;const map=new Map((tr.data||[]).map(t=>[t.user_id,t]));document.getElementById("teacherList").innerHTML=(r.data||[]).map(a=>{const t=map.get(a.teacher_user_id)||{};return '<div class="class-row"><b>'+safe(t.full_name||"Teacher")+'</b><p>'+safe(a.classes?.class_name||"")+' '+safe(a.classes?.section||"")+(a.is_class_incharge?" · Class In-charge":"")+'</p><button onclick="removeTeacherAssignment(\''+safe(a.id)+'\')">Remove</button></div>';}).join("")||"<p>No assignments.</p>";}
