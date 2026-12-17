@@ -30,7 +30,8 @@ const modules = [
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher", "parent"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
-  { name: "Academic Years", icon: "📅", roles: ["principal"] }
+  { name: "Academic Years", icon: "📅", roles: ["principal"] },
+  { name: "Family Accounts", icon: "👨‍👩‍👧‍👦", roles: ["principal"] }
 ];
 
 // COMMON HELPERS
@@ -1504,6 +1505,14 @@ function copyFamilyPassword() {
   }
 }
 
+function copyResetFamilyPassword() {
+  const input=document.getElementById("resetFamilyNewPassword");
+  if(!input)return;
+  input.select();input.setSelectionRange(0,99999);
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(input.value).then(()=>alert("Password copied.")).catch(()=>alert("Password select karke copy karein."));
+  else{document.execCommand("copy");alert("Password copied.");}
+}
+
 // CLASSES MANAGEMENT
 
 async function openClasses(content) {
@@ -1999,6 +2008,27 @@ async function openDataModule(moduleName, content) {
     await loadAssignments();return;
   }
 
+  if(moduleName==="Family Accounts"){
+    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    content.innerHTML='<h2>Family Account Management</h2><div class="panel"><h3>Reset Family Password</h3><p>Family ka registered mobile number daalein. System naya temporary password banayega; purana password kabhi dikhaya nahi ja sakta.</p><label>Family Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10 digit mobile number"><button id="resetFamilyButton">Generate New Temporary Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
+    document.getElementById("resetFamilyButton").addEventListener("click",async()=>{
+      const phone=document.getElementById("resetFamilyPhone").value.trim();
+      const status=document.getElementById("resetFamilyMessage"),result=document.getElementById("resetFamilyResult"),button=document.getElementById("resetFamilyButton");
+      if(!normalizePhone(phone)){status.textContent="Valid 10 digit mobile number bharein.";return;}
+      if(!confirm("Is family ka password reset karna hai? Naya password purane password ko replace kar dega."))return;
+      button.disabled=true;status.textContent="Secure password reset ho raha hai...";result.innerHTML="";
+      try{
+        const {data,error}=await sb.functions.invoke("reset-family-password",{body:{phone}});
+        if(error)throw error;
+        if(!data?.success)throw new Error(data?.error||"Password reset nahi hua.");
+        result.innerHTML='<div class="panel"><h3 class="success">Password Successfully Reset</h3><p><b>Family:</b> '+safe(data.full_name)+'</p><p><b>Mobile Login:</b> '+safe(data.login_mobile)+'</p><label>New Temporary Password (shown only now)</label><input id="resetFamilyNewPassword" readonly value="'+safe(data.password)+'"><button type="button" onclick="copyResetFamilyPassword()">Copy Password</button><p class="muted">Password ko family ko securely share karein. Yeh password database mein plaintext save nahi hota aur baad mein dobara nahi dikhaya ja sakta.</p></div>';
+        status.textContent="Reset complete.";
+      }catch(e){status.textContent="Reset failed: "+getErrorMessage(e);}
+      finally{button.disabled=false;}
+    });
+    return;
+  }
+
   if(moduleName==="Academic Years"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">Export includes school records visible to Principal. Keep this file securely.</p><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
@@ -2073,6 +2103,7 @@ window.previewHomeworkCleanup = previewHomeworkCleanup;
 window.confirmHomeworkCleanup = confirmHomeworkCleanup;
 window.createFamilyAccount = createFamilyAccount;
 window.copyFamilyPassword = copyFamilyPassword;
+window.copyResetFamilyPassword = copyResetFamilyPassword;
 window.removeTeacherAssignment = removeTeacherAssignment;
 window.activateAcademicYear = activateAcademicYear;
 window.exportSchoolBackup = exportSchoolBackup;
