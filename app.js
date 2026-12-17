@@ -2349,11 +2349,11 @@ async function setTeacherNoticePermission(userId, enabled) {
   const status = document.getElementById("teacherPermissionStatus");
   if (status) status.textContent = "Permission update ho rahi hai...";
   try {
-    const { error } = await sb.rpc("set_teacher_notice_permission", {
-      p_teacher_user_id: userId,
-      p_can_publish: !!enabled
+    const { data, error } = await sb.functions.invoke("set-teacher-notice-permission", {
+      body: { teacher_user_id: userId, can_publish: !!enabled }
     });
     if (error) throw error;
+    if (!data?.success) throw new Error(data?.error || "Permission update nahi hui.");
     if (status) {
       status.textContent = enabled
         ? "Teacher ko notice publish permission mil gayi."
