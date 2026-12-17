@@ -2279,37 +2279,65 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Fees"){
-    content.innerHTML='<h2>Fee Records & Payments</h2>'+
-      (principal?'<div class="panel"><h3>Create Fee</h3><label>Student</label><select id="feeStudent"></select><label>Fee Title</label><input id="feeTitle"><label>Amount (₹)</label><input id="feeAmount" type="number" min="0.01" step="0.01"><label>Due Date</label><input id="feeDue" type="date"><button id="createFee">Create Fee</button><p id="feeMessage"></p></div><div class="panel"><h3>Record Payment</h3><label>Fee Record</label><select id="paymentFee"></select><label>Amount Paid (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
-      '<div class="panel"><h3>Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
+    const currentMonth = today.slice(0,7);
+    content.innerHTML='<h2>Monthly Fee Management</h2>'+
+      (principal?'<div class="panel"><h3>Add Monthly Fee</h3><p class="muted">Har student ke liye har mahine ki regular fee alag record karein. Koi extra charge field nahi hai.</p><label>Student</label><select id="feeStudent"></select><label>Fee Month</label><input id="feeMonth" type="month" value="'+currentMonth+'"><label>Monthly Fee Amount (₹)</label><input id="feeAmount" type="number" min="0.01" step="0.01" placeholder="e.g. 1000"><label>Due Date</label><input id="feeDue" type="date"><button id="createFee">Add This Month Fee</button><p id="feeMessage"></p></div><div class="panel"><h3>Record Fee Payment</h3><label>Student · Month · Remaining Fee</label><select id="paymentFee"></select><label>Amount Paid (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
+      '<div class="panel"><h3>Fee Summary — Till Date</h3><div id="feeSummary">Loading...</div></div>'+
+      '<div class="panel"><h3>Month-wise Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
+    let feeRows=[];
     if(principal){
-      const sr=await sb.from("students").select("id,full_name,admission_number").order("full_name");if(sr.error)throw sr.error;
+      const sr=await sb.from("students").select("id,full_name,admission_number").order("full_name");
+      if(sr.error)throw sr.error;
       document.getElementById("feeStudent").innerHTML='<option value="">Select student</option>'+(sr.data||[]).map(s=>'<option value="'+safe(s.id)+'">'+safe(s.full_name)+' ('+safe(s.admission_number||"") +')</option>').join("");
-      const fr=await sb.from("fee_records").select("id,fee_title,amount,students(full_name)").order("created_at",{ascending:false}).limit(300);if(fr.error)throw fr.error;
-      document.getElementById("paymentFee").innerHTML='<option value="">Select fee</option>'+(fr.data||[]).map(x=>'<option value="'+safe(x.id)+'">'+safe(x.students?.full_name||"Student")+' · '+safe(x.fee_title)+' · '+formatAmount(x.amount)+'</option>').join("");
       document.getElementById("createFee").addEventListener("click",async()=>{
-        const student_id=document.getElementById("feeStudent").value,fee_title=document.getElementById("feeTitle").value.trim(),amount=Number(document.getElementById("feeAmount").value),due_date=document.getElementById("feeDue").value||null;
-        if(!student_id||!fee_title||!Number.isFinite(amount)||amount<=0){msg("feeMessage","Student, title aur valid amount bharein.",true);return;}
-        try{const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");const {error}=await sb.from("fee_records").insert({student_id,fee_title,amount,due_date,academic_year_id:year.id});if(error)throw error;msg("feeMessage","Fee record create ho gaya.");await loadLedger();}
-        catch(e){msg("feeMessage",getErrorMessage(e),true);}
+        const student_id=document.getElementById("feeStudent").value,monthValue=document.getElementById("feeMonth").value;
+        const amount=Number(document.getElementById("feeAmount").value),due_date=document.getElementById("feeDue").value||null;
+        if(!student_id||!monthValue||!Number.isFinite(amount)||amount<=0){msg("feeMessage","Student, fee month aur valid monthly amount bharein.",true);return;}
+        const fee_month=monthValue+"-01";
+        const monthLabel=new Date(fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+        try{
+          const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");
+          const {error}=await sb.from("fee_records").insert({student_id,fee_title:"Monthly Fee - "+monthLabel,amount,due_date,academic_year_id:year.id,fee_month});
+          if(error){if(error.code==="23505")throw new Error("Is student ki is month ki fee pehle se add hai.");throw error;}
+          msg("feeMessage",monthLabel+" ki fee add ho gayi.");document.getElementById("feeAmount").value="";document.getElementById("feeDue").value="";await loadLedger();
+        }catch(e){msg("feeMessage",getErrorMessage(e),true);}
       });
       document.getElementById("recordPayment").addEventListener("click",async()=>{
-        const fee_record_id=document.getElementById("paymentFee").value,amount_paid=Number(document.getElementById("paymentAmount").value),payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value,receipt_number=document.getElementById("receiptNumber").value.trim()||null;
-        if(!fee_record_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Fee, valid amount aur date zaroori hain.",true);return;}
+        const fee_record_id=document.getElementById("paymentFee").value,amount_paid=Number(document.getElementById("paymentAmount").value);
+        const payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value;
+        const receipt_number=document.getElementById("receiptNumber").value.trim()||null;
+        if(!fee_record_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Fee month, valid amount aur payment date zaroori hain.",true);return;}
         try{
-          const fee=await sb.from("fee_records").select("amount").eq("id",fee_record_id).single();if(fee.error)throw fee.error;
-          const prior=await sb.from("fee_payments").select("amount_paid").eq("fee_record_id",fee_record_id);if(prior.error)throw prior.error;
-          const alreadyPaid=(prior.data||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
-          const remaining=Math.max(0,Number(fee.data.amount)-alreadyPaid);
-          if(amount_paid>remaining+0.00001)throw new Error("Payment amount remaining fee se zyada hai. Remaining: "+formatAmount(remaining));
-          const {error}=await sb.from("fee_payments").insert({fee_record_id,amount_paid,payment_date,payment_method,receipt_number,recorded_by:currentProfile.user_id});if(error)throw error;
-          msg("paymentMessage","Payment save ho gayi.");document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();
+          const fee=feeRows.find(item=>item.id===fee_record_id);if(!fee)throw new Error("Fee record dobara load karke select karein.");
+          const alreadyPaid=(fee.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0),remaining=Math.max(0,Number(fee.amount)-alreadyPaid);
+          if(amount_paid>remaining+0.00001)throw new Error("Payment remaining fee se zyada hai. Remaining: "+formatAmount(remaining));
+          const {error}=await sb.from("fee_payments").insert({fee_record_id,amount_paid,payment_date,payment_method,receipt_number,recorded_by:currentProfile.user_id});
+          if(error)throw error;
+          msg("paymentMessage","Payment save ho gayi. Remaining balance update kar diya gaya hai.");
+          document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();
         }catch(e){msg("paymentMessage",getErrorMessage(e),true);}
       });
     }
     async function loadLedger(){
-      const {data,error}=await sb.from("fee_records").select("fee_title,amount,due_date,students(full_name),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("created_at",{ascending:false}).limit(300);if(error)throw error;
-      document.getElementById("feeLedger").innerHTML=(data||[]).map(x=>{const paid=(x.fee_payments||[]).reduce((a,p)=>a+Number(p.amount_paid||0),0);return '<article class="class-row"><b>'+safe(x.students?.full_name||"Student")+' · '+safe(x.fee_title)+'</b><p>Fee: '+formatAmount(x.amount)+' · Payments recorded: '+formatAmount(paid)+' · Due: '+safe(formatDate(x.due_date))+'</p>'+(x.fee_payments||[]).map(p=>'<small>'+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small>').join("<br>")+'</article>';}).join("")||"<p>No fee records.</p>";
+      const {data,error}=await sb.from("fee_records").select("id,fee_title,amount,due_date,fee_month,academic_year_id,students(full_name,admission_number),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
+      if(error)throw error;feeRows=data||[];
+      let totalFee=0,totalPaid=0;
+      feeRows.forEach(item=>{totalFee+=Number(item.amount||0);totalPaid+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);});
+      const balance=Math.max(0,totalFee-totalPaid);
+      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Total Fee Added</b><p>'+formatAmount(totalFee)+'</p></div><div><b>Total Paid</b><p>'+formatAmount(totalPaid)+'</p></div><div><b>Total Remaining Till Date</b><p><strong>'+formatAmount(balance)+'</strong></p></div></div><p class="muted">Total monthly fees added minus all payments received.</p>';
+      if(principal){
+        const outstanding=feeRows.map(item=>{const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);return {...item,remaining:Math.max(0,Number(item.amount)-paid)};}).filter(item=>item.remaining>0);
+        document.getElementById("paymentFee").innerHTML='<option value="">Select outstanding month</option>'+outstanding.map(item=>{
+          const month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"numeric"}):item.fee_title;
+          return '<option value="'+safe(item.id)+'">'+safe(item.students?.full_name||"Student")+' · '+safe(month)+' · Remaining '+formatAmount(item.remaining)+'</option>';
+        }).join("");
+      }
+      document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{
+        const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid);
+        const month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"Older / one-time record";
+        const status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";
+        return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(month)+'</b><p>Fee: '+formatAmount(item.amount)+' · Paid: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';
+      }).join("")||"<p>No fee records added yet.</p>";
     }
     await loadLedger();return;
   }
