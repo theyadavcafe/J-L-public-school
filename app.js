@@ -2202,10 +2202,10 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Teachers"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
+    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Sirf selected teachers ko school notice publish karne ki permission milegi.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const activeYear = await getActiveAcademicYear();
     if (!activeYear) throw new Error("Active academic session nahi mila.");
-    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone,can_publish_notices").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
     document.getElementById("createTeacherButton").addEventListener("click",async()=>{
       const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
       if(!full_name||!normalizePhone(phone)){status.textContent="Teacher ka naam aur valid 10 digit mobile number bharein.";return;}
@@ -2224,7 +2224,8 @@ async function openDataModule(moduleName, content) {
           teacherSelect.value=data.user_id;
         }
         if (data.user_id && !tr.data.some(t => t.user_id === data.user_id)) {
-          tr.data.push({ user_id: data.user_id, full_name: data.full_name, phone: data.login_mobile });
+          tr.data.push({ user_id: data.user_id, full_name: data.full_name, phone: data.login_mobile, can_publish_notices: false });
+          renderTeacherPermissions();
         }
         status.textContent="Account created. Ab teacher ko mobile number se login karwa sakte hain aur class assign karein.";
         document.getElementById("newTeacherName").value="";
@@ -2232,6 +2233,14 @@ async function openDataModule(moduleName, content) {
       }catch(e){status.textContent="Create failed: "+getErrorMessage(e);}
       finally{button.disabled=false;}
     });
+    function renderTeacherPermissions() {
+      const box = document.getElementById("teacherPermissions");
+      if (!box) return;
+      box.innerHTML = (tr.data || []).map(t =>
+        '<label class="class-row"><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" onchange="setTeacherNoticePermission(\'' + safe(t.user_id) + '\',this.checked)" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> <b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + ' <small>' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</small></label>'
+      ).join("") || "<p>No teacher accounts yet.</p>";
+    }
+    renderTeacherPermissions();
     document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
     document.getElementById("assignClass").innerHTML=optionClasses(cr.data||[]);
     document.getElementById("saveAssignment").addEventListener("click",async()=>{const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,is_class_incharge=document.getElementById("classIncharge").checked;if(!teacher_user_id||!class_id){msg("assignmentMessage","Teacher aur class select karein.",true);return;}try{const {error}=await sb.from("teacher_assignments").upsert({teacher_user_id,class_id,is_class_incharge},{onConflict:"teacher_user_id,class_id"});if(error)throw error;msg("assignmentMessage","Assignment save ho gaya.");await loadAssignments();}catch(e){msg("assignmentMessage",getErrorMessage(e),true);}});
@@ -2335,6 +2344,32 @@ async function openDataModule(moduleName, content) {
   document.getElementById("genericModuleRows").innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.day_of_week)+' · '+safe(x.subject)+'</b><p>'+safe(x.classes?.class_name||"")+' '+safe(x.classes?.section||"")+' · '+safe(x.start_time)+' - '+safe(x.end_time)+'</p></div>').join("")||"<p>No timetable entries.</p>";
 }
 
+async function setTeacherNoticePermission(userId, enabled) {
+  if (!hasRole("principal")) return;
+  const status = document.getElementById("teacherPermissionStatus");
+  if (status) status.textContent = "Permission update ho rahi hai...";
+  try {
+    const { error } = await sb.rpc("set_teacher_notice_permission", {
+      p_teacher_user_id: userId,
+      p_can_publish: !!enabled
+    });
+    if (error) throw error;
+    if (status) {
+      status.textContent = enabled
+        ? "Teacher ko notice publish permission mil gayi."
+        : "Teacher ki notice publish permission band kar di gayi.";
+      status.style.color = "#15803d";
+    }
+  } catch (error) {
+    if (status) {
+      status.textContent = "Permission update failed: " + getErrorMessage(error);
+      status.style.color = "#b91c1c";
+    }
+    const checkbox = document.querySelector('[data-teacher-permission="' + userId + '"]');
+    if (checkbox) checkbox.checked = !enabled;
+  }
+}
+
 async function removeTeacherAssignment(id) {
   if(!hasRole("principal")||!confirm("Teacher assignment remove karna hai?"))return;
   const {error}=await sb.from("teacher_assignments").delete().eq("id",id);
@@ -2414,6 +2449,7 @@ window.copyFamilyPassword = copyFamilyPassword;
 window.copyTeacherTempPassword = copyTeacherTempPassword;
 window.copyResetFamilyPassword = copyResetFamilyPassword;
 window.removeTeacherAssignment = removeTeacherAssignment;
+window.setTeacherNoticePermission = setTeacherNoticePermission;
 window.activateAcademicYear = activateAcademicYear;
 window.exportSchoolBackup = exportSchoolBackup;
 window.selectChild = selectChild;
