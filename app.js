@@ -165,15 +165,27 @@ function showSuperAdminLogin() {
 
 // SUPER ADMIN PASSWORD RECOVERY
 function ensureSuperAdminRecoveryLink() {
-  if (document.getElementById("superAdminForgotPassword")) return;
-  const button = document.createElement("button");
-  button.id = "superAdminForgotPassword";
-  button.type = "button";
-  button.textContent = "Forgot password?";
-  button.style.cssText = "display:none;background:transparent;color:#1d4ed8;border:0;text-decoration:underline;margin-top:10px;cursor:pointer";
-  button.onclick = sendSuperAdminPasswordReset;
-  const loginButton = document.getElementById("loginButton");
-  if (loginButton?.parentNode) loginButton.parentNode.insertBefore(button, loginButton.nextSibling);
+  let button = document.getElementById("superAdminForgotPassword");
+  if (!button) {
+    button = document.createElement("button");
+    button.id = "superAdminForgotPassword";
+    button.type = "button";
+    button.textContent = "Forgot password?";
+    button.style.cssText = "display:none;position:relative;z-index:10;pointer-events:auto;background:transparent;color:#1d4ed8;border:0;text-decoration:underline;margin:12px auto 0;padding:8px 12px;cursor:pointer";
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      sendSuperAdminPasswordReset();
+    });
+    const loginButton = document.getElementById("loginButton");
+    const message = document.getElementById("message");
+    const container = loginButton?.parentNode || document.querySelector(".login-box");
+    if (container) {
+      if (message && message.parentNode === container) container.insertBefore(button, message);
+      else container.appendChild(button);
+    }
+  }
+  return button;
 }
 function showSuperAdminLogin() {
   const roleSelect = document.getElementById("role");
