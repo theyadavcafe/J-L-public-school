@@ -318,6 +318,7 @@ const modules = [
   { name: "Homework Cleanup", icon: "🧹", roles: ["principal", "teacher"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher", "parent"] },
+  { name: "Fees", icon: "💳", roles: ["teacher"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Academic Years", icon: "📅", roles: ["principal"] },
   { name: "Parent Mobile Logins", icon: "📱", roles: ["principal"] },
@@ -2650,9 +2651,9 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Fees"){
     const currentMonth = today.slice(0,7);
-    content.innerHTML='<h2>Monthly Fee Management</h2>'+
+    content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Monthly Fee Management')+'</h2>'+(teacher?'<div class="panel"><p class="muted">Aap sirf unhi classes ke students ki fee aur payment details dekh sakte hain jo Principal ne aapko assign ki hain. Aap fee add, edit ya payment record nahi kar sakte.</p></div>':'')+
       (principal?'<div class="panel"><h3>Add Monthly Fee</h3><p class="muted">Har student ke liye har mahine ki regular fee alag record karein. Koi extra charge field nahi hai.</p><label>Student</label><select id="feeStudent"></select><label>Fee Month</label><input id="feeMonth" type="month" value="'+currentMonth+'"><label>Monthly Fee Amount (₹)</label><input id="feeAmount" type="number" min="0.01" step="0.01" placeholder="e.g. 1000"><label>Due Date</label><input id="feeDue" type="date"><button id="createFee">Add This Month Fee</button><p id="feeMessage"></p></div><div class="panel"><h3>Record Fee Payment</h3><label>Student · Month · Remaining Fee</label><select id="paymentFee"></select><label>Amount Paid (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
-      '<div class="panel"><h3>Fee Summary — Till Date</h3><div id="feeSummary">Loading...</div></div>'+
+      '<div class="panel"><h3>'+(teacher?'Assigned Classes Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
       '<div class="panel"><h3>Month-wise Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
     let feeRows=[];
     if(principal){
@@ -2694,7 +2695,7 @@ async function openDataModule(moduleName, content) {
       let totalFee=0,totalPaid=0;
       feeRows.forEach(item=>{totalFee+=Number(item.amount||0);totalPaid+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);});
       const balance=Math.max(0,totalFee-totalPaid);
-      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Total Fee Added</b><p>'+formatAmount(totalFee)+'</p></div><div><b>Total Paid</b><p>'+formatAmount(totalPaid)+'</p></div><div><b>Total Remaining Till Date</b><p><strong>'+formatAmount(balance)+'</strong></p></div></div><p class="muted">Total monthly fees added minus all payments received.</p>';
+      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Total Fee Added</b><p>'+formatAmount(totalFee)+'</p></div><div><b>Total Paid</b><p>'+formatAmount(totalPaid)+'</p></div><div><b>Total Remaining Till Date</b><p><strong>'+formatAmount(balance)+'</strong></p></div></div><p class="muted">'+(teacher?'Summary includes only students in your currently assigned classes.':'Total monthly fees added minus all payments received.')+'</p>';
       if(principal){
         const outstanding=feeRows.map(item=>{const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);return {...item,remaining:Math.max(0,Number(item.amount)-paid)};}).filter(item=>item.remaining>0);
         document.getElementById("paymentFee").innerHTML='<option value="">Select outstanding month</option>'+outstanding.map(item=>{
