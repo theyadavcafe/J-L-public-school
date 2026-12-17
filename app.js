@@ -1423,14 +1423,16 @@ async function showCompleteStudentProfile(
           </div>
         </div>
 
-        <div class="profile-section">
-          <h3>👪 Guardian Details</h3>
-          <div class="profile-grid">
-            <div><b>Guardian Name</b><p>${displayValue(student.guardian_name)}</p></div>
-            <div><b>Relation</b><p>${displayValue(student.guardian_relation)}</p></div>
-            <div><b>Guardian Mobile</b><p>${displayValue(student.guardian_phone)}</p></div>
+        ${!student.father_name && !student.mother_name && (student.guardian_name || student.guardian_phone) ? `
+          <div class="profile-section">
+            <h3>👪 Guardian Details</h3>
+            <div class="profile-grid">
+              <div><b>Guardian Name</b><p>${displayValue(student.guardian_name)}</p></div>
+              <div><b>Relation</b><p>${displayValue(student.guardian_relation)}</p></div>
+              <div><b>Guardian Mobile</b><p>${displayValue(student.guardian_phone)}</p></div>
+            </div>
           </div>
-        </div>
+        ` : ""}
 
         <div class="profile-section">
           <h3>📍 Address & Emergency Contact</h3>
