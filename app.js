@@ -1954,6 +1954,28 @@ async function openDataModule(moduleName, content) {
     await loadNotices();return;
   }
 
+  if(moduleName==="Timetable"){
+    content.innerHTML='<h2>Class Timetable</h2>'+(principal?'<div class="panel"><h3>Add Period</h3><label>Class</label><select id="ttClass"></select><label>Day</label><select id="ttDay">'+["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map(x=>'<option>'+x+'</option>').join("")+'</select><label>Subject</label><input id="ttSubject"><label>Start Time</label><input id="ttStart" type="time"><label>End Time</label><input id="ttEnd" type="time"><label>Teacher</label><select id="ttTeacher"><option value="">Not assigned</option></select><button id="saveTimetable">Add Period</button><p id="ttMessage"></p></div>':'')+'<div class="panel"><h3>Weekly Schedule</h3><div id="ttList">Loading...</div></div>';
+    if(principal){
+      const cs=await sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name");if(cs.error)throw cs.error;
+      document.getElementById("ttClass").innerHTML=optionClasses(cs.data||[]);
+      const ts=await sb.from("profiles").select("user_id,full_name").eq("role","teacher").order("full_name");if(ts.error)throw ts.error;
+      document.getElementById("ttTeacher").innerHTML='<option value="">Not assigned</option>'+(ts.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
+      document.getElementById("saveTimetable").addEventListener("click",async()=>{
+        const class_id=document.getElementById("ttClass").value,day_of_week=document.getElementById("ttDay").value,subject=document.getElementById("ttSubject").value.trim(),start_time=document.getElementById("ttStart").value,end_time=document.getElementById("ttEnd").value,teacher_user_id=document.getElementById("ttTeacher").value||null;
+        if(!class_id||!subject||!start_time||!end_time||end_time<=start_time){msg("ttMessage","Class, subject aur valid time range bharein.",true);return;}
+        try{const {error}=await sb.from("timetable").insert({class_id,day_of_week,subject,start_time,end_time,teacher_user_id});if(error)throw error;msg("ttMessage","Period add ho gaya.");await loadTimetable();}catch(e){msg("ttMessage",getErrorMessage(e),true);}
+      });
+    }
+    async function loadTimetable(){
+      const r=await sb.from("timetable").select("day_of_week,subject,start_time,end_time,classes(class_name,section),teacher_user_id").order("day_of_week");if(r.error)throw r.error;
+      let teacherMap=new Map();
+      if(principal){const ids=[...new Set((r.data||[]).map(x=>x.teacher_user_id).filter(Boolean))];if(ids.length){const tr=await sb.from("profiles").select("user_id,full_name").in("user_id",ids);if(tr.error)throw tr.error;teacherMap=new Map((tr.data||[]).map(x=>[x.user_id,x.full_name]));}}
+      document.getElementById("ttList").innerHTML=(r.data||[]).map(x=>'<div class="class-row"><b>'+safe(x.day_of_week)+' · '+safe(x.subject)+'</b><p>'+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+' · '+safe(x.start_time)+' - '+safe(x.end_time)+(principal&&x.teacher_user_id?' · '+safe(teacherMap.get(x.teacher_user_id)||"Teacher"):"")+'</p></div>').join("")||"<p>No timetable entries.</p>";
+    }
+    await loadTimetable();return;
+  }
+
   if(moduleName==="Teachers"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
