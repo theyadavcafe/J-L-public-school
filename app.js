@@ -2013,7 +2013,17 @@ async function openDataModule(moduleName, content) {
         const {data,error}=await sb.functions.invoke("create-teacher-account",{body:{full_name,phone}});
         if(error)throw error;if(!data?.success)throw new Error(data?.error||"Teacher account create nahi hua.");
         out.innerHTML='<div class="panel"><h3 class="success">Teacher Account Created</h3><p><b>Name:</b> '+safe(data.full_name)+'</p><p><b>Login Mobile:</b> '+safe(data.login_mobile)+'</p><label>Initial Password (shown only once)</label><input id="newTeacherTempPassword" readonly value="'+safe(data.password)+'"><button type="button" onclick="copyTeacherTempPassword()">Copy Password</button><p class="muted">Password ko teacher ko securely share karein. Baad mein original password retrieve nahi kiya ja sakta.</p></div>';
-        status.textContent="Account created. Ab neeche class assign kar sakte hain.";document.getElementById("newTeacherName").value="";document.getElementById("newTeacherPhone").value="";
+        const teacherSelect=document.getElementById("assignTeacher");
+        if(teacherSelect && ![...teacherSelect.options].some(option=>option.value===data.user_id)){
+          const option=document.createElement("option");
+          option.value=data.user_id;
+          option.textContent=data.full_name+" · "+data.login_mobile;
+          teacherSelect.appendChild(option);
+          teacherSelect.value=data.user_id;
+        }
+        status.textContent="Account created. Teacher list refresh ho gayi; ab class assign kar sakte hain.";
+        document.getElementById("newTeacherName").value="";
+        document.getElementById("newTeacherPhone").value="";
       }catch(e){status.textContent="Create failed: "+getErrorMessage(e);}
       finally{button.disabled=false;}
     });
@@ -2142,8 +2152,9 @@ async function exportSchoolBackup() {
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
   const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","fee_records","fee_payments","results","timetable","notices","activity_logs"];
   try {
-    const activeYear = await getActiveAcademicYear();
-    if (!activeYear) throw new Error("Active academic session nahi mila.");
+    const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
+    if (yearsError) throw yearsError;
+    if (!backupYears?.length) throw new Error("Academic sessions nahi mile.");
     const recordCounts = {};
     const workbook = XLSX.utils.book_new();
     for (const table of tables) {
@@ -2163,9 +2174,18 @@ async function exportSchoolBackup() {
     const stamp = new Date().toISOString().slice(0,10);
     const fileName = "JL_Public_School_Full_Backup_" + stamp + ".xlsx";
     XLSX.writeFile(workbook, fileName);
-    const { error: logError } = await sb.rpc("log_school_backup", { p_academic_year_id: activeYear.id, p_file_name: fileName, p_record_counts: recordCounts });
-    if (logError) throw new Error("Excel file bani, backup log save nahi hua; cleanup blocked rahega. " + logError.message);
-    alert("Excel backup generate aur log ho gaya. File secure rakhein.");
+    // This workbook contains the complete school dataset, so register it against
+    // every academic session. The cleanup RPC still checks the selected session's
+    // own backup log before allowing any deletion.
+    for (const year of backupYears) {
+      const { error: logError } = await sb.rpc("log_school_backup", {
+        p_academic_year_id: year.id,
+        p_file_name: fileName,
+        p_record_counts: recordCounts
+      });
+      if (logError) throw new Error("Excel file bani, lekin " + year.name + " ka backup log save nahi hua; cleanup blocked rahega. " + logError.message);
+    }
+    alert("Full Excel backup generate ho gaya aur sabhi academic sessions ke liye log ho gaya. File ko apne device par secure rakhein.");
   } catch (e) {
     alert("Excel backup failed: " + getErrorMessage(e));
   } finally {
