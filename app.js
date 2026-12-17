@@ -2915,7 +2915,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Results"){
     content.innerHTML='<h2>Subject-wise Marksheet</h2>'+
-      ((principal||teacher)?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Ek student ke saare subjects ke marks ek saath bharein. Total, percentage aur grade apne-aap niklenge.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
+      ((principal||teacher)?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Ek student ke saare subjects ke marks ek saath bharein. Total, percentage aur grade apne-aap niklenge.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><datalist id="schoolSubjectOptions"><option value="Hindi"><option value="English"><option value="Mathematics"><option value="Science"><option value="SST"><option value="GK"><option value="GS"><option value="Computer"><option value="Sanskrit"><option value="Drawing / Art"><option value="Moral Science"><option value="Physical Education"><option value="EVS"><option value="Urdu"></datalist><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
       '<div class="panel"><h3>Published Marksheets</h3><div id="resultList">Loading...</div></div>';
     if(principal||teacher){
       const classes=await classesForUser();
@@ -2924,7 +2924,7 @@ async function openDataModule(moduleName, content) {
       const subjectRows=document.getElementById("subjectMarkRows");
       const addSubjectRow=()=>{
         const row=document.createElement("div");row.className="class-row result-subject-row";
-        row.innerHTML='<label>Subject</label><input class="result-subject" placeholder="Subject name"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Marks Obtained</label><input class="result-obtained" type="number" min="0" step="0.01" placeholder="0"></div><div><label>Maximum Marks</label><input class="result-maximum" type="number" min="0.01" step="0.01" value="100"></div></div><button type="button" class="secondary result-remove-row">Remove Subject</button>';
+        row.innerHTML='<label>Subject</label><input class="result-subject" list="schoolSubjectOptions" placeholder="Subject name"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Marks Obtained</label><input class="result-obtained" type="number" min="0" step="0.01" placeholder="0"></div><div><label>Maximum Marks</label><input class="result-maximum" type="number" min="0.01" step="0.01" value="100"></div></div><button type="button" class="secondary result-remove-row">Remove Subject</button>';
         row.querySelector(".result-remove-row").addEventListener("click",()=>{if(subjectRows.children.length>1)row.remove();});
         subjectRows.appendChild(row);
       };
