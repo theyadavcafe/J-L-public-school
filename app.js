@@ -1393,6 +1393,7 @@ async function showCompleteStudentProfile(
     target.innerHTML = `
       <div class="panel student-profile-card">
 
+        ${hasRole("principal") ? '<button type="button" data-edit-student>Edit Student Details</button>' : ''}
         <div class="row between">
           <div>
             <h2>${safe(student.full_name)}</h2>
@@ -1572,6 +1573,7 @@ async function showCompleteStudentProfile(
 
       </div>
     `;
+    target.querySelector("[data-edit-student]")?.addEventListener("click", () => editStudentProfile(studentId, targetId));
 
   } catch (error) {
     target.innerHTML = `
@@ -1581,6 +1583,87 @@ async function showCompleteStudentProfile(
       </div>
     `;
   }
+}
+
+async function editStudentProfile(studentId, targetId = "studentCompleteProfile") {
+  if (!hasRole("principal")) return;
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  let panel = document.getElementById("studentEditPanel");
+  if (panel) panel.remove();
+  panel = document.createElement("div");
+  panel.id = "studentEditPanel";
+  panel.className = "panel";
+  panel.textContent = "Student edit form load ho raha hai...";
+  target.appendChild(panel);
+  try {
+    const [studentResult, year] = await Promise.all([
+      sb.from("students").select("*").eq("id", studentId).single(),
+      getActiveAcademicYear()
+    ]);
+    if (studentResult.error) throw studentResult.error;
+    const student = studentResult.data;
+    const classesResult = await sb.from("classes").select("id,class_name,section,academic_year_id,is_active").order("class_name");
+    if (classesResult.error) throw classesResult.error;
+    let classes = (classesResult.data || []).filter(x => x.academic_year_id === year?.id && x.is_active);
+    const currentClass = (classesResult.data || []).find(x => x.id === student.class_id);
+    if (currentClass && !classes.some(x => x.id === currentClass.id)) classes.unshift(currentClass);
+    const field = (label, id, value, type = "text") =>
+      '<label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + type + '" value="' + safe(value || "") + '">';
+    panel.innerHTML =
+      '<h3>Edit Student Details</h3><p class="muted">Student details badlenge; attendance, fees, homework aur results history safe rahegi.</p>' +
+      '<form id="studentEditForm">' +
+      field("Admission Number *","editAdmissionNumber",student.admission_number) +
+      field("Student Full Name *","editStudentName",student.full_name) +
+      field("Date of Birth","editStudentDob",student.date_of_birth,"date") +
+      '<label>Gender</label><select id="editStudentGender"><option value="">Not set</option>' +
+      ["Male","Female","Other"].map(x=>'<option value="'+x+'" '+(student.gender===x?"selected":"")+'>'+x+'</option>').join("") +
+      '</select>' +
+      field("Admission Date","editAdmissionDate",student.admission_date,"date") +
+      '<label>Class / Section</label><select id="editStudentClass"><option value="">Not assigned</option>' +
+      classes.map(x=>'<option value="'+safe(x.id)+'" '+(x.id===student.class_id?"selected":"")+'>'+safe(x.class_name)+' - '+safe(x.section||"")+'</option>').join("") +
+      '</select><label>Status</label><select id="editStudentStatus">' +
+      ["active","inactive","graduated","transferred"].map(x=>'<option value="'+x+'" '+(String(student.status).toLowerCase()===x?"selected":"")+'>'+x[0].toUpperCase()+x.slice(1)+'</option>').join("") +
+      '</select>' +
+      field("Father Name","editFatherName",student.father_name) +
+      field("Father Mobile","editFatherPhone",student.father_phone,"tel") +
+      field("Mother Name","editMotherName",student.mother_name) +
+      field("Mother Mobile","editMotherPhone",student.mother_phone,"tel") +
+      field("Guardian Name","editGuardianName",student.guardian_name) +
+      field("Guardian Relation","editGuardianRelation",student.guardian_relation) +
+      field("Guardian Mobile","editGuardianPhone",student.guardian_phone,"tel") +
+      field("Emergency Contact Name","editEmergencyName",student.emergency_contact_name) +
+      field("Emergency Contact Mobile","editEmergencyPhone",student.emergency_contact_phone,"tel") +
+      '<label for="editStudentAddress">Full Address</label><textarea id="editStudentAddress" rows="3">'+safe(student.address||"")+'</textarea>' +
+      '<button type="submit">Save Student Changes</button> <button type="button" id="cancelStudentEdit">Cancel</button><p id="studentEditMessage"></p></form>';
+    document.getElementById("cancelStudentEdit").addEventListener("click",()=>panel.remove());
+    document.getElementById("studentEditForm").addEventListener("submit",async event=>{
+      event.preventDefault();
+      const button=event.submitter;
+      if(button)button.disabled=true;
+      const value=id=>document.getElementById(id).value.trim();
+      const status=document.getElementById("studentEditMessage");
+      const payload={
+        admission_number:value("editAdmissionNumber"),full_name:value("editStudentName"),
+        date_of_birth:value("editStudentDob")||null,gender:value("editStudentGender")||null,
+        admission_date:value("editAdmissionDate")||null,class_id:value("editStudentClass")||null,
+        status:value("editStudentStatus"),father_name:value("editFatherName")||null,
+        father_phone:value("editFatherPhone")||null,mother_name:value("editMotherName")||null,
+        mother_phone:value("editMotherPhone")||null,guardian_name:value("editGuardianName")||null,
+        guardian_relation:value("editGuardianRelation")||null,guardian_phone:value("editGuardianPhone")||null,
+        emergency_contact_name:value("editEmergencyName")||null,
+        emergency_contact_phone:value("editEmergencyPhone")||null,address:value("editStudentAddress")||null
+      };
+      if(!payload.admission_number||!payload.full_name){status.textContent="Admission number aur student name zaroori hain.";if(button)button.disabled=false;return;}
+      status.textContent="Saving...";
+      try{
+        const {error}=await sb.from("students").update(payload).eq("id",studentId);
+        if(error)throw error;
+        await loadStudents();
+        await showCompleteStudentProfile(studentId,targetId);
+      }catch(error){status.textContent="Update failed: "+getErrorMessage(error);if(button)button.disabled=false;}
+    });
+  }catch(error){panel.textContent="Edit form load nahi hui: "+getErrorMessage(error);}
 }
 
 // CREATE FAMILY ACCOUNT
@@ -2503,6 +2586,7 @@ window.loadChildRecords = loadChildRecords;
 window.togglePortalSidebar = togglePortalSidebar;
 window.showPortalHome = showPortalHome;
 window.showCompleteStudentProfile = showCompleteStudentProfile;
+window.editStudentProfile = editStudentProfile;
 
 // START
 
