@@ -1229,7 +1229,7 @@ async function openStudents(content) {
         <p id="studentMessage"></p>
       </div>
 
-family panel    ` : ""}
+    ` : ""}
 
     <div class="panel">
       <h3>Student Records</h3>
