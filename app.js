@@ -2733,8 +2733,12 @@ async function openDataModule(moduleName, content) {
       const box = document.getElementById("teacherPermissions");
       if (!box) return;
       box.innerHTML = (tr.data || []).map(t =>
-        '<label class="class-row"><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" onchange="setTeacherNoticePermission(\'' + safe(t.user_id) + '\',this.checked)" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> <b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + ' <small>' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</small></label>'
+        '<div class="class-row"><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" onchange="setTeacherNoticePermission(\\'' + safe(t.user_id) + '\\',this.checked)" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> <b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + ' <small>' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</small></label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Teacher Details</button></div>'
       ).join("") || "<p>No teacher accounts yet.</p>";
+      box.querySelectorAll("[data-edit-teacher]").forEach(button => button.addEventListener("click", () => {
+        const teacher = (tr.data || []).find(item => item.user_id === button.dataset.editTeacher);
+        if (teacher) editTeacherAccount(teacher.user_id, teacher.full_name, teacher.phone || "");
+      }));
     }
     renderTeacherPermissions();
     document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
@@ -2954,6 +2958,30 @@ async function removeFamilyStudentLink(linkId) {
   const { error } = await sb.from("parent_students").delete().eq("id", linkId);
   if (error) { alert("Unlink failed: " + getErrorMessage(error)); return; }
   await openModule("Parent Mobile Logins");
+}
+
+async function editTeacherAccount(userId, currentName, currentPhone) {
+  if (!hasRole("principal")) return;
+  const full_name = prompt("Teacher ka naya naam:", currentName || "");
+  if (full_name === null) return;
+  const phone = prompt("Teacher ka naya mobile / Login ID:", currentPhone || "");
+  if (phone === null) return;
+  if (!full_name.trim() || !normalizePhone(phone)) {
+    alert("Teacher ka naam aur sahi 10 digit Indian mobile number bharein.");
+    return;
+  }
+  if (!confirm("Teacher ka naam aur login mobile update karna hai? Teacher ko naye mobile number se login karna hoga.")) return;
+  try {
+    const { data, error } = await sb.functions.invoke("update-teacher-account", {
+      body: { user_id: userId, full_name: full_name.trim(), phone: phone.trim() }
+    });
+    if (error) throw error;
+    if (!data?.success) throw new Error(data?.error || "Teacher details update nahi hui.");
+    alert("Teacher details aur login mobile update ho gaya.");
+    await openModule("Teachers");
+  } catch (error) {
+    alert("Teacher update failed: " + getErrorMessage(error));
+  }
 }
 
 async function setTeacherNoticePermission(userId, enabled) {
