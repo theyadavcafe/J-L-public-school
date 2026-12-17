@@ -328,9 +328,11 @@ async function showDashboard(profile) {
   currentProfile = profile;
 
   const role = profile.role;
-  const name = profile.full_name || role.toUpperCase();
+  const isSuperAdmin = role === "super_admin";
+  const name = profile.full_name || (isSuperAdmin ? "Super Admin" : role.toUpperCase());
 
-  const allowedModules = modules.filter(item =>
+  // Super Admin gets a dedicated read-only oversight dashboard.
+  const allowedModules = isSuperAdmin ? [] : modules.filter(item =>
     item.roles.includes(role)
   );
 
@@ -435,20 +437,29 @@ async function showDashboard(profile) {
           </section>
 
           <section id="portalHome">
-            <div class="portal-section-heading">
-              <h2>School Dashboard</h2>
-            </div>
-
-            <div class="portal-module-grid">
-              ${allowedModules.map(item => `
-                <button class="portal-module-card"
-                  onclick="openModule('${safe(item.name)}')">
-                  <span class="portal-module-icon">${item.icon}</span>
-                  <h3>${safe(item.name)}</h3>
-                  <p>${safe(descriptions[item.name] || "Open module")}</p>
-                </button>
-              `).join("")}
-            </div>
+            ${isSuperAdmin ? `
+              <div class="portal-section-heading">
+                <h2>Super Admin Control Center</h2>
+              </div>
+              <p class="muted">School system ka read-only overview. Data dekh sakte hain; school records mein badlav Principal account se hi hoga.</p>
+              <div id="superAdminOverview" class="portal-module-grid" style="margin-top:18px">
+                <div class="portal-module-card"><h3>Loading overview...</h3><p>School data check ho raha hai.</p></div>
+              </div>
+            ` : `
+              <div class="portal-section-heading">
+                <h2>School Dashboard</h2>
+              </div>
+              <div class="portal-module-grid">
+                ${allowedModules.map(item => `
+                  <button class="portal-module-card"
+                    onclick="openModule('${safe(item.name)}')">
+                    <span class="portal-module-icon">${item.icon}</span>
+                    <h3>${safe(item.name)}</h3>
+                    <p>${safe(descriptions[item.name] || "Open module")}</p>
+                  </button>
+                `).join("")}
+              </div>
+            `}
           </section>
 
           <section class="portal-module-content"
@@ -476,7 +487,48 @@ async function showDashboard(profile) {
 
   if (role === "parent") {
     await loadParentChildren();
+  } else if (isSuperAdmin) {
+    await loadSuperAdminOverview();
   }
+}
+
+async function loadSuperAdminOverview() {
+  const target = document.getElementById("superAdminOverview");
+  if (!target || currentProfile?.role !== "super_admin") return;
+
+  const countRows = [
+    ["Students", "students", null],
+    ["Classes", "classes", null],
+    ["Attendance Entries", "attendance", null],
+    ["Homework Entries", "homework", null],
+    ["Fee Records", "fee_records", null],
+    ["Fee Payments", "fee_payments", null],
+    ["Teachers", "profiles", "teacher"],
+    ["Family Accounts", "parents", null],
+    ["Backup Logs", "school_backup_logs", null]
+  ];
+
+  target.innerHTML = '<div class="portal-module-card"><h3>Loading...</h3><p>Records count ho rahe hain.</p></div>';
+  const results = await Promise.all(countRows.map(async ([label, table, role]) => {
+    let query = sb.from(table).select("*", { count: "exact", head: true });
+    if (role) query = query.eq("role", role);
+    const { count, error } = await query;
+    return { label, count, error };
+  }));
+
+  target.innerHTML = results.map(item => `
+    <div class="portal-module-card" style="cursor:default">
+      <span class="portal-module-icon">📊</span>
+      <h3>${safe(item.label)}</h3>
+      <p style="font-size:24px;font-weight:700;color:#123b70;margin-top:10px">${item.error ? "—" : Number(item.count || 0).toLocaleString("en-IN")}</p>
+      <p>${item.error ? safe(item.error.message) : "Total records"}</p>
+    </div>
+  `).join("") + `
+    <div class="portal-module-card" style="grid-column:1/-1;cursor:default">
+      <h3>Access & Security</h3>
+      <p>Super Admin access is read-only. Student, fee, attendance, homework, account creation, backup and cleanup changes remain restricted to the Principal and their authorized workflows.</p>
+    </div>
+  `;
 }
 
 // SIDEBAR
