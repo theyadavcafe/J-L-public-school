@@ -886,13 +886,15 @@ async function openStudents(content) {
           <label>Mother Mobile</label>
           <input id="motherPhone" type="tel">
 
-          <h3>Guardian Details (if applicable)</h3>
-          <label>Guardian Name</label>
-          <input id="guardianName">
-          <label>Guardian Relation</label>
-          <input id="guardianRelation" placeholder="Uncle / Aunt / Other">
-          <label>Guardian Mobile</label>
-          <input id="guardianPhone" type="tel">
+          <div class="panel">
+            <label><input id="useGuardianDetails" type="checkbox" style="width:auto"> Father aur Mother ki details available nahi hain — Guardian details add karein</label>
+            <div id="guardianFields" style="display:none">
+              <h3>Guardian Details</h3>
+              <label>Guardian Name</label><input id="guardianName">
+              <label>Guardian Relation</label><input id="guardianRelation" placeholder="Uncle / Aunt / Other">
+              <label>Guardian Mobile</label><input id="guardianPhone" type="tel">
+            </div>
+          </div>
 
           <h3>Address & Emergency Contact</h3>
           <label>Full Address</label>
@@ -908,32 +910,7 @@ async function openStudents(content) {
         <p id="studentMessage"></p>
       </div>
 
-      <div class="panel">
-        <h3>Create Family Account</h3>
-        <p>Ek ya adhik students select karke unke liye ek shared Family Login banayein.</p>
-
-        <label>Family / Parent Full Name</label>
-        <input id="familyName" placeholder="Parent full name">
-
-        <label>Family Mobile Number</label>
-        <input id="familyPhone" type="tel" placeholder="10 digit mobile number" autocomplete="tel">
-        <div id="familyLookupInfo" class="muted">Mobile number daalne par existing family automatically check hogi.</div>
-
-        <label>Relation</label>
-        <select id="familyRelation">
-          <option value="Parent">Parent</option>
-          <option value="Father">Father</option>
-          <option value="Mother">Mother</option>
-          <option value="Guardian">Guardian</option>
-        </select>
-
-        <div id="familyStudentList">
-          Family account ke liye neeche student checkbox select karein.
-        </div>
-        <button onclick="createFamilyAccount()">Create Family Account</button>
-        <div id="familyResult"></div>
-      </div>
-    ` : ""}
+family panel    ` : ""}
 
     <div class="panel">
       <h3>Student Records</h3>
@@ -946,6 +923,10 @@ async function openStudents(content) {
 
     document.getElementById("studentForm")
       ?.addEventListener("submit", saveStudent);
+    document.getElementById("useGuardianDetails")?.addEventListener("change", event => {
+      const fields = document.getElementById("guardianFields");
+      if (fields) fields.style.display = event.target.checked ? "block" : "none";
+    });
   }
 
   await loadProfileClasses();
@@ -1173,9 +1154,9 @@ async function saveStudent(event) {
     mother_name: document.getElementById("motherName").value.trim() || null,
     mother_phone: document.getElementById("motherPhone").value.trim() || null,
 
-    guardian_name: document.getElementById("guardianName").value.trim() || null,
-    guardian_relation: document.getElementById("guardianRelation").value.trim() || null,
-    guardian_phone: document.getElementById("guardianPhone").value.trim() || null,
+    guardian_name: document.getElementById("useGuardianDetails")?.checked ? (document.getElementById("guardianName").value.trim() || null) : null,
+    guardian_relation: document.getElementById("useGuardianDetails")?.checked ? (document.getElementById("guardianRelation").value.trim() || null) : null,
+    guardian_phone: document.getElementById("useGuardianDetails")?.checked ? (document.getElementById("guardianPhone").value.trim() || null) : null,
 
     address: document.getElementById("studentAddress").value.trim() || null,
     emergency_contact_name: document.getElementById("emergencyName").value.trim() || null,
@@ -1723,14 +1704,20 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
       field("Father Mobile","editFatherPhone",student.father_phone,"tel") +
       field("Mother Name","editMotherName",student.mother_name) +
       field("Mother Mobile","editMotherPhone",student.mother_phone,"tel") +
+      '<label><input type="checkbox" id="editUseGuardian" style="width:auto" '+(!student.father_name && !student.mother_name ? 'checked' : '')+'> Father aur Mother details available nahi hain — Guardian details add/edit karein</label>' +
+      '<div id="editGuardianFields" style="display:'+(!student.father_name && !student.mother_name ? 'block' : 'none')+'">' +
       field("Guardian Name","editGuardianName",student.guardian_name) +
       field("Guardian Relation","editGuardianRelation",student.guardian_relation) +
-      field("Guardian Mobile","editGuardianPhone",student.guardian_phone,"tel") +
+      field("Guardian Mobile","editGuardianPhone",student.guardian_phone,"tel") + '</div>' +
       field("Emergency Contact Name","editEmergencyName",student.emergency_contact_name) +
       field("Emergency Contact Mobile","editEmergencyPhone",student.emergency_contact_phone,"tel") +
       '<label for="editStudentAddress">Full Address</label><textarea id="editStudentAddress" rows="3">'+safe(student.address||"")+'</textarea>' +
       '<button type="submit">Save Student Changes</button> <button type="button" id="cancelStudentEdit">Cancel</button><p id="studentEditMessage"></p></form>';
     document.getElementById("cancelStudentEdit").addEventListener("click",()=>panel.remove());
+    const guardianToggle = document.getElementById("editUseGuardian");
+    guardianToggle?.addEventListener("change", () => {
+      document.getElementById("editGuardianFields").style.display = guardianToggle.checked ? "block" : "none";
+    });
     document.getElementById("studentEditForm").addEventListener("submit",async event=>{
       event.preventDefault();
       const button=event.submitter;
@@ -1743,8 +1730,10 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
         admission_date:value("editAdmissionDate")||null,class_id:value("editStudentClass")||null,
         status:value("editStudentStatus"),father_name:value("editFatherName")||null,
         father_phone:value("editFatherPhone")||null,mother_name:value("editMotherName")||null,
-        mother_phone:value("editMotherPhone")||null,guardian_name:value("editGuardianName")||null,
-        guardian_relation:value("editGuardianRelation")||null,guardian_phone:value("editGuardianPhone")||null,
+        mother_phone:value("editMotherPhone")||null,
+        guardian_name:guardianToggle?.checked ? (value("editGuardianName")||null) : null,
+        guardian_relation:guardianToggle?.checked ? (value("editGuardianRelation")||null) : null,
+        guardian_phone:guardianToggle?.checked ? (value("editGuardianPhone")||null) : null,
         emergency_contact_name:value("editEmergencyName")||null,
         emergency_contact_phone:value("editEmergencyPhone")||null,address:value("editStudentAddress")||null
       };
