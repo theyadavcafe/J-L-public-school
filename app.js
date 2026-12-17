@@ -492,6 +492,30 @@ async function showDashboard(profile) {
   }
 }
 
+async function openSuperAdminData(table, label) {
+  if (currentProfile?.role !== "super_admin") return;
+  const allowed = ["students","classes","attendance","homework","fee_records","fee_payments","profiles","parents","school_backup_logs","results","timetable","teacher_assignments"];
+  if (!allowed.includes(table)) return;
+  const content = document.getElementById("dashboard-content");
+  if (!content) return;
+  content.innerHTML = '<div class="panel"><h2>' + safe(label) + '</h2><p>Records load ho rahe hain...</p></div>';
+  try {
+    let query = sb.from(table).select("*").limit(50);
+    if (table === "profiles") query = query.in("role", ["teacher","principal","super_admin"]);
+    const { data, error } = await query;
+    if (error) throw error;
+    const rows = data || [];
+    content.innerHTML = '<div class="panel"><button type="button" onclick="showPortalHome()">← Back to overview</button><h2>' + safe(label) + '</h2><p>Latest 50 records (read-only)</p>' +
+      (rows.length ? rows.map((row, index) => '<details class="class-row"><summary>Record ' + (index+1) + '</summary>' +
+        Object.entries(row).map(([key,value]) => '<p><b>' + safe(key) + ':</b> ' + displayValue(typeof value === "object" ? JSON.stringify(value) : value) + '</p>').join("") +
+      '</details>').join("") : '<p>No records found.</p>') + '</div>';
+    document.getElementById("portalHome")?.style.setProperty("display","none");
+    document.getElementById("portalWelcome")?.style.setProperty("display","none");
+  } catch (error) {
+    content.innerHTML = '<div class="panel"><button type="button" onclick="showPortalHome()">← Back</button><h2>' + safe(label) + '</h2><p>' + safe(getErrorMessage(error)) + '</p></div>';
+  }
+}
+
 async function loadSuperAdminOverview() {
   const target = document.getElementById("superAdminOverview");
   if (!target || currentProfile?.role !== "super_admin") return;
@@ -517,12 +541,12 @@ async function loadSuperAdminOverview() {
   }));
 
   target.innerHTML = results.map(item => `
-    <div class="portal-module-card" style="cursor:default">
+    <button type="button" class="portal-module-card super-admin-data-card" onclick="openSuperAdminData('${safe(countRows[results.indexOf(item)][1])}','${safe(item.label)}')">
       <span class="portal-module-icon">📊</span>
       <h3>${safe(item.label)}</h3>
       <p style="font-size:24px;font-weight:700;color:#123b70;margin-top:10px">${item.error ? "—" : Number(item.count || 0).toLocaleString("en-IN")}</p>
-      <p>${item.error ? safe(item.error.message) : "Total records"}</p>
-    </div>
+      <p>${item.error ? safe(item.error.message) : "Click to view records →"}</p>
+    </button>
   `).join("") + `
     <div class="portal-module-card" style="grid-column:1/-1;cursor:default">
       <h3>Access & Security</h3>
