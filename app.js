@@ -1498,8 +1498,7 @@ async function showCompleteStudentProfile(
           </div>
 
           <p class="muted">
-            Difference sirf fee records ke amount aur listed payments ka calculation hai.
-            Discounts, waivers ya adjustments alag se record kiye gaye hon to yeh balance unhe include nahi karta.
+            Remaining Balance = Total Fee Added − Total Payments Received.
           </p>
 
           ${fees.length ? `
