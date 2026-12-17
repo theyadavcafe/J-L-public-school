@@ -2733,8 +2733,9 @@ async function openDataModule(moduleName, content) {
       const box = document.getElementById("teacherPermissions");
       if (!box) return;
       box.innerHTML = (tr.data || []).map(t =>
-        '<div class="class-row"><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" onchange="setTeacherNoticePermission(\\'' + safe(t.user_id) + '\\',this.checked)" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> <b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + ' <small>' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</small></label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Teacher Details</button></div>'
+        '<div class="class-row"><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> <b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + ' <small>' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</small></label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Teacher Details</button></div>'
       ).join("") || "<p>No teacher accounts yet.</p>";
+      box.querySelectorAll("[data-teacher-permission]").forEach(input => input.addEventListener("change", () => setTeacherNoticePermission(input.dataset.teacherPermission,input.checked)));
       box.querySelectorAll("[data-edit-teacher]").forEach(button => button.addEventListener("click", () => {
         const teacher = (tr.data || []).find(item => item.user_id === button.dataset.editTeacher);
         if (teacher) editTeacherAccount(teacher.user_id, teacher.full_name, teacher.phone || "");
