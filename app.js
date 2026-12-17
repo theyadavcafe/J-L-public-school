@@ -151,6 +151,163 @@ function resetProfileState() {
   profileClasses = [];
 }
 
+
+// PRIVATE SUPER ADMIN ENTRY
+function showSuperAdminLogin() {
+  const roleSelect = document.getElementById("role");
+  if (!roleSelect) return;
+  let option = [...roleSelect.options].find(x => x.value === "super_admin");
+  if (!option) {
+    option = document.createElement("option");
+    option.value = "super_admin";
+    option.textContent = "Super Admin (Private)";
+    option.hidden = true;
+    roleSelect.appendChild(option);
+  }
+  roleSelect.value = "super_admin";
+  changeLoginType();
+  const input = document.getElementById("email");
+  if (input) {
+    input.type = "email";
+    input.placeholder = "Super Admin email";
+    input.focus();
+  }
+  showMessage("Private Super Admin login: password ke baad authenticator code bhi zaroori hai.", false);
+}
+
+function requestSuperAdminTotpCode({ title, instructions, qrCode, secret }) {
+  return new Promise((resolve, reject) => {
+    const panel = document.getElementById("mfaPanel");
+    if (!panel) return reject(new Error("MFA panel unavailable. Page refresh karke retry karein."));
+    panel.style.display = "block";
+    panel.innerHTML = `
+      <div class="panel" style="margin-top:16px;text-align:left">
+        <h3>${safe(title)}</h3>
+        <p>${safe(instructions)}</p>
+        ${qrCode ? '<div style="text-align:center;margin:12px 0"><img alt="Authenticator setup QR code" style="max-width:220px;width:100%;background:#fff;padding:10px;border-radius:8px" src="' + safe(qrCode) + '"></div>' : ""}
+        ${secret ? '<p><b>Manual setup key:</b></p><code style="display:block;overflow-wrap:anywhere;user-select:all">' + safe(secret) + '</code>' : ""}
+        <label for="superAdminTotpCode">6-digit authenticator code</label>
+        <input id="superAdminTotpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+        <p id="superAdminTotpStatus" role="status"></p>
+        <button id="verifySuperAdminTotp" type="button">Verify Code</button>
+        <button id="cancelSuperAdminTotp" type="button" class="secondary">Cancel & Sign Out</button>
+      </div>`;
+    const input = document.getElementById("superAdminTotpCode");
+    const verify = document.getElementById("verifySuperAdminTotp");
+    const status = document.getElementById("superAdminTotpStatus");
+    const cancel = document.getElementById("cancelSuperAdminTotp");
+    let finished = false;
+    const cleanup = () => { panel.innerHTML = ""; panel.style.display = "none"; };
+    cancel.addEventListener("click", () => {
+      if (finished) return;
+      finished = true; cleanup(); reject(new Error("MFA verification cancelled."));
+    });
+    verify.addEventListener("click", async () => {
+      if (finished) return;
+      const code = input.value.trim();
+      if (!/^\d{6}$/.test(code)) { status.textContent = "6 digit code enter karein."; return; }
+      verify.disabled = true; status.textContent = "Authenticator code verify ho raha hai...";
+      try {
+        const { data: factorData, error: factorError } = await sb.auth.mfa.listFactors();
+        if (factorError) throw factorError;
+        const factor = (factorData?.totp || []).find(x => x.status === "verified");
+        if (!factor) throw new Error("Verified authenticator factor nahi mila. Setup dobara karein.");
+        const { data: challenge, error: challengeError } = await sb.auth.mfa.challenge({ factorId: factor.id });
+        if (challengeError) throw challengeError;
+        const { error: verifyError } = await sb.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code });
+        if (verifyError) throw verifyError;
+        finished = true; cleanup(); resolve(true);
+      } catch (e) {
+        status.textContent = getErrorMessage(e);
+        verify.disabled = false; input.value = ""; input.focus();
+      }
+    });
+    input.addEventListener("keydown", e => { if (e.key === "Enter") verify.click(); });
+    input.focus();
+  });
+}
+
+async function ensureSuperAdminMFA() {
+  const { data: assurance, error: assuranceError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError) throw assuranceError;
+  if (assurance?.currentLevel === "aal2") return true;
+
+  const { data: factorData, error: factorError } = await sb.auth.mfa.listFactors();
+  if (factorError) throw factorError;
+  const verified = (factorData?.totp || []).filter(x => x.status === "verified");
+  if (verified.length) {
+    await requestSuperAdminTotpCode({
+      title: "Super Admin Two-Factor Verification",
+      instructions: "Authenticator app (Google Authenticator, Microsoft Authenticator, etc.) ka current 6-digit code enter karein."
+    });
+    const { data: check, error: checkError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (checkError) throw checkError;
+    if (check?.currentLevel !== "aal2") throw new Error("Super Admin MFA complete nahi hua.");
+    return true;
+  }
+
+  // Remove abandoned unverified setup factors before issuing a fresh QR code.
+  for (const factor of (factorData?.all || []).filter(x => x.factor_type === "totp" && x.status !== "verified")) {
+    const { error } = await sb.auth.mfa.unenroll({ factorId: factor.id });
+    if (error) throw error;
+  }
+  const { data: enrolled, error: enrollError } = await sb.auth.mfa.enroll({
+    factorType: "totp",
+    friendlyName: "J L PUBLIC SCHOOL Super Admin",
+    issuer: "J L PUBLIC SCHOOL"
+  });
+  if (enrollError) throw enrollError;
+  const panel = document.getElementById("mfaPanel");
+  if (!panel) throw new Error("MFA setup panel unavailable.");
+  panel.style.display = "block";
+  panel.innerHTML = `
+    <div class="panel" style="margin-top:16px;text-align:left">
+      <h3>Set Up Super Admin Authenticator</h3>
+      <p>QR code ko apne authenticator app se scan karein. Secret key ko kisi ke saath share na karein.</p>
+      <div style="text-align:center;margin:12px 0"><img alt="Authenticator setup QR code" style="max-width:220px;width:100%;background:#fff;padding:10px;border-radius:8px" src="${safe(enrolled.totp.qr_code)}"></div>
+      <p><b>Manual setup key:</b></p><code style="display:block;overflow-wrap:anywhere;user-select:all">${safe(enrolled.totp.secret)}</code>
+      <label for="superAdminSetupCode">Authenticator ka 6-digit code</label>
+      <input id="superAdminSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      <p id="superAdminSetupStatus" role="status"></p>
+      <button id="confirmSuperAdminSetup" type="button">Enable Authenticator</button>
+      <button id="cancelSuperAdminSetup" type="button" class="secondary">Cancel & Sign Out</button>
+    </div>`;
+  await new Promise((resolve, reject) => {
+    const input = document.getElementById("superAdminSetupCode");
+    const verify = document.getElementById("confirmSuperAdminSetup");
+    const cancel = document.getElementById("cancelSuperAdminSetup");
+    const status = document.getElementById("superAdminSetupStatus");
+    let finished = false;
+    const cleanup = () => { panel.innerHTML = ""; panel.style.display = "none"; };
+    cancel.addEventListener("click", () => {
+      if (finished) return;
+      finished = true; cleanup(); reject(new Error("MFA setup cancelled."));
+    });
+    verify.addEventListener("click", async () => {
+      if (finished) return;
+      const code = input.value.trim();
+      if (!/^\d{6}$/.test(code)) { status.textContent = "6 digit code enter karein."; return; }
+      verify.disabled = true; status.textContent = "Authenticator setup verify ho raha hai...";
+      try {
+        const { data: challenge, error: challengeError } = await sb.auth.mfa.challenge({ factorId: enrolled.id });
+        if (challengeError) throw challengeError;
+        const { error: verifyError } = await sb.auth.mfa.verify({ factorId: enrolled.id, challengeId: challenge.id, code });
+        if (verifyError) throw verifyError;
+        finished = true; cleanup(); resolve(true);
+      } catch (e) {
+        status.textContent = getErrorMessage(e);
+        verify.disabled = false; input.value = ""; input.focus();
+      }
+    });
+    input.addEventListener("keydown", e => { if (e.key === "Enter") verify.click(); });
+    input.focus();
+  });
+  const { data: finalLevel, error: finalError } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (finalError) throw finalError;
+  if (finalLevel?.currentLevel !== "aal2") throw new Error("Authenticator setup complete nahi hua.");
+  return true;
+}
+
 // LOGIN
 
 async function login() {
@@ -206,6 +363,9 @@ async function login() {
       throw new Error("Galat Login Type select kiya hai.");
     }
 
+    if (profile.role === "super_admin") {
+      await ensureSuperAdminMFA();
+    }
     currentProfile = profile;
     resetProfileState();
     await showDashboard(profile);
@@ -1831,6 +1991,9 @@ async function checkSession() {
     if (!data.session) return;
 
     const profile = await getProfile(data.session.user.id);
+    if (profile.role === "super_admin") {
+      await ensureSuperAdminMFA();
+    }
     currentProfile = profile;
 
     await showDashboard(profile);
@@ -2195,6 +2358,7 @@ async function exportSchoolBackup() {
 
 // GLOBAL FUNCTIONS
 
+window.showSuperAdminLogin = showSuperAdminLogin;
 window.login = login;
 window.logout = logout;
 window.changeLoginType = changeLoginType;
