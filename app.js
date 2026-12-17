@@ -1680,6 +1680,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
 
 // FIND AN EXISTING FAMILY BY NORMALIZED MOBILE NUMBER
 let familyLookup = null;
+let familyLockedStudentIds = new Set();
 
 async function lookupFamilyByPhone() {
   if (!hasRole("principal")) return;
@@ -1693,9 +1694,12 @@ async function lookupFamilyByPhone() {
   familyLookup = null;
   nameInput.readOnly = false;
   document.querySelectorAll(".family-student").forEach(input => {
-    input.disabled = false;
-    input.checked = false;
+    if (familyLockedStudentIds.has(input.value)) {
+      input.disabled = false;
+      input.checked = false;
+    }
   });
+  familyLockedStudentIds = new Set();
 
   if (!normalized) {
     info.textContent = "Mobile number daalne par existing family automatically check hogi.";
@@ -1730,7 +1734,11 @@ async function lookupFamilyByPhone() {
     const links = parent.parent_students || [];
     links.forEach(link => {
       const checkbox = document.querySelector('.family-student[value="' + link.student_id + '"]');
-      if (checkbox) { checkbox.checked = true; checkbox.disabled = true; }
+      if (checkbox) {
+        checkbox.checked = true;
+        checkbox.disabled = true;
+        familyLockedStudentIds.add(link.student_id);
+      }
     });
 
     const childList = links.map(link => {
@@ -1758,6 +1766,7 @@ async function createFamilyAccount() {
     alert("Only Principal can create family accounts.");
     return;
   }
+  await lookupFamilyByPhone();
   const full_name = document.getElementById("familyName")?.value.trim();
   const phone = document.getElementById("familyPhone")?.value.trim();
   const relation = document.getElementById("familyRelation")?.value;
