@@ -2228,7 +2228,8 @@ async function toggleClass(id, currentStatus) {
 // LOGOUT
 
 async function logout() {
-  const { error } = await sb.auth.signOut();
+  // Keep other devices signed in; only end this device's session.
+  const { error } = await sb.auth.signOut({ scope: "local" });
 
   if (error) {
     alert(error.message);
