@@ -114,7 +114,7 @@ async function enableParentNotifications() {
 
     if (!subscription?.endpoint) throw new Error("Push subscription endpoint सेव नहीं हुआ।");
     if (button) { button.textContent = "✓ Background Alerts Enabled"; button.disabled = false; }
-    alert("इस फोन का Background Push registration सेव हो गया है। ऐप बंद रहने पर नोटिस भेजे जा सकते हैं, बशर्ते सर्वर की VAPID Secrets सेट हों और फोन में इंटरनेट/Notifications चालू हों।");
+    alert("इस फोन का Background Push registration सेव हो गया है और server key सुरक्षित रूप से configure है। ऐप बंद रहने पर नोटिस भेजे जा सकते हैं, बशर्ते फोन में इंटरनेट और Notifications चालू हों।");
   } catch (error) {
     console.error("Background push setup:", error);
     if (button) { button.disabled = false; button.textContent = "🔔 Enable / Repair Alerts"; }
