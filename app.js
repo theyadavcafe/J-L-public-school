@@ -26,7 +26,6 @@ const modules = [
   { name: "Attendance", icon: "📋", roles: ["principal", "teacher", "parent"] },
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
   { name: "Homework Cleanup", icon: "🧹", roles: ["principal", "teacher"] },
-  { name: "Fees", icon: "💰", roles: ["principal", "teacher", "parent"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher", "parent"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
@@ -1501,6 +1500,44 @@ async function showCompleteStudentProfile(
             Remaining Balance = Total Fee Added − Total Payments Received.
           </p>
 
+          ${hasRole("principal") ? `
+            <div class="panel" data-student-fee-editor>
+              <h4>Add Fee for This Student</h4>
+              <p class="muted">Monthly fee ya one-time admission fee yahin add karein. Koi extra charge automatically nahi lagega.</p>
+              <label>Fee Note / Type</label>
+              <input data-fee-title placeholder="e.g. February 2027 Fee / Admission Fee">
+              <label>Fee Month (monthly fee ke liye)</label>
+              <input data-fee-month type="month">
+              <label>Amount (₹)</label>
+              <input data-fee-amount type="number" min="0.01" step="0.01">
+              <label>Due Date</label>
+              <input data-fee-due type="date">
+              <button type="button" data-add-student-fee>Add Fee</button>
+              <p data-fee-message></p>
+              <hr>
+              <h4>Record Payment</h4>
+              <label>Which fee is being paid?</label>
+              <select data-payment-fee>
+                <option value="">Select fee</option>
+                ${fees.map(fee => {
+                  const paid = payments.filter(p => p.fee_record_id === fee.id).reduce((sum,p) => sum + Number(p.amount_paid || 0),0);
+                  const remaining = Math.max(0,Number(fee.amount)-paid);
+                  return remaining > 0 ? `<option value="${safe(fee.id)}">${safe(fee.fee_title)} — Remaining ${formatAmount(remaining)}</option>` : "";
+                }).join("")}
+              </select>
+              <label>Amount Paid (₹)</label>
+              <input data-payment-amount type="number" min="0.01" step="0.01">
+              <label>Payment Date</label>
+              <input data-payment-date type="date" value="${new Date().toISOString().slice(0,10)}">
+              <label>Payment Method</label>
+              <select data-payment-method><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select>
+              <label>Receipt Number (optional)</label>
+              <input data-payment-receipt>
+              <button type="button" data-add-student-payment>Save Payment</button>
+              <p data-payment-message></p>
+            </div>
+          ` : ""}
+          
           ${fees.length ? `
             <div class="profile-table-wrap">
               <table>
@@ -1584,6 +1621,51 @@ async function showCompleteStudentProfile(
 
       </div>
     `;
+    const feeEditor = target.querySelector("[data-student-fee-editor]");
+    feeEditor?.querySelector("[data-add-student-fee]")?.addEventListener("click", async () => {
+      const title = feeEditor.querySelector("[data-fee-title]").value.trim();
+      const monthValue = feeEditor.querySelector("[data-fee-month]").value;
+      const amount = Number(feeEditor.querySelector("[data-fee-amount]").value);
+      const due_date = feeEditor.querySelector("[data-fee-due]").value || null;
+      const message = feeEditor.querySelector("[data-fee-message]");
+      if (!title || !Number.isFinite(amount) || amount <= 0) { message.textContent = "Fee note aur valid amount bharein."; return; }
+      try {
+        const year = await getActiveAcademicYear();
+        if (!year) throw new Error("Active academic session nahi hai.");
+        const fee_month = monthValue ? monthValue + "-01" : null;
+        const { error } = await sb.from("fee_records").insert({
+          student_id: studentId, fee_title: title, amount, due_date,
+          academic_year_id: year.id, fee_month
+        });
+        if (error) {
+          if (error.code === "23505") throw new Error("Is month ki fee pehle se add hai.");
+          throw error;
+        }
+        await showCompleteStudentProfile(studentId, targetId);
+      } catch (error) { message.textContent = getErrorMessage(error); }
+    });
+    feeEditor?.querySelector("[data-add-student-payment]")?.addEventListener("click", async () => {
+      const fee_record_id = feeEditor.querySelector("[data-payment-fee]").value;
+      const amount_paid = Number(feeEditor.querySelector("[data-payment-amount]").value);
+      const payment_date = feeEditor.querySelector("[data-payment-date]").value;
+      const payment_method = feeEditor.querySelector("[data-payment-method]").value;
+      const receipt_number = feeEditor.querySelector("[data-payment-receipt]").value.trim() || null;
+      const message = feeEditor.querySelector("[data-payment-message]");
+      const fee = fees.find(item => item.id === fee_record_id);
+      if (!fee || !Number.isFinite(amount_paid) || amount_paid <= 0 || !payment_date) { message.textContent = "Fee, valid amount aur payment date bharein."; return; }
+      const alreadyPaid = payments.filter(p => p.fee_record_id === fee_record_id).reduce((sum,p) => sum + Number(p.amount_paid || 0),0);
+      const remaining = Math.max(0,Number(fee.amount)-alreadyPaid);
+      if (amount_paid > remaining + 0.00001) { message.textContent = "Payment remaining se zyada hai: " + formatAmount(remaining); return; }
+      try {
+        const { error } = await sb.from("fee_payments").insert({
+          fee_record_id, amount_paid, payment_date, payment_method, receipt_number,
+          recorded_by: currentProfile.user_id
+        });
+        if (error) throw error;
+        await showCompleteStudentProfile(studentId, targetId);
+      } catch (error) { message.textContent = getErrorMessage(error); }
+    });
+
     target.querySelector("[data-edit-student]")?.addEventListener("click", () => editStudentProfile(studentId, targetId));
 
   } catch (error) {
