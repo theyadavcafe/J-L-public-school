@@ -447,9 +447,16 @@ function requestSuperAdminTotpCode(options = {}) {
 }
 
 async function ensureSuperAdminMfa() {
-  const assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  let assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
   if (assurance.error) throw assurance.error;
-  if (assurance.data?.currentLevel === "aal2") return true;
+  if (assurance.data?.currentLevel === "aal2" && assurance.data?.nextLevel === "aal2") return true;
+  if (assurance.data?.currentLevel === "aal2" && assurance.data?.nextLevel === "aal1") {
+    const refreshed = await sb.auth.refreshSession();
+    if (refreshed.error) throw refreshed.error;
+    assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance.error) throw assurance.error;
+    if (assurance.data?.currentLevel === "aal2" && assurance.data?.nextLevel === "aal2") return true;
+  }
 
   const listed = await sb.auth.mfa.listFactors();
   if (listed.error) throw listed.error;
