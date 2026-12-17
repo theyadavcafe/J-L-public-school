@@ -102,8 +102,8 @@ function changeLoginType() {
 
   if (!input || !label) return;
 
-  if (role === "parent") {
-    label.textContent = "Family Mobile Number";
+  if (role === "parent" || role === "teacher") {
+    label.textContent = role === "parent" ? "Family Mobile Number" : "Teacher Mobile Number";
     input.type = "tel";
     input.placeholder = "10 digit mobile number";
   } else {
@@ -265,7 +265,7 @@ async function login() {
 
   let email;
 
-  if (selectedRole === "parent") {
+  if (selectedRole === "parent" || selectedRole === "teacher") {
     const phoneDigits = normalizePhone(loginId);
 
     if (!phoneDigits) {
@@ -273,7 +273,8 @@ async function login() {
       return;
     }
 
-    email = `family-${phoneDigits}@jlps-login.invalid`;
+    const accountPrefix = selectedRole === "parent" ? "family-" : "teacher-";
+    email = `${accountPrefix}${phoneDigits}@jlps-login.invalid`;
   } else {
     email = loginId.toLowerCase();
 
@@ -2204,7 +2205,10 @@ async function openDataModule(moduleName, content) {
           teacherSelect.appendChild(option);
           teacherSelect.value=data.user_id;
         }
-        status.textContent="Account created. Teacher list refresh ho gayi; ab class assign kar sakte hain.";
+        if (data.user_id && !tr.data.some(t => t.user_id === data.user_id)) {
+          tr.data.push({ user_id: data.user_id, full_name: data.full_name, phone: data.login_mobile });
+        }
+        status.textContent="Account created. Ab teacher ko mobile number se login karwa sakte hain aur class assign karein.";
         document.getElementById("newTeacherName").value="";
         document.getElementById("newTeacherPhone").value="";
       }catch(e){status.textContent="Create failed: "+getErrorMessage(e);}
