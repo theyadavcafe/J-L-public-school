@@ -1990,8 +1990,8 @@ async function removeTeacherAssignment(id) {
 
 async function activateAcademicYear(id) {
   if(!hasRole("principal")||!confirm("Is session ko active karein? Existing session deactivate ho jayega."))return;
-  const a=await sb.from("academic_years").update({is_active:false}).eq("is_active",true);if(a.error){alert(getErrorMessage(a.error));return;}
-  const b=await sb.from("academic_years").update({is_active:true}).eq("id",id);if(b.error){alert(getErrorMessage(b.error));return;}
+  const {error}=await sb.rpc("set_active_academic_year",{p_year_id:id});
+  if(error){alert(getErrorMessage(error));return;}
   await getActiveAcademicYear();await openModule("Academic Years");
 }
 
