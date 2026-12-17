@@ -624,3 +624,107 @@ footer {
   .portal-module-content .panel { padding: 14px; }
   .portal-module-content table { display: block; overflow-x: auto; white-space: nowrap; }
 }
+
+/* Student Complete Profile */
+.profile-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e5eaf2;
+}
+
+.profile-section h3 {
+  color: #173b70;
+  margin: 0 0 14px;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-grid > div {
+  background: #f6f8fc;
+  border: 1px solid #e7edf6;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.profile-grid b {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.profile-grid p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.profile-stats > div {
+  background: #edf4ff;
+  border-radius: 12px;
+  padding: 13px 8px;
+  text-align: center;
+}
+
+.profile-stats b,
+.profile-stats span {
+  display: block;
+}
+
+.profile-stats b {
+  color: #164b9b;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.profile-stats span {
+  color: #64748b;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.profile-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.profile-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.profile-table-wrap th,
+.profile-table-wrap td {
+  padding: 10px;
+  border-bottom: 1px solid #e7edf6;
+  text-align: left;
+  font-size: 13px;
+}
+
+.student-profile-card {
+  margin-top: 18px;
+}
+
+@media(max-width:600px) {
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-stats b {
+    font-size: 14px;
+  }
+
+  .profile-stats {
+    gap: 6px;
+  }
+}
