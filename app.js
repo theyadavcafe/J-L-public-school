@@ -1967,7 +1967,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Academic Years"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
+    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">Export includes school records visible to Principal. Keep this file securely.</p><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
     document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Valid session name aur dates bharein.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session create ho gaya. Activate karne ke liye list se select karein.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
     async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
     await loadYears();return;
@@ -1995,6 +1995,39 @@ async function activateAcademicYear(id) {
   await getActiveAcademicYear();await openModule("Academic Years");
 }
 
+
+async function exportSchoolBackup() {
+  if (!hasRole("principal")) { alert("Only Principal can export school data."); return; }
+  if (!window.XLSX) { alert("Excel export library load nahi hui. Page refresh karke retry karein."); return; }
+  if (!confirm("Full school backup Excel mein download karein? Ismein students, parents, contact details, attendance, fees aur school records honge. File ko secure rakhein.")) return;
+  const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
+  if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
+  const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","fee_records","fee_payments","results","timetable","notices","activity_logs"];
+  try {
+    const workbook = XLSX.utils.book_new();
+    for (const table of tables) {
+      let all = [], start = 0, pageSize = 1000;
+      while (true) {
+        const { data, error } = await sb.from(table).select("*").range(start, start + pageSize - 1);
+        if (error) throw new Error(table + ": " + error.message);
+        const rows = data || [];
+        all = all.concat(rows);
+        if (rows.length < pageSize) break;
+        start += pageSize;
+      }
+      const sheet = XLSX.utils.json_to_sheet(all.length ? all : [{ info: "No records" }]);
+      XLSX.utils.book_append_sheet(workbook, sheet, table.slice(0,31));
+    }
+    const stamp = new Date().toISOString().slice(0,10);
+    XLSX.writeFile(workbook, "JL_Public_School_Full_Backup_" + stamp + ".xlsx");
+    alert("Full Excel backup download start ho gaya. File ko safe jagah par rakhein.");
+  } catch (e) {
+    alert("Excel backup failed: " + getErrorMessage(e));
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Download Full Excel Backup"; }
+  }
+}
+
 // GLOBAL FUNCTIONS
 
 window.login = login;
@@ -2008,6 +2041,7 @@ window.createFamilyAccount = createFamilyAccount;
 window.copyFamilyPassword = copyFamilyPassword;
 window.removeTeacherAssignment = removeTeacherAssignment;
 window.activateAcademicYear = activateAcademicYear;
+window.exportSchoolBackup = exportSchoolBackup;
 window.selectChild = selectChild;
 window.loadChildRecords = loadChildRecords;
 window.togglePortalSidebar = togglePortalSidebar;
