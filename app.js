@@ -2029,8 +2029,22 @@ async function openDataModule(moduleName, content) {
   const role = currentProfile?.role, principal = role === "principal", teacher = role === "teacher", parent = role === "parent";
   const msg = (id, text, bad=false) => { const e=document.getElementById(id); if(e){e.textContent=text;e.style.color=bad?"#b91c1c":"#15803d";} };
   const classesForUser = async () => {
-    if(principal){const r=await sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name");if(r.error)throw r.error;return r.data||[];}
-    if(teacher){const r=await sb.from("teacher_assignments").select("class_id,classes(id,class_name,section,is_active)").eq("teacher_user_id",currentProfile.user_id);if(r.error)throw r.error;return (r.data||[]).map(x=>x.classes).filter(x=>x&&x.is_active);}
+    const year = await getActiveAcademicYear();
+    if (!year) return [];
+    if (principal) {
+      const r = await sb.from("classes").select("id,class_name,section")
+        .eq("academic_year_id", year.id).eq("is_active", true).order("class_name");
+      if (r.error) throw r.error;
+      return r.data || [];
+    }
+    if (teacher) {
+      const r = await sb.from("teacher_assignments")
+        .select("class_id,classes(id,class_name,section,is_active,academic_year_id)")
+        .eq("teacher_user_id", currentProfile.user_id);
+      if (r.error) throw r.error;
+      return (r.data || []).map(x => x.classes)
+        .filter(x => x && x.is_active && x.academic_year_id === year.id);
+    }
     return [];
   };
   const optionClasses = xs => '<option value="">Select class</option>' + xs.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.class_name)+' - '+safe(x.section)+'</option>').join("");
@@ -2165,7 +2179,9 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Timetable"){
     content.innerHTML='<h2>Class Timetable</h2>'+(principal?'<div class="panel"><h3>Add Period</h3><label>Class</label><select id="ttClass"></select><label>Day</label><select id="ttDay">'+["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map(x=>'<option>'+x+'</option>').join("")+'</select><label>Subject</label><input id="ttSubject"><label>Start Time</label><input id="ttStart" type="time"><label>End Time</label><input id="ttEnd" type="time"><label>Teacher</label><select id="ttTeacher"><option value="">Not assigned</option></select><button id="saveTimetable">Add Period</button><p id="ttMessage"></p></div>':'')+'<div class="panel"><h3>Weekly Schedule</h3><div id="ttList">Loading...</div></div>';
     if(principal){
-      const cs=await sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name");if(cs.error)throw cs.error;
+      const activeYear = await getActiveAcademicYear();
+      if (!activeYear) throw new Error("Active academic session nahi mila.");
+      const cs=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name");if(cs.error)throw cs.error;
       document.getElementById("ttClass").innerHTML=optionClasses(cs.data||[]);
       const ts=await sb.from("profiles").select("user_id,full_name").eq("role","teacher").order("full_name");if(ts.error)throw ts.error;
       document.getElementById("ttTeacher").innerHTML='<option value="">Not assigned</option>'+(ts.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
@@ -2187,7 +2203,9 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Teachers"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Assign Teacher</h3><label>Teacher</label><select id="assignTeacher"></select><label>Class</label><select id="assignClass"></select><label><input id="classIncharge" type="checkbox"> Class In-charge</label><button id="saveAssignment">Save Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
-    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+    const activeYear = await getActiveAcademicYear();
+    if (!activeYear) throw new Error("Active academic session nahi mila.");
+    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
     document.getElementById("createTeacherButton").addEventListener("click",async()=>{
       const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
       if(!full_name||!normalizePhone(phone)){status.textContent="Teacher ka naam aur valid 10 digit mobile number bharein.";return;}
