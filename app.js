@@ -201,7 +201,7 @@ function showSuperAdminLogin() {
 }
 async function sendSuperAdminPasswordReset() {
   const email = document.getElementById("email")?.value.trim().toLowerCase();
-  if (!email || !/^\\S+@\\S+\\.\\S+$/.test(email)) {
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     showMessage("Pehle Super Admin ka registered email address bharo.");
     return;
   }
