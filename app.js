@@ -917,7 +917,8 @@ async function openStudents(content) {
         <input id="familyName" placeholder="Parent full name">
 
         <label>Family Mobile Number</label>
-        <input id="familyPhone" type="tel" placeholder="10 digit mobile number">
+        <input id="familyPhone" type="tel" placeholder="10 digit mobile number" autocomplete="tel">
+        <div id="familyLookupInfo" class="muted">Mobile number daalne par existing family automatically check hogi.</div>
 
         <label>Relation</label>
         <select id="familyRelation">
@@ -950,6 +951,8 @@ async function openStudents(content) {
 
   await loadProfileClasses();
   await loadStudents();
+
+  document.getElementById("familyPhone")?.addEventListener("blur", lookupFamilyByPhone);
 
   document.getElementById("studentProfileClass")
     ?.addEventListener("change", loadProfileStudents);
@@ -1675,6 +1678,79 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
   }catch(error){panel.textContent="Edit form load nahi hui: "+getErrorMessage(error);}
 }
 
+// FIND AN EXISTING FAMILY BY NORMALIZED MOBILE NUMBER
+let familyLookup = null;
+
+async function lookupFamilyByPhone() {
+  if (!hasRole("principal")) return;
+  const phoneInput = document.getElementById("familyPhone");
+  const nameInput = document.getElementById("familyName");
+  const info = document.getElementById("familyLookupInfo");
+  if (!phoneInput || !nameInput || !info) return;
+
+  const phone = phoneInput.value.trim();
+  const normalized = normalizePhone(phone);
+  familyLookup = null;
+  nameInput.readOnly = false;
+  document.querySelectorAll(".family-student").forEach(input => {
+    input.disabled = false;
+    input.checked = false;
+  });
+
+  if (!normalized) {
+    info.textContent = "Mobile number daalne par existing family automatically check hogi.";
+    return;
+  }
+
+  info.textContent = "Is mobile number se family search ho rahi hai...";
+  try {
+    const { data, error } = await sb.from("parents")
+      .select("id,user_id,full_name,phone,parent_students(student_id,relation,students(full_name,admission_number,classes(class_name,section)))");
+    if (error) throw error;
+
+    const key = value => {
+      const digits = String(value || "").replace(/\D/g, "");
+      return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+    };
+    const matches = (data || []).filter(parent => key(parent.phone) === key(normalized));
+
+    if (matches.length > 1) {
+      info.innerHTML = '<p class="error">Is number par ek se zyada family records mile. Naya account banane se pehle duplicate records verify karne honge.</p>';
+      return;
+    }
+    if (!matches.length) {
+      info.innerHTML = '<p class="muted">Is number par abhi family account nahi mila. Naya family login create hoga.</p>';
+      return;
+    }
+
+    const parent = matches[0];
+    familyLookup = { parentId: parent.id, phoneKey: key(parent.phone) };
+    nameInput.value = parent.full_name || "";
+    nameInput.readOnly = true;
+    const links = parent.parent_students || [];
+    links.forEach(link => {
+      const checkbox = document.querySelector('.family-student[value="' + link.student_id + '"]');
+      if (checkbox) { checkbox.checked = true; checkbox.disabled = true; }
+    });
+
+    const childList = links.map(link => {
+      const student = link.students;
+      if (!student) return "";
+      return '<li>' + safe(student.full_name) + ' · Admission: ' + safe(student.admission_number || "—") +
+        ' · Class: ' + safe(student.classes?.class_name || "Not assigned") + ' ' +
+        safe(student.classes?.section || "") + '</li>';
+    }).join("");
+    info.innerHTML = '<div class="panel"><h4>Existing Family Found — Same Mobile Number</h4>' +
+      '<p><b>Family:</b> ' + safe(parent.full_name) + '</p><p><b>Login Mobile:</b> ' +
+      safe(parent.phone) + '</p><p><b>Already linked children:</b> ' + links.length + '</p>' +
+      (childList ? '<ul>' + childList + '</ul>' : '<p>No child linked yet.</p>') +
+      '<p class="success">Isi family login mein naye selected students add honge. Naya password nahi banega.</p></div>';
+  } catch (error) {
+    familyLookup = null;
+    info.textContent = "Family search failed: " + getErrorMessage(error);
+  }
+}
+
 // CREATE FAMILY ACCOUNT
 
 async function createFamilyAccount() {
@@ -1682,79 +1758,69 @@ async function createFamilyAccount() {
     alert("Only Principal can create family accounts.");
     return;
   }
-
   const full_name = document.getElementById("familyName")?.value.trim();
   const phone = document.getElementById("familyPhone")?.value.trim();
   const relation = document.getElementById("familyRelation")?.value;
-
-  const student_ids = Array.from(
-    document.querySelectorAll(".family-student:checked")
-  ).map(input => input.value);
-
+  const student_ids = Array.from(document.querySelectorAll(".family-student:checked")).map(input => input.value);
   const result = document.getElementById("familyResult");
-
   if (!result) return;
-
   if (!full_name || !phone || !normalizePhone(phone)) {
     result.textContent = "Parent name aur sahi 10 digit mobile number bharein.";
     return;
   }
-
   if (!student_ids.length) {
     result.textContent = "Kam se kam ek student select karein.";
     return;
   }
 
-  if (!confirm("Selected students ke liye Family Login create karna hai?")) {
-    return;
-  }
+  const existing = !!familyLookup && familyLookup.phoneKey === normalizePhone(phone).slice(-10);
+  const prompt = existing
+    ? "Is existing family account mein selected naye bachche link karne hain? Purana login aur password wahi rahega."
+    : "Is mobile number ke liye naya Family Login create karna hai?";
+  if (!confirm(prompt)) return;
 
-  result.textContent = "Family account create ho raha hai...";
-
+  result.textContent = existing ? "Existing family mein bachche link ho rahe hain..." : "Family account create ho raha hai...";
   try {
-    const { data, error } = await sb.functions.invoke(
-      "create-user-account",
-      {
-        body: {
-          full_name,
-          phone,
-          student_ids,
-          relation
-        }
-      }
-    );
-
+    const { data, error } = await sb.functions.invoke("create-user-account", {
+      body: { full_name, phone, student_ids, relation }
+    });
     if (error) throw error;
+    if (!data?.success) throw new Error(data?.error || data?.message || "Family account process nahi hua.");
 
-    if (!data?.success) {
-      throw new Error(data?.message || "Family account create nahi hua.");
+    if (data.existing_account) {
+      result.innerHTML = '<div class="panel"><h3 class="success">Existing Family Updated</h3>' +
+        '<p><b>Family:</b> ' + safe(data.full_name) + '</p>' +
+        '<p><b>Mobile Login:</b> ' + safe(data.login_mobile) + '</p>' +
+        '<p><b>Total linked children:</b> ' + safe(data.student_count) + '</p>' +
+        '<p><b>Newly linked children:</b> ' + safe(data.added_count) + '</p>' +
+        '<p>Existing family ka wahi login aur password use hoga. Naya password create nahi hua.</p></div>';
+    } else {
+      result.innerHTML = `
+        <div class="panel">
+          <h3 class="success">Family Account Created</h3>
+          <p><b>Family:</b> ${safe(data.full_name)}</p>
+          <p><b>Mobile:</b> ${safe(data.login_mobile)}</p>
+          <p><b>Children:</b> ${safe(data.student_count)}</p>
+          <p><b>Initial Password:</b></p>
+          <input id="newFamilyPassword" readonly value="${safe(data.password)}">
+          <button onclick="copyFamilyPassword()">Copy Password</button>
+          <p class="muted">Is password ko abhi securely family ko de dein. Baad mein original password retrieve nahi kiya ja sakta.</p>
+        </div>
+      `;
     }
 
-    // Temporary password is shown only in this response.
-    // Never save it to a database or local storage.
-    result.innerHTML = `
-      <div class="panel">
-        <h3 class="success">Family Account Created</h3>
-        <p><b>Family:</b> ${safe(data.full_name)}</p>
-        <p><b>Mobile:</b> ${safe(data.login_mobile)}</p>
-        <p><b>Children:</b> ${safe(data.student_count)}</p>
-        <p><b>Initial Password:</b></p>
-        <input id="newFamilyPassword" readonly
-          value="${safe(data.password)}">
-        <button onclick="copyFamilyPassword()">Copy Password</button>
-        <p class="muted">
-          Is password ko abhi securely family ko de dein.
-          Baad mein original password retrieve nahi kiya ja sakta.
-        </p>
-      </div>
-    `;
-
-    document.getElementById("familyName").value = "";
-    document.getElementById("familyPhone").value = "";
-
-    document.querySelectorAll(".family-student:checked")
-      .forEach(input => input.checked = false);
-
+    document.querySelectorAll(".family-student:checked").forEach(input => {
+      input.checked = false;
+      input.disabled = false;
+    });
+    if (!data.existing_account) {
+      document.getElementById("familyName").value = "";
+      document.getElementById("familyPhone").value = "";
+      familyLookup = null;
+      document.getElementById("familyLookupInfo").textContent = "Mobile number daalne par existing family automatically check hogi.";
+    } else {
+      await lookupFamilyByPhone();
+    }
   } catch (error) {
     result.textContent = "Family account error: " + getErrorMessage(error);
   }
