@@ -1563,11 +1563,12 @@ async function showCompleteStudentProfile(
             <div class="profile-table-wrap">
               <table>
                 <thead>
-                  <tr><th>Date</th><th>Amount</th><th>Method</th><th>Receipt</th></tr>
+                  <tr><th>Fee / Month</th><th>Payment Date</th><th>Amount</th><th>Method</th><th>Receipt</th></tr>
                 </thead>
                 <tbody>
                   ${payments.map(payment => `
                     <tr>
+                      <td>${displayValue(fees.find(fee => fee.id === payment.fee_record_id)?.fee_title || "Fee")}</td>
                       <td>${formatDate(payment.payment_date)}</td>
                       <td>${formatAmount(payment.amount_paid)}</td>
                       <td>${displayValue(payment.payment_method)}</td>
