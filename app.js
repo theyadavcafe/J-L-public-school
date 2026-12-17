@@ -106,7 +106,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Hindi":"हिंदी","English":"अंग्रेज़ी","Mathematics":"गणित","Science":"विज्ञान","SST":"सामाजिक अध्ययन",
   "GK":"सामान्य ज्ञान","GS":"सामान्य अध्ययन","Computer":"कंप्यूटर","Sanskrit":"संस्कृत",
   "Drawing / Art":"चित्रकला","Moral Science":"नैतिक शिक्षा","Physical Education":"शारीरिक शिक्षा",
-  "Publishing all subjects...":"सभी विषयों का गृहकार्य प्रकाशित हो रहा है..."
+  "Publishing all selected subjects...":"सभी विषयों का गृहकार्य प्रकाशित हो रहा है..."
 });
 Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Language / भाषा":"Language chunein","Dashboard":"Dashboard","Open module":"Module kholein",
@@ -140,7 +140,13 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Hindi":"Hindi","English":"English","Mathematics":"Maths","Science":"Science","SST":"SST",
   "GK":"GK","GS":"GS","Computer":"Computer","Sanskrit":"Sanskrit",
   "Drawing / Art":"Drawing / Art","Moral Science":"Moral Science","Physical Education":"Physical Education",
-  "Publishing all subjects...":"Sabhi subjects ka homework publish ho raha hai..."
+  "Publishing all selected subjects...":"Sabhi selected subjects ka homework publish ho raha hai...",
+  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Class chunein, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
+  "Write homework here...":"Homework yahan likhein...",
+  "Please select your assigned class first.":"Pehle apni assigned class select karein.",
+  "Please select at least one subject.":"Kam se kam ek subject select karein.",
+  " homework is empty. Enter the homework or untick that subject.":" ka homework khaali hai. Homework likhein ya uska tick hata dein.",
+  "All selected subjects have been published together.":"Sabhi selected subjects ka homework ek saath publish ho gaya hai."
 });
 let jlpsCurrentLanguage = "en";
 const jlpsOriginalText = new WeakMap();
@@ -2716,7 +2722,7 @@ async function openDataModule(moduleName, content) {
       "Computer","Sanskrit","Drawing / Art","Moral Science","Physical Education"
     ];
     content.innerHTML='<h2>Homework & Assignments</h2>'+
-      (!parent?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Class select karein. Jis subject ka homework dena hai, us par tick karein aur uske saamne homework likhein. Sab selected subjects ek hi baar mein publish honge.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
+      (!parent?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
       '<div class="panel"><h3>'+(parent?'Homework for Your Children':'Published Homework')+'</h3><div id="hwList">Loading...</div></div>';
     if(!parent){
       const classes=await classesForUser();
@@ -2740,10 +2746,10 @@ async function openDataModule(moduleName, content) {
           const textarea=subjectBox.querySelector('.hwSubjectText[data-subject="'+CSS.escape(subject)+'"]');
           return {subject,description:(textarea?.value||"").trim()};
         });
-        if(!class_id){msg("hwMessage","Pehle apni assigned class select karein.",true);return;}
-        if(!entries.length){msg("hwMessage","Kam se kam ek subject par tick karein.",true);return;}
+        if(!class_id){msg("hwMessage","Please select your assigned class first.",true);return;}
+        if(!entries.length){msg("hwMessage","Please select at least one subject.",true);return;}
         const empty=entries.find(x=>!x.description);
-        if(empty){msg("hwMessage",empty.subject+" ka homework likhein ya uska tick hata dein.",true);return;}
+        if(empty){msg("hwMessage",empty.subject+" homework is empty. Enter the homework or untick that subject.",true);return;}
         const button=document.getElementById("saveHomework");
         button.disabled=true;button.textContent="Publishing all subjects...";
         try{
@@ -2754,7 +2760,7 @@ async function openDataModule(moduleName, content) {
           }));
           const {error}=await sb.from("homework").insert(rows);
           if(error)throw error;
-          msg("hwMessage","Sabhi "+rows.length+" subjects ka homework ek saath publish ho gaya.");
+          msg("hwMessage","All selected subjects have been published together.");
           subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{check.checked=false;});
           subjectBox.querySelectorAll(".hwSubjectText").forEach(area=>{area.value="";area.disabled=true;});
           document.getElementById("hwDue").value="";
