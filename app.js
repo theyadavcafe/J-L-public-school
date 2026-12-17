@@ -63,8 +63,9 @@ function showMessage(message, isError = true) {
 function normalizePhone(value) {
   const digits = String(value || "").replace(/\D/g, "");
 
-  if (digits.length === 10) return "91" + digits;
-  if (digits.length === 12 && digits.startsWith("91")) return digits;
+  const normalized = digits.length === 11 && digits.startsWith("0") ? digits.slice(1) : digits;
+  if (normalized.length === 10) return "91" + normalized;
+  if (normalized.length === 12 && normalized.startsWith("91")) return normalized;
 
   return null;
 }
