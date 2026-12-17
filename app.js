@@ -106,6 +106,8 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Hindi":"हिंदी","English":"अंग्रेज़ी","Mathematics":"गणित","Science":"विज्ञान","SST":"सामाजिक अध्ययन",
   "GK":"सामान्य ज्ञान","GS":"सामान्य अध्ययन","Computer":"कंप्यूटर","Sanskrit":"संस्कृत",
   "Drawing / Art":"चित्रकला","Moral Science":"नैतिक शिक्षा","Physical Education":"शारीरिक शिक्षा",
+  "EVS":"पर्यावरण अध्ययन","Urdu":"उर्दू","Art & Craft":"कला एवं शिल्प",
+  "Value Education":"मूल्य शिक्षा","Library":"पुस्तकालय",
   "Weekly Schedule":"साप्ताहिक समय-सारणी","Add Period":"पीरियड जोड़ें",
   "Assigned Teacher (optional)":"आवंटित शिक्षक (वैकल्पिक)",
   "Periods are arranged by day and start time.":"पीरियड दिन और शुरू होने के समय के अनुसार व्यवस्थित हैं।",
@@ -152,6 +154,8 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Hindi":"Hindi","English":"English","Mathematics":"Maths","Science":"Science","SST":"SST",
   "GK":"GK","GS":"GS","Computer":"Computer","Sanskrit":"Sanskrit",
   "Drawing / Art":"Drawing / Art","Moral Science":"Moral Science","Physical Education":"Physical Education",
+  "EVS":"EVS","Urdu":"Urdu","Art & Craft":"Art & Craft",
+  "Value Education":"Value Education","Library":"Library",
   "Weekly Schedule":"Weekly Time Table","Add Period":"Period add karein",
   "Assigned Teacher (optional)":"Assigned Teacher (optional)",
   "Periods are arranged by day and start time.":"Periods day aur start time ke hisaab se hain.",
@@ -2764,7 +2768,8 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Homework"){
     const homeworkSubjects = [
       "Hindi","English","Mathematics","Science","SST","GK","GS",
-      "Computer","Sanskrit","Drawing / Art","Moral Science","Physical Education"
+      "Computer","Sanskrit","EVS","Urdu","Drawing / Art","Art & Craft",
+      "Moral Science","Value Education","Physical Education","Library"
     ];
     content.innerHTML='<h2>Homework & Assignments</h2>'+
       (!parent?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
