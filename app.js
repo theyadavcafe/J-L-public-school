@@ -2875,25 +2875,96 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Timetable"){
-    content.innerHTML='<h2>Class Timetable</h2>'+(principal?'<div class="panel"><h3>Add Period</h3><label>Class</label><select id="ttClass"></select><label>Day</label><select id="ttDay">'+["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map(x=>'<option>'+x+'</option>').join("")+'</select><label>Subject</label><input id="ttSubject"><label>Start Time</label><input id="ttStart" type="time"><label>End Time</label><input id="ttEnd" type="time"><label>Teacher</label><select id="ttTeacher"><option value="">Not assigned</option></select><button id="saveTimetable">Add Period</button><p id="ttMessage"></p></div>':'')+'<div class="panel"><h3>Weekly Schedule</h3><div id="ttList">Loading...</div></div>';
+    content.innerHTML='<h2>Class Timetable</h2>'+
+      (principal?'<div class="panel"><h3>Add Period</h3><label>Class</label><select id="ttClass"></select><label>Day</label><select id="ttDay">'+["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map(x=>'<option>'+x+'</option>').join("")+'</select><label>Subject</label><input id="ttSubject" placeholder="e.g. Mathematics"><label>Start Time</label><input id="ttStart" type="time"><label>End Time</label><input id="ttEnd" type="time"><label>Assigned Teacher (optional)</label><select id="ttTeacher"><option value="">Not assigned</option></select><button id="saveTimetable" type="button">Add Period</button><p id="ttMessage" role="status"></p></div>':'')+
+      '<div class="panel"><h3>Weekly Schedule</h3><p class="muted">Periods are arranged by day and start time.</p><div id="ttList">Loading...</div></div>';
+    let timetableRows=[];
+    let timetableTeacherMap=new Map();
+    const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
     if(principal){
-      const activeYear = await getActiveAcademicYear();
-      if (!activeYear) throw new Error("Active academic session nahi mila.");
-      const cs=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name");if(cs.error)throw cs.error;
+      const activeYear=await getActiveAcademicYear();
+      if(!activeYear)throw new Error("Active academic session nahi mila.");
+      const cs=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name");
+      if(cs.error)throw cs.error;
       document.getElementById("ttClass").innerHTML=optionClasses(cs.data||[]);
-      const ts=await sb.from("profiles").select("user_id,full_name").eq("role","teacher").order("full_name");if(ts.error)throw ts.error;
-      document.getElementById("ttTeacher").innerHTML='<option value="">Not assigned</option>'+(ts.data||[]).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
+      const ts=await sb.from("profiles").select("user_id,full_name").eq("role","teacher").eq("is_active",true).order("full_name");
+      if(ts.error)throw ts.error;
+      const teacherProfiles=ts.data||[];
+      async function refreshTimetableTeacherOptions(){
+        const classId=document.getElementById("ttClass").value;
+        const select=document.getElementById("ttTeacher");
+        if(!classId){select.innerHTML='<option value="">Not assigned</option>';return;}
+        const ar=await sb.from("teacher_assignments").select("teacher_user_id").eq("class_id",classId);
+        if(ar.error)throw ar.error;
+        const assigned=new Set((ar.data||[]).map(x=>x.teacher_user_id));
+        select.innerHTML='<option value="">Not assigned</option>'+teacherProfiles.filter(t=>assigned.has(t.user_id)).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
+      }
+      document.getElementById("ttClass").addEventListener("change",()=>refreshTimetableTeacherOptions().catch(e=>msg("ttMessage",getErrorMessage(e),true)));
+      await refreshTimetableTeacherOptions();
       document.getElementById("saveTimetable").addEventListener("click",async()=>{
-        const class_id=document.getElementById("ttClass").value,day_of_week=document.getElementById("ttDay").value,subject=document.getElementById("ttSubject").value.trim(),start_time=document.getElementById("ttStart").value,end_time=document.getElementById("ttEnd").value,teacher_user_id=document.getElementById("ttTeacher").value||null;
+        const class_id=document.getElementById("ttClass").value;
+        const day_of_week=document.getElementById("ttDay").value;
+        const subject=document.getElementById("ttSubject").value.trim();
+        const start_time=document.getElementById("ttStart").value;
+        const end_time=document.getElementById("ttEnd").value;
+        const teacher_user_id=document.getElementById("ttTeacher").value||null;
         if(!class_id||!subject||!start_time||!end_time||end_time<=start_time){msg("ttMessage","Class, subject aur valid time range bharein.",true);return;}
-        try{const {error}=await sb.from("timetable").insert({class_id,day_of_week,subject,start_time,end_time,teacher_user_id});if(error)throw error;msg("ttMessage","Period add ho gaya.");await loadTimetable();}catch(e){msg("ttMessage",getErrorMessage(e),true);}
+        const clash=timetableRows.find(x=>x.class_id===class_id&&x.day_of_week===day_of_week&&start_time<x.end_time&&end_time>x.start_time);
+        if(clash){msg("ttMessage","Is class ka is time par pehle se period hai: "+clash.subject,true);return;}
+        const button=document.getElementById("saveTimetable");button.disabled=true;
+        try{
+          const {error}=await sb.from("timetable").insert({class_id,day_of_week,subject,start_time,end_time,teacher_user_id});
+          if(error)throw error;
+          msg("ttMessage","Timetable period add ho gaya.");
+          document.getElementById("ttSubject").value="";document.getElementById("ttStart").value="";document.getElementById("ttEnd").value="";
+          await loadTimetable();
+        }catch(e){msg("ttMessage",getErrorMessage(e),true);}
+        finally{button.disabled=false;}
       });
     }
     async function loadTimetable(){
-      const r=await sb.from("timetable").select("day_of_week,subject,start_time,end_time,classes(class_name,section),teacher_user_id").order("day_of_week");if(r.error)throw r.error;
-      let teacherMap=new Map();
-      if(principal){const ids=[...new Set((r.data||[]).map(x=>x.teacher_user_id).filter(Boolean))];if(ids.length){const tr=await sb.from("profiles").select("user_id,full_name").in("user_id",ids);if(tr.error)throw tr.error;teacherMap=new Map((tr.data||[]).map(x=>[x.user_id,x.full_name]));}}
-      document.getElementById("ttList").innerHTML=(r.data||[]).map(x=>'<div class="class-row"><b>'+safe(x.day_of_week)+' · '+safe(x.subject)+'</b><p>'+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+' · '+safe(x.start_time)+' - '+safe(x.end_time)+(principal&&x.teacher_user_id?' · '+safe(teacherMap.get(x.teacher_user_id)||"Teacher"):"")+'</p></div>').join("")||"<p>No timetable entries.</p>";
+      const r=await sb.from("timetable")
+        .select("id,class_id,day_of_week,subject,start_time,end_time,classes(class_name,section),teacher_user_id")
+        .order("start_time");
+      if(r.error)throw r.error;
+      timetableRows=(r.data||[]).sort((a,b)=>(dayOrder.indexOf(a.day_of_week)-dayOrder.indexOf(b.day_of_week))||String(a.start_time||"").localeCompare(String(b.start_time||""))||String(a.classes?.class_name||"").localeCompare(String(b.classes?.class_name||"")));
+      timetableTeacherMap=new Map();
+      if(principal){
+        const ids=[...new Set(timetableRows.map(x=>x.teacher_user_id).filter(Boolean))];
+        if(ids.length){
+          const tr=await sb.from("profiles").select("user_id,full_name").in("user_id",ids);
+          if(tr.error)throw tr.error;
+          timetableTeacherMap=new Map((tr.data||[]).map(x=>[x.user_id,x.full_name]));
+        }
+      }
+      document.getElementById("ttList").innerHTML=dayOrder.map(day=>{
+        const rows=timetableRows.filter(x=>x.day_of_week===day);
+        if(!rows.length)return "";
+        return '<section class="timetable-day"><h4>'+safe(day)+'</h4>'+rows.map(x=>
+          '<article class="timetable-period"><div><b>'+safe(x.start_time||"")+' – '+safe(x.end_time||"")+' · '+safe(x.subject)+'</b><p>'+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+(principal&&x.teacher_user_id?' · '+safe(timetableTeacherMap.get(x.teacher_user_id)||"Teacher"):"")+'</p></div>'+
+          (principal?'<div class="timetable-actions"><button type="button" data-edit-period="'+safe(x.id)+'">Edit</button><button type="button" class="danger" data-delete-period="'+safe(x.id)+'">Delete</button></div>':"")+
+          '</article>'
+        ).join("")+'</section>';
+      }).join("")||"<p>No timetable entries.</p>";
+      if(principal){
+        document.getElementById("ttList").querySelectorAll("[data-edit-period]").forEach(button=>button.addEventListener("click",async()=>{
+          const item=timetableRows.find(x=>x.id===button.dataset.editPeriod);if(!item)return;
+          const subject=prompt("Subject:",item.subject);if(subject===null)return;
+          const start_time=prompt("Start time (HH:MM):",String(item.start_time||"").slice(0,5));if(start_time===null)return;
+          const end_time=prompt("End time (HH:MM):",String(item.end_time||"").slice(0,5));if(end_time===null)return;
+          if(!subject.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end_time)||end_time<=start_time){alert("Subject aur valid time range enter karein.");return;}
+          const clash=timetableRows.find(x=>x.id!==item.id&&x.class_id===item.class_id&&x.day_of_week===item.day_of_week&&start_time<x.end_time&&end_time>x.start_time);
+          if(clash){alert("Is class ka is time par pehle se period hai: "+clash.subject);return;}
+          const {error}=await sb.from("timetable").update({subject:subject.trim(),start_time,end_time}).eq("id",item.id);
+          if(error){alert(getErrorMessage(error));return;}await loadTimetable();
+        }));
+        document.getElementById("ttList").querySelectorAll("[data-delete-period]").forEach(button=>button.addEventListener("click",async()=>{
+          const item=timetableRows.find(x=>x.id===button.dataset.deletePeriod);if(!item)return;
+          if(!confirm(item.day_of_week+" ka "+item.subject+" period delete karein?"))return;
+          const {error}=await sb.from("timetable").delete().eq("id",item.id);
+          if(error){alert(getErrorMessage(error));return;}await loadTimetable();
+        }));
+      }
     }
     await loadTimetable();return;
   }
