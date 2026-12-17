@@ -71,6 +71,61 @@ const JLPS_LANGUAGE_PACK = {
     "Forgot password?":"Password bhool gaye?","View Complete Profile":"Poori details dekhein"
   }
 };
+
+// Additional translations used across the live dashboard and forms.
+Object.assign(JLPS_LANGUAGE_PACK.hi, {
+  "Language / भाषा":"भाषा चुनें","Dashboard":"डैशबोर्ड","Open module":"मॉड्यूल खोलें",
+  "Academic Session:":"शैक्षणिक सत्र:","Academic year:":"शैक्षणिक वर्ष:","Not set":"निर्धारित नहीं",
+  "Not available":"उपलब्ध नहीं","Add Homework":"गृहकार्य जोड़ें","Select Date":"तिथि चुनें",
+  "Homework Date":"गृहकार्य की तिथि","Due Date":"जमा करने की तिथि","Subject":"विषय",
+  "Description":"विवरण","Instructions":"निर्देश","Save Homework":"गृहकार्य सुरक्षित करें",
+  "Publish Homework":"गृहकार्य प्रकाशित करें","Select Subject":"विषय चुनें","Select Section":"सेक्शन चुनें",
+  "Select Academic Year":"शैक्षणिक सत्र चुनें","Choose Class":"कक्षा चुनें","Choose Date":"तिथि चुनें",
+  "No records found.":"कोई रिकॉर्ड नहीं मिला।","No students found.":"कोई विद्यार्थी नहीं मिला।",
+  "No homework found.":"कोई गृहकार्य नहीं मिला।","No classes assigned.":"कोई कक्षा आवंटित नहीं है।",
+  "Assigned Classes":"आवंटित कक्षाएँ","Class In-charge":"कक्षा प्रभारी","Teacher Details":"शिक्षक विवरण",
+  "Create Teacher Account":"शिक्षक खाता बनाएँ","Teacher Name":"शिक्षक का नाम","Teacher Mobile Number":"शिक्षक का मोबाइल नंबर",
+  "Assign Class":"कक्षा आवंटित करें","Remove Assignment":"आवंटन हटाएँ","Edit Details":"विवरण बदलें",
+  "Deactivate":"निष्क्रिय करें","Reactivate":"फिर सक्रिय करें","View Only":"केवल देखने की अनुमति",
+  "Fee Records":"शुल्क रिकॉर्ड","Fee Payments":"शुल्क भुगतान","Add Fee":"शुल्क जोड़ें",
+  "Record Payment":"भुगतान दर्ज करें","Payment Date":"भुगतान की तिथि","Payment Method":"भुगतान का तरीका",
+  "Receipt Number":"रसीद संख्या","Examination":"परीक्षा","Marks":"अंक","Maximum Marks":"अधिकतम अंक",
+  "Save Result":"परिणाम सुरक्षित करें","Add Result":"परिणाम जोड़ें","Class Timetable":"कक्षा समय-सारणी",
+  "Day":"दिन","Period":"पीरियड","Start Time":"शुरू होने का समय","End Time":"समाप्त होने का समय",
+  "Add Notice":"सूचना जोड़ें","Notice Title":"सूचना का शीर्षक","Notice Message":"सूचना का संदेश",
+  "Publish Notice":"सूचना प्रकाशित करें","Allow Teacher to Publish Notices":"शिक्षक को सूचना प्रकाशित करने दें",
+  "Enable Alerts":"अलर्ट चालू करें","Logout":"लॉग आउट","Confirm":"पुष्टि करें","Back":"वापस",
+  "Refresh":"रीफ्रेश करें","Download":"डाउनलोड करें","Download Full Excel Backup":"पूरे स्कूल का Excel बैकअप डाउनलोड करें",
+  "Select Student":"विद्यार्थी चुनें","Student Name":"विद्यार्थी का नाम","Roll Number":"अनुक्रमांक",
+  "Admission Number":"प्रवेश संख्या","Father's Name":"पिता का नाम","Mother's Name":"माता का नाम",
+  "Phone Number":"फोन नंबर","Address":"पता","Save Changes":"बदलाव सुरक्षित करें"
+});
+Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
+  "Language / भाषा":"Language chunein","Dashboard":"Dashboard","Open module":"Module kholein",
+  "Academic Session:":"Academic Session:","Academic year:":"Academic year:","Not set":"Set nahi hai",
+  "Not available":"Available nahi","Add Homework":"Homework add karein","Select Date":"Date chunein",
+  "Homework Date":"Homework ki date","Due Date":"Jama karne ki date","Subject":"Subject",
+  "Description":"Details","Instructions":"Instructions","Save Homework":"Homework save karein",
+  "Publish Homework":"Homework publish karein","Select Subject":"Subject chunein","Select Section":"Section chunein",
+  "Select Academic Year":"Academic Session chunein","Choose Class":"Class chunein","Choose Date":"Date chunein",
+  "No records found.":"Koi record nahi mila.","No students found.":"Koi student nahi mila.",
+  "No homework found.":"Koi homework nahi mila.","No classes assigned.":"Koi class assign nahi hai.",
+  "Assigned Classes":"Assigned Classes","Class In-charge":"Class In-charge","Teacher Details":"Teacher ki details",
+  "Create Teacher Account":"Teacher account banayein","Teacher Name":"Teacher ka naam","Teacher Mobile Number":"Teacher ka mobile number",
+  "Assign Class":"Class assign karein","Remove Assignment":"Assignment hata dein","Edit Details":"Details edit karein",
+  "Deactivate":"Deactivate karein","Reactivate":"Dobara active karein","View Only":"Sirf dekh sakte hain",
+  "Fee Records":"Fees records","Fee Payments":"Fees payment","Add Fee":"Fees add karein",
+  "Record Payment":"Payment record karein","Payment Date":"Payment ki date","Payment Method":"Payment ka tareeka",
+  "Receipt Number":"Receipt number","Examination":"Exam","Marks":"Marks","Maximum Marks":"Maximum marks",
+  "Save Result":"Result save karein","Add Result":"Result add karein","Class Timetable":"Class Time Table",
+  "Day":"Day","Period":"Period","Start Time":"Start time","End Time":"End time",
+  "Add Notice":"Notice add karein","Notice Title":"Notice ka title","Notice Message":"Notice ka message",
+  "Publish Notice":"Notice publish karein","Allow Teacher to Publish Notices":"Teacher ko notice publish karne dein",
+  "Confirm":"Confirm karein","Back":"Wapas","Refresh":"Refresh karein","Download":"Download karein",
+  "Save Changes":"Changes save karein","Student Name":"Student ka naam","Roll Number":"Roll number",
+  "Admission Number":"Admission number","Father's Name":"Father ka naam","Mother's Name":"Mother ka naam",
+  "Phone Number":"Phone number","Address":"Address"
+});
 let jlpsCurrentLanguage = "en";
 const jlpsOriginalText = new WeakMap();
 const jlpsOriginalAttributes = new WeakMap();
