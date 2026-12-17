@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#123b70"/>
+<circle cx="256" cy="256" r="174" fill="#fff"/>
+<path d="M151 154h58v151c0 37-24 60-62 60-24 0-43-8-58-23l31-41c8 8 16 13 27 13 14 0 22-9 22-25V154zm119 0h59v125c0 31 15 48 41 48s41-17 41-48V154h59v127c0 67-38 105-100 105s-100-38-100-105V154z" fill="#123b70"/>
+<text x="256" y="430" text-anchor="middle" font-family="Arial,sans-serif" font-size="36" font-weight="700" fill="#fff">SCHOOL</text>
+</svg>
