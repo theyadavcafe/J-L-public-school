@@ -103,9 +103,43 @@ async function enableParentNotifications() {
     return;
   }
   await subscribeToParentNoticeUpdates();
-  const button = document.getElementById("enableParentNotifications");
-  if (button) { button.textContent = "✓ Alerts Enabled"; button.disabled = true; }
-  alert("Notice alerts चालू हो गए। नए notice आने पर, जब portal खुला रहेगा, मोबाइल पर notification दिखेगा।");
+  try {
+    await registerParentPushSubscription();
+    const button = document.getElementById("enableParentNotifications");
+    if (button) { button.textContent = "✓ Background Alerts Enabled"; button.disabled = true; }
+    alert("Background Push Alerts चालू हो गए। अब ऐप बंद रहने पर भी, फोन में इंटरनेट चालू होने पर स्कूल के नए नोटिस की सूचना आ सकती है।");
+  } catch (error) {
+    console.error("Background push setup:", error);
+    alert("Background Push setup पूरा नहीं हुआ: " + getErrorMessage(error) + "\\nकृपया Chrome में ऐप install करें और फिर Enable Alerts दबाएँ।");
+  }
+}
+
+const SCHOOL_VAPID_PUBLIC_KEY = "BNQSIgl823L6y2zh6tOU5Un_HRO0bCfuXqB3jw2K0XcU9vNtJubGGkCubeVjoF3bH0Vg198wUr84taSlcBTUAQI";
+function urlBase64ToUint8Array(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const raw = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+async function registerParentPushSubscription() {
+  if (currentProfile?.role !== "parent") throw new Error("केवल Parent account alerts चालू कर सकता है।");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("इस browser में background push supported नहीं है। Android Chrome में installed app खोलें।");
+  const registration = portalServiceWorkerRegistration || await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(SCHOOL_VAPID_PUBLIC_KEY) });
+  const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData?.session?.user?.id;
+  if (!userId) throw new Error("Parent login session नहीं मिला।");
+  const payload = subscription.toJSON();
+  const { error } = await sb.from("push_subscriptions").upsert({ user_id: userId, endpoint: payload.endpoint, subscription: payload }, { onConflict: "endpoint" });
+  if (error) throw error;
+  return subscription;
+}
+async function sendNoticeBackgroundPush(noticeId) {
+  const { data, error } = await sb.functions.invoke("send-notice-push", { body: { notice_id: noticeId } });
+  if (error) throw error;
+  if (!data?.success) throw new Error(data?.error || "Push notification send नहीं हुआ।");
+  return data;
 }
 
 async function subscribeToParentNoticeUpdates() {
@@ -2560,8 +2594,20 @@ async function openDataModule(moduleName, content) {
     content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea><button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
     if(canPublish)document.getElementById("publishNotice").addEventListener("click",async()=>{
       const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim();if(!title||!messageText){msg("noticeStatus","Title aur message zaroori hain.",true);return;}
-      try{const {error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id});if(error)throw error;msg("noticeStatus","Notice publish ho gaya.");await loadNotices();}
-      catch(e){msg("noticeStatus",getErrorMessage(e),true);}
+      try{
+        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id}).select("id").single();
+        if(error)throw error;
+        let pushMessage="Notice publish ho gaya.";
+        try {
+          const result=await sendNoticeBackgroundPush(notice.id);
+          pushMessage += " Background notifications sent: "+(result.sent||0)+".";
+          if(result.failed) pushMessage += " Failed: "+result.failed+".";
+        } catch(pushError) {
+          console.error("Notice push send:",pushError);
+          pushMessage += " Push delivery setup pending/failed; notice portal mein publish hai.";
+        }
+        msg("noticeStatus",pushMessage);await loadNotices();
+      } catch(e){msg("noticeStatus",getErrorMessage(e),true);}
     });
     async function loadNotices(){const {data,error}=await sb.from("notices").select("title,message,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;document.getElementById("noticeList").innerHTML=(data||[]).map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices.</p>";}
     await loadNotices();return;
