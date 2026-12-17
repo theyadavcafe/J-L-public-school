@@ -1,4 +1,4 @@
-const CACHE_NAME = "jlps-pwa-v1";
+const CACHE_NAME = "jlps-pwa-v2";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./config.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {
