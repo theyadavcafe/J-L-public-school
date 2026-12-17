@@ -1051,7 +1051,7 @@ async function loadProfileClasses() {
         .filter(item =>
           item &&
           item.is_active &&
-          (!year || item.academic_year_id === year.id)
+          !!year && item.academic_year_id === year.id
         );
 
       const unique = new Map();
@@ -1213,7 +1213,7 @@ async function loadStudents() {
   list.textContent = "Loading students...";
 
   try {
-    const { data, error } = await sb
+    let studentsQuery = sb
       .from("students")
       .select(`
         id,
@@ -1225,6 +1225,15 @@ async function loadStudents() {
       `)
       .order("created_at", { ascending: false });
 
+    if (hasRole("teacher")) {
+      const assignedClassIds = profileClasses.map(item => item.id);
+      if (!assignedClassIds.length) {
+        list.innerHTML = "<p>Aapki active academic session mein koi class assigned nahi hai.</p>";
+        return;
+      }
+      studentsQuery = studentsQuery.in("class_id", assignedClassIds);
+    }
+    const { data, error } = await studentsQuery;
     if (error) throw error;
 
     list.innerHTML = `
