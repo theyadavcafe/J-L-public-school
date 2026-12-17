@@ -163,6 +163,81 @@ function showSuperAdminLogin() {
   showMessage("Super Admin login", false);
 }
 
+// SUPER ADMIN PASSWORD RECOVERY
+function ensureSuperAdminRecoveryLink() {
+  if (document.getElementById("superAdminForgotPassword")) return;
+  const button = document.createElement("button");
+  button.id = "superAdminForgotPassword";
+  button.type = "button";
+  button.textContent = "Forgot password?";
+  button.style.cssText = "display:none;background:transparent;color:#1d4ed8;border:0;text-decoration:underline;margin-top:10px;cursor:pointer";
+  button.onclick = sendSuperAdminPasswordReset;
+  const loginButton = document.getElementById("loginButton");
+  if (loginButton?.parentNode) loginButton.parentNode.insertBefore(button, loginButton.nextSibling);
+}
+function showSuperAdminLogin() {
+  const roleSelect = document.getElementById("role");
+  if (!roleSelect) return;
+  roleSelect.value = "super_admin";
+  changeLoginType();
+  const input = document.getElementById("email");
+  if (input) { input.type = "email"; input.placeholder = "Super Admin email"; input.focus(); }
+  ensureSuperAdminRecoveryLink();
+  const forgot = document.getElementById("superAdminForgotPassword");
+  if (forgot) forgot.style.display = "inline-block";
+  showMessage("Super Admin login", false);
+}
+async function sendSuperAdminPasswordReset() {
+  const email = document.getElementById("email")?.value.trim().toLowerCase();
+  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    showMessage("Pehle Super Admin ka registered email address bharo.");
+    return;
+  }
+  const redirectTo = window.location.origin + window.location.pathname + "?portal=superadmin#login";
+  showMessage("Password reset email bheja ja raha hai...", false);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) { showMessage("Reset email nahi bheja ja saka: " + getErrorMessage(error)); return; }
+  showMessage("Agar is email par account hai, password reset link bhej diya gaya hai. Inbox aur Spam folder check karein.", false);
+}
+function showSuperAdminNewPasswordForm() {
+  const box = document.querySelector(".login-box");
+  if (!box || document.getElementById("superAdminNewPasswordForm")) return;
+  const form = document.createElement("div");
+  form.id = "superAdminNewPasswordForm";
+  form.style.cssText = "margin-top:18px;padding:16px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc";
+  form.innerHTML = '<h3>Set New Super Admin Password</h3><label for="newSuperAdminPassword">New password</label><input id="newSuperAdminPassword" type="password" autocomplete="new-password" placeholder="Enter new password" style="width:100%;margin:8px 0"><label for="confirmSuperAdminPassword">Confirm password</label><input id="confirmSuperAdminPassword" type="password" autocomplete="new-password" placeholder="Confirm new password" style="width:100%;margin:8px 0"><button id="saveSuperAdminPassword" type="button">Update Password</button>';
+  box.appendChild(form);
+  document.getElementById("saveSuperAdminPassword").onclick = updateSuperAdminPassword;
+}
+async function updateSuperAdminPassword() {
+  const password = document.getElementById("newSuperAdminPassword")?.value || "";
+  const confirm = document.getElementById("confirmSuperAdminPassword")?.value || "";
+  if (password.length < 8) { showMessage("Password kam se kam 8 characters ka rakhein."); return; }
+  if (password !== confirm) { showMessage("Dono passwords match nahi kar rahe."); return; }
+  const button = document.getElementById("saveSuperAdminPassword");
+  if (button) { button.disabled = true; button.textContent = "Updating..."; }
+  const { data, error } = await sb.auth.updateUser({ password });
+  if (error) {
+    showMessage("Password update nahi hua: " + getErrorMessage(error));
+    if (button) { button.disabled = false; button.textContent = "Update Password"; }
+    return;
+  }
+  const { data: profileData, error: profileError } = await sb.from("profiles").select("role").eq("user_id", data.user.id).single();
+  if (profileError || profileData?.role !== "super_admin") {
+    await sb.auth.signOut();
+    showMessage("Password update hua, lekin account Super Admin verify nahi hua. Principal se sampark karein.");
+    return;
+  }
+  await sb.auth.signOut();
+  const form = document.getElementById("superAdminNewPasswordForm");
+  if (form) form.remove();
+  const forgot = document.getElementById("superAdminForgotPassword");
+  if (forgot) forgot.style.display = "inline-block";
+  const passwordInput = document.getElementById("password");
+  if (passwordInput) passwordInput.value = "";
+  showMessage("Password successfully update ho gaya. Ab naye password se login karein.", false);
+}
+
 // LOGIN
 
 async function login() {
@@ -1839,6 +1914,7 @@ async function logout() {
 // RESTORE SESSION
 
 async function checkSession() {
+  if (window.location.hash.includes("type=recovery")) return;
   try {
     const { data, error } = await sb.auth.getSession();
     if (error) throw error;
@@ -2239,4 +2315,5 @@ window.showCompleteStudentProfile = showCompleteStudentProfile;
 
 changeLoginType();
 if (new URLSearchParams(window.location.search).get("portal") === "superadmin") showSuperAdminLogin();
+sb.auth.onAuthStateChange((event) => { if (event === "PASSWORD_RECOVERY") showSuperAdminNewPasswordForm(); });
 checkSession();
