@@ -111,6 +111,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Write homework here...":"यहाँ गृहकार्य लिखें...",
   "Please select your assigned class first.":"कृपया पहले अपनी आवंटित कक्षा चुनें।",
   "Please select at least one subject.":"कृपया कम से कम एक विषय चुनें।",
+  "Please complete every checked subject or untick it.":"कृपया हर चुने हुए विषय का गृहकार्य लिखें या उसका टिक हटाएँ.",
   " homework is empty. Enter the homework or untick that subject.":" का गृहकार्य खाली है। गृहकार्य लिखें या उस विषय का टिक हटाएँ।",
   "All selected subjects have been published together.":"सभी चुने हुए विषयों का गृहकार्य एक साथ प्रकाशित हो गया है।"
 });
@@ -151,6 +152,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Write homework here...":"Homework yahan likhein...",
   "Please select your assigned class first.":"Pehle apni assigned class select karein.",
   "Please select at least one subject.":"Kam se kam ek subject select karein.",
+  "Please complete every checked subject or untick it.":"Har selected subject ka homework likhein ya uska tick hata dein.",
   " homework is empty. Enter the homework or untick that subject.":" ka homework khaali hai. Homework likhein ya uska tick hata dein.",
   "All selected subjects have been published together.":"Sabhi selected subjects ka homework ek saath publish ho gaya hai.",
   "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Class chunein, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
@@ -2761,9 +2763,9 @@ async function openDataModule(moduleName, content) {
         if(!class_id){msg("hwMessage","Please select your assigned class first.",true);return;}
         if(!entries.length){msg("hwMessage","Please select at least one subject.",true);return;}
         const empty=entries.find(x=>!x.description);
-        if(empty){msg("hwMessage",empty.subject+" homework is empty. Enter the homework or untick that subject.",true);return;}
+        if(empty){msg("hwMessage","Please complete every checked subject or untick it.",true);return;}
         const button=document.getElementById("saveHomework");
-        button.disabled=true;button.textContent="Publishing all subjects...";
+        button.disabled=true;button.textContent="Publishing all selected subjects...";
         try{
           const batch_id=crypto.randomUUID();
           const rows=entries.map(item=>({
