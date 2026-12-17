@@ -1,5 +1,5 @@
 
-// J L PUBLIC SCHOOL - Complete Login & Dashboard
+// J L PUBLIC SCHOOL - Login, Dashboard, Classes & Homework Cleanup
 
 const sb = window.supabase.createClient(
   window.SUPABASE_URL,
@@ -18,6 +18,7 @@ const modules = [
   { name: "Classes", icon: "🏫", desc: "Classes aur sections", roles: ["principal"] },
   { name: "Attendance", icon: "📋", desc: "Daily student attendance", roles: ["principal", "teacher", "parent", "student"] },
   { name: "Homework", icon: "📚", desc: "Homework aur assignments", roles: ["principal", "teacher", "parent", "student"] },
+  { name: "Homework Cleanup", icon: "🧹", desc: "Monthly old homework cleanup", roles: ["principal", "teacher"] },
   { name: "Fees", icon: "💰", desc: "Fees aur payment records", roles: ["principal", "teacher", "parent"] },
   { name: "Results", icon: "📊", desc: "Exam results aur marks", roles: ["principal", "teacher", "parent", "student"] },
   { name: "Timetable", icon: "🕒", desc: "Class timetable", roles: ["principal", "teacher", "parent", "student"] },
@@ -233,11 +234,23 @@ function addDashboardStyles() {
       border-radius:7px;
       cursor:pointer;
     }
+    .module-panel button:disabled {
+      opacity:.6;
+      cursor:not-allowed;
+    }
     .class-row {
       padding:13px 5px;
       border-bottom:1px solid #e2e8f0;
     }
     .class-row span { margin-left:10px;color:#64748b; }
+    .cleanup-warning {
+      background:#fff7ed;
+      border:1px solid #fed7aa;
+      padding:14px;
+      border-radius:8px;
+      margin:15px 0;
+      color:#9a3412;
+    }
     @media(max-width:600px) {
       .dash-header h2 { font-size:18px; }
       .dash-container { padding:16px 12px; }
@@ -257,6 +270,11 @@ async function openModule(moduleName) {
 
   if (!permitted) {
     content.textContent = "Aapko is module ki permission nahi hai.";
+    return;
+  }
+
+  if (moduleName === "Homework Cleanup") {
+    await openHomeworkCleanup(content);
     return;
   }
 
@@ -387,6 +405,187 @@ async function openModule(moduleName) {
   await loadClasses();
 }
 
+// MONTHLY HOMEWORK CLEANUP
+async function openHomeworkCleanup(content) {
+  content.innerHTML = `
+    <h2>Monthly Homework Cleanup</h2>
+
+    <p>
+      Is feature se selected month mein add kiya gaya homework
+      preview karke delete kiya ja sakta hai.
+    </p>
+
+    <div class="cleanup-warning">
+      Warning: Delete kiya gaya homework database se permanently
+      remove ho sakta hai. Delete karne se pehle records check karein.
+    </div>
+
+    <label>Select Month</label>
+    <input type="month" id="cleanupMonth">
+
+    <button id="previewCleanupButton"
+      onclick="previewHomeworkCleanup()">
+      Preview Homework
+    </button>
+
+    <div id="cleanupPreview">
+      <p>Month select karke Preview Homework par click karein.</p>
+    </div>
+  `;
+
+  const now = new Date();
+
+  document.getElementById("cleanupMonth").value =
+    now.getFullYear() + "-" +
+    String(now.getMonth() + 1).padStart(2, "0");
+}
+
+// PREVIEW HOMEWORK
+async function previewHomeworkCleanup() {
+  const monthInput = document.getElementById("cleanupMonth");
+  const preview = document.getElementById("cleanupPreview");
+  const previewButton = document.getElementById("previewCleanupButton");
+
+  if (!monthInput || !preview) return;
+
+  const month = monthInput.value;
+
+  if (!month) {
+    preview.textContent = "Please select a month.";
+    return;
+  }
+
+  if (previewButton) previewButton.disabled = true;
+  preview.textContent = "Loading homework records...";
+
+  try {
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const start = new Date(year, monthNumber - 1, 1);
+    const end = new Date(year, monthNumber, 1);
+
+    let query = sb
+      .from("homework")
+      .select(`
+        id,
+        title,
+        subject,
+        created_at,
+        due_date,
+        class_id,
+        classes(class_name, section)
+      `)
+      .gte("created_at", start.toISOString())
+      .lt("created_at", end.toISOString())
+      .order("created_at", { ascending: false });
+
+    // Teacher: only own Class In-charge classes
+    if (currentProfile.role === "teacher") {
+      const { data: assignments, error: assignmentError } = await sb
+        .from("teacher_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", currentProfile.user_id)
+        .eq("is_class_incharge", true);
+
+      if (assignmentError) throw assignmentError;
+
+      const classIds = (assignments || []).map(item => item.class_id);
+
+      if (!classIds.length) {
+        preview.innerHTML = `
+          <p>You are not a Class In-charge.</p>
+          <p>Homework deletion permission nahi hai.</p>
+        `;
+        return;
+      }
+
+      query = query.in("class_id", classIds);
+    }
+
+    const { data, error } = await query;
+
+    if (error) throw error;
+
+    const records = data || [];
+
+    preview.innerHTML = `
+      <h3>Homework Records: ${records.length}</h3>
+      <p>Selected month: ${safe(month)}</p>
+      <p>Ye records homework ke creation date ke basis par dikhaye gaye hain.</p>
+
+      ${
+        records.length
+          ? records.map(item => `
+            <div class="class-row">
+              <b>${safe(item.title || "Untitled")}</b>
+              <p>Subject: ${safe(item.subject || "Not specified")}</p>
+              <p>
+                Class:
+                ${safe(item.classes?.class_name || "Unknown")}
+                - ${safe(item.classes?.section || "")}
+              </p>
+              <small>Created: ${safe(item.created_at)}</small>
+            </div>
+          `).join("")
+          : "<p>Is month mein koi homework record nahi mila.</p>"
+      }
+
+      ${
+        records.length
+          ? `
+            <button onclick="confirmHomeworkCleanup('${safe(month)}')">
+              Delete ${records.length} Homework Records
+            </button>
+          `
+          : ""
+      }
+    `;
+
+  } catch (error) {
+    preview.textContent = "Preview error: " + error.message;
+  } finally {
+    if (previewButton) previewButton.disabled = false;
+  }
+}
+
+// CONFIRM AND DELETE HOMEWORK
+async function confirmHomeworkCleanup(month) {
+  if (!currentProfile) return;
+
+  const confirmed = confirm(
+    "Kya aap sach mein " + month +
+    " mein add kiya gaya homework permanently delete karna chahte hain? Ye action undo nahi ho sakta."
+  );
+
+  if (!confirmed) return;
+
+  const preview = document.getElementById("cleanupPreview");
+  if (!preview) return;
+
+  preview.textContent = "Deleting homework...";
+
+  try {
+    const { data, error } = await sb.rpc(
+      "delete_homework_for_month",
+      {
+        p_month: month + "-01"
+      }
+    );
+
+    if (error) throw error;
+
+    preview.innerHTML = `
+      <h3>Homework Cleanup Result</h3>
+      <p>Database se delete hue records: <b>${safe(data)}</b></p>
+      <p>Cleanup request complete hui.</p>
+      <button onclick="previewHomeworkCleanup()">Refresh Preview</button>
+    `;
+
+  } catch (error) {
+    preview.textContent = "Delete failed: " + error.message;
+  }
+}
+
 // ACTIVATE / DEACTIVATE CLASS
 async function toggleClass(id, currentStatus) {
   const { error } = await sb
@@ -437,6 +636,8 @@ window.login = login;
 window.logout = logout;
 window.openModule = openModule;
 window.toggleClass = toggleClass;
+window.previewHomeworkCleanup = previewHomeworkCleanup;
+window.confirmHomeworkCleanup = confirmHomeworkCleanup;
 
 // START
 checkSession();
