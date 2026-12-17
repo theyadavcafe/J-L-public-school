@@ -92,25 +92,33 @@ async function installSchoolApp() {
 
 async function enableParentNotifications() {
   if (currentProfile?.role !== "parent") return;
-  if (!("Notification" in window)) {
-    alert("इस browser में notifications supported नहीं हैं। Chrome में portal खोलें।");
-    return;
-  }
-  let permission = Notification.permission;
-  if (permission === "default") permission = await Notification.requestPermission();
-  if (permission !== "granted") {
-    alert("Notifications की अनुमति नहीं मिली। Chrome Site Settings में Notifications को Allow करें।");
-    return;
-  }
-  await subscribeToParentNoticeUpdates();
+  const button = document.getElementById("enableParentNotifications");
+  if (button) { button.disabled = true; button.textContent = "कृपया प्रतीक्षा करें…"; }
   try {
-    await registerParentPushSubscription();
-    const button = document.getElementById("enableParentNotifications");
-    if (button) { button.textContent = "✓ Background Alerts Enabled"; button.disabled = true; }
-    alert("Background Push Alerts चालू हो गए। अब ऐप बंद रहने पर भी, फोन में इंटरनेट चालू होने पर स्कूल के नए नोटिस की सूचना आ सकती है।");
+    if (!("Notification" in window)) {
+      throw new Error("इस browser में notifications supported नहीं हैं। Android Chrome में portal खोलें।");
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      throw new Error("इस browser में Background Push उपलब्ध नहीं है। Android Chrome इस्तेमाल करें।");
+    }
+    let permission = Notification.permission;
+    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      throw new Error("Notification अनुमति नहीं मिली। Chrome Site Settings में Notifications को Allow करें।");
+    }
+
+    // Background Push registration must not depend on Realtime being available.
+    const subscription = await registerParentPushSubscription();
+    try { await subscribeToParentNoticeUpdates(); }
+    catch (realtimeError) { console.warn("Realtime alerts unavailable; Push remains enabled:", realtimeError); }
+
+    if (!subscription?.endpoint) throw new Error("Push subscription endpoint सेव नहीं हुआ।");
+    if (button) { button.textContent = "✓ Background Alerts Enabled"; button.disabled = false; }
+    alert("इस फोन का Background Push registration सेव हो गया है। ऐप बंद रहने पर नोटिस भेजे जा सकते हैं, बशर्ते सर्वर की VAPID Secrets सेट हों और फोन में इंटरनेट/Notifications चालू हों।");
   } catch (error) {
     console.error("Background push setup:", error);
-    alert("Background Push setup पूरा नहीं हुआ: " + getErrorMessage(error) + "\\nकृपया Chrome में ऐप install करें और फिर Enable Alerts दबाएँ।");
+    if (button) { button.disabled = false; button.textContent = "🔔 Enable / Repair Alerts"; }
+    alert("Background Push setup पूरा नहीं हुआ: " + getErrorMessage(error) + "\\nChrome में साइट/ऐप खोलकर दोबारा कोशिश करें।");
   }
 }
 
