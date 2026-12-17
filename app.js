@@ -98,7 +98,15 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Refresh":"रीफ्रेश करें","Download":"डाउनलोड करें","Download Full Excel Backup":"पूरे स्कूल का Excel बैकअप डाउनलोड करें",
   "Select Student":"विद्यार्थी चुनें","Student Name":"विद्यार्थी का नाम","Roll Number":"अनुक्रमांक",
   "Admission Number":"प्रवेश संख्या","Father's Name":"पिता का नाम","Mother's Name":"माता का नाम",
-  "Phone Number":"फोन नंबर","Address":"पता","Save Changes":"बदलाव सुरक्षित करें"
+  "Phone Number":"फोन नंबर","Address":"पता","Save Changes":"बदलाव सुरक्षित करें",
+  "One-time Combined Homework":"एक साथ सभी विषयों का गृहकार्य",
+  "Class":"कक्षा","Due Date (optional)":"जमा करने की तिथि (वैकल्पिक)",
+  "Publish All Selected Subjects Together":"चुने हुए सभी विषयों का गृहकार्य एक साथ प्रकाशित करें",
+  "Published Homework":"प्रकाशित गृहकार्य","Homework for Your Children":"आपके बच्चों का गृहकार्य",
+  "Hindi":"हिंदी","English":"अंग्रेज़ी","Mathematics":"गणित","Science":"विज्ञान","SST":"सामाजिक अध्ययन",
+  "GK":"सामान्य ज्ञान","GS":"सामान्य अध्ययन","Computer":"कंप्यूटर","Sanskrit":"संस्कृत",
+  "Drawing / Art":"चित्रकला","Moral Science":"नैतिक शिक्षा","Physical Education":"शारीरिक शिक्षा",
+  "Publishing all subjects...":"सभी विषयों का गृहकार्य प्रकाशित हो रहा है..."
 });
 Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Language / भाषा":"Language chunein","Dashboard":"Dashboard","Open module":"Module kholein",
@@ -124,7 +132,15 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Confirm":"Confirm karein","Back":"Wapas","Refresh":"Refresh karein","Download":"Download karein",
   "Save Changes":"Changes save karein","Student Name":"Student ka naam","Roll Number":"Roll number",
   "Admission Number":"Admission number","Father's Name":"Father ka naam","Mother's Name":"Mother ka naam",
-  "Phone Number":"Phone number","Address":"Address"
+  "Phone Number":"Phone number","Address":"Address",
+  "One-time Combined Homework":"Ek saath sabhi subjects ka homework",
+  "Due Date (optional)":"Due date (optional)",
+  "Publish All Selected Subjects Together":"Selected subjects ka homework ek saath publish karein",
+  "Published Homework":"Published Homework","Homework for Your Children":"Aapke bachchon ka Homework",
+  "Hindi":"Hindi","English":"English","Mathematics":"Maths","Science":"Science","SST":"SST",
+  "GK":"GK","GS":"GS","Computer":"Computer","Sanskrit":"Sanskrit",
+  "Drawing / Art":"Drawing / Art","Moral Science":"Moral Science","Physical Education":"Physical Education",
+  "Publishing all subjects...":"Sabhi subjects ka homework publish ho raha hai..."
 });
 let jlpsCurrentLanguage = "en";
 const jlpsOriginalText = new WeakMap();
