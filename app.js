@@ -1914,8 +1914,15 @@ async function openDataModule(moduleName, content) {
       document.getElementById("recordPayment").addEventListener("click",async()=>{
         const fee_record_id=document.getElementById("paymentFee").value,amount_paid=Number(document.getElementById("paymentAmount").value),payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value,receipt_number=document.getElementById("receiptNumber").value.trim()||null;
         if(!fee_record_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Fee, valid amount aur date zaroori hain.",true);return;}
-        try{const {error}=await sb.from("fee_payments").insert({fee_record_id,amount_paid,payment_date,payment_method,receipt_number,recorded_by:currentProfile.user_id});if(error)throw error;msg("paymentMessage","Payment save ho gayi.");await loadLedger();}
-        catch(e){msg("paymentMessage",getErrorMessage(e),true);}
+        try{
+          const fee=await sb.from("fee_records").select("amount").eq("id",fee_record_id).single();if(fee.error)throw fee.error;
+          const prior=await sb.from("fee_payments").select("amount_paid").eq("fee_record_id",fee_record_id);if(prior.error)throw prior.error;
+          const alreadyPaid=(prior.data||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+          const remaining=Math.max(0,Number(fee.data.amount)-alreadyPaid);
+          if(amount_paid>remaining+0.00001)throw new Error("Payment amount remaining fee se zyada hai. Remaining: "+formatAmount(remaining));
+          const {error}=await sb.from("fee_payments").insert({fee_record_id,amount_paid,payment_date,payment_method,receipt_number,recorded_by:currentProfile.user_id});if(error)throw error;
+          msg("paymentMessage","Payment save ho gayi.");document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();
+        }catch(e){msg("paymentMessage",getErrorMessage(e),true);}
       });
     }
     async function loadLedger(){
