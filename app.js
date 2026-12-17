@@ -618,10 +618,7 @@ async function openModule(moduleName) {
     return;
   }
 
-  content.innerHTML = `
-    <h2>${safe(moduleName)}</h2>
-    <p>Is module ka complete management agle development release mein aayega.</p>
-  `;
+  await openDataModule(moduleName, content);
 }
 
 // STUDENT MANAGEMENT
@@ -1820,6 +1817,44 @@ async function checkSession() {
   }
 }
 
+
+async function openDataModule(moduleName, content) {
+  const configs = {
+    "Attendance": {table:"attendance", title:"Attendance Records", columns:"attendance_date,status,student_id,class_id", order:"attendance_date"},
+    "Homework": {table:"homework", title:"Homework & Assignments", columns:"title,subject,description,due_date,class_id,created_at", order:"created_at"},
+    "Fees": {table:"fee_records", title:"Fee Records (Teachers: view only)", columns:"fee_title,amount,due_date,student_id,academic_year_id", order:"created_at"},
+    "Results": {table:"results", title:"Examination Results", columns:"exam_name,subject,marks_obtained,max_marks,student_id,academic_year_id", order:"created_at"},
+    "Timetable": {table:"timetable", title:"Class Timetable", columns:"day_of_week,subject,start_time,end_time,class_id,teacher_user_id", order:"day_of_week"},
+    "Notices": {table:"notices", title:"School Notices", columns:"title,message,created_at,published_by", order:"created_at"}
+  };
+  if (moduleName === "Teachers") {
+    content.innerHTML = "<h2>Teacher Directory & Assignments</h2><div class='panel' id='genericModuleRows'>Loading...</div>";
+    const {data,error}=await sb.from("teacher_assignments").select("teacher_user_id,class_id,is_class_incharge,classes(class_name,section)").order("created_at",{ascending:false});
+    if(error) throw error;
+    const ids=[...new Set((data||[]).map(x=>x.teacher_user_id))];
+    const {data:profiles,error:pe}=ids.length?await sb.from("profiles").select("user_id,full_name,phone").in("user_id",ids):{data:[],error:null};
+    if(pe) throw pe;
+    const map=new Map((profiles||[]).map(p=>[p.user_id,p]));
+    document.getElementById("genericModuleRows").innerHTML=(data||[]).map(a=>{const p=map.get(a.teacher_user_id)||{};return "<p><b>"+safe(p.full_name||"Teacher")+"</b> · "+safe(p.phone||"")+" — "+safe(a.classes?.class_name||"")+" "+safe(a.classes?.section||"")+(a.is_class_incharge?" (Class In-charge)":"")+"</p>";}).join("")||"No teacher assignments.";
+    return;
+  }
+  if (moduleName === "Academic Years") {
+    content.innerHTML="<h2>Academic Years</h2><div class='panel' id='genericModuleRows'>Loading...</div>";
+    const {data,error}=await sb.from("academic_years").select("name,start_date,end_date,is_active").order("start_date",{ascending:false});
+    if(error) throw error;
+    document.getElementById("genericModuleRows").innerHTML=(data||[]).map(y=>"<p><b>"+safe(y.name)+"</b> · "+formatDate(y.start_date)+" to "+formatDate(y.end_date)+" · "+(y.is_active?"ACTIVE":"Inactive")+"</p>").join("")||"No academic years.";
+    return;
+  }
+  const cfg=configs[moduleName];
+  if(!cfg){content.textContent="Module not available.";return;}
+  content.innerHTML="<h2>"+safe(cfg.title)+"</h2><div class='panel'><p>Records are loaded according to your signed-in role and Supabase Row Level Security.</p><div id='genericModuleRows'>Loading records...</div></div>";
+  const {data,error}=await sb.from(cfg.table).select(cfg.columns).order(cfg.order,{ascending:false}).limit(200);
+  if(error) throw error;
+  const rows=data||[];
+  const box=document.getElementById("genericModuleRows");
+  if(!rows.length){box.textContent="No records found.";return;}
+  box.innerHTML=rows.map(row=>"<article class='panel'>"+Object.entries(row).map(([k,v])=>"<p><b>"+safe(k.replace(/_/g," "))+":</b> "+safe(v===null?"—":v)+"</p>").join("")+"</article>").join("");
+}
 // GLOBAL FUNCTIONS
 
 window.login = login;
