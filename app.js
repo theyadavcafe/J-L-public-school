@@ -3016,6 +3016,20 @@ async function openDataModule(moduleName, content) {
     document.getElementById("cleanupYearSelect").innerHTML='<option value="">Select session</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
     document.getElementById("loadYearCleanup").addEventListener("click",loadYearCleanup);
     document.getElementById("runYearCleanup").addEventListener("click",runYearCleanup);
+    async function fetchAllCleanupRows(queryFactory) {
+      const all = [];
+      const pageSize = 1000;
+      let start = 0;
+      while (true) {
+        const { data, error } = await queryFactory().range(start, start + pageSize - 1);
+        if (error) throw error;
+        const rows = data || [];
+        all.push(...rows);
+        if (rows.length < pageSize) break;
+        start += pageSize;
+      }
+      return all;
+    }
     async function loadYearCleanup(){
       const yearId=document.getElementById("cleanupYearSelect").value,box=document.getElementById("yearCleanupRows"),del=document.getElementById("runYearCleanup");
       del.disabled=true;if(!yearId){box.textContent="Session select karein.";return;}box.textContent="Records load ho rahe hain...";
@@ -3033,8 +3047,7 @@ async function openDataModule(moduleName, content) {
         let html="",total=0;
         for(const spec of specs){
           if(spec.key!=="fee_records"&&!classIds.length)continue;
-          const r=await spec.query();if(r.error)throw r.error;
-          const rows=r.data||[];total+=rows.length;
+          const rows=await fetchAllCleanupRows(spec.query);total+=rows.length;
           html+='<section class="panel"><h3>'+spec.label+' ('+rows.length+')</h3>';
           html+=rows.map(x=>{
             const label=spec.key==="attendance"?(x.students?.full_name||"Student")+" · "+x.attendance_date+" · "+x.status:
@@ -3318,6 +3331,12 @@ async function exportSchoolBackup() {
     const stamp = new Date().toISOString().slice(0,10);
     const fileName = "JL_Public_School_Full_Backup_" + stamp + ".xlsx";
     XLSX.writeFile(workbook, fileName);
+    // Only create the cleanup authorization log after the Principal confirms
+    // that the downloaded workbook is present in the device's Downloads folder.
+    if (!confirm("Excel download start ho gaya. Kya aapne Downloads folder mein file dekh kar verify kar li hai? OK karne par hi session cleanup ke liye backup log banega.")) {
+      alert("Backup log nahi bana. Isliye purane session ka data delete karna abhi blocked rahega.");
+      return;
+    }
     // This workbook contains the complete school dataset, so register it against
     // every academic session. The cleanup RPC still checks the selected session's
     // own backup log before allowing any deletion.
