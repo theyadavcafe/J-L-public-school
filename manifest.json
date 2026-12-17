@@ -1,0 +1,19 @@
+{
+  "name": "J L PUBLIC SCHOOL",
+  "short_name": "JL School",
+  "description": "J L PUBLIC SCHOOL mobile portal",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f6fb",
+  "theme_color": "#123b70",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
