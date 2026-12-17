@@ -2581,10 +2581,11 @@ async function openDataModule(moduleName, content) {
     content.innerHTML='<h2>Parent Mobile Login Management</h2>'+
       '<div class="panel"><h3>Create Parent Login</h3><p>Mobile number hi Parent ki Login ID hogi. Naye number par password generate hoga; wahi number dobara dene par existing login mein bachche judenge aur password nahi badlega.</p>'+
       '<label>Parent Name</label><input id="parentLoginName" placeholder="Parent name">'+
-      '<label>Mobile Number (Login ID)</label><input id="parentLoginPhone" type="tel" placeholder="10 digit mobile number">'+
-      '<div id="parentLoginLinkedChildren" class="panel muted">Mobile number daalne par us number se linked bachche yahan dikhenge.</div>'+
+      '<label>Parent Mobile Number (Login ID)</label><input id="parentLoginPhone" type="tel" placeholder="Father ya Mother ka 10 digit number">'+
+      '<label>Yeh number kiska hai?</label><select id="parentLoginRelation"><option value="Father">Father</option><option value="Mother">Mother</option><option value="Guardian">Guardian</option><option value="Parent">Parent / Common Number</option></select>'+
+      '<p class="muted">Father ya Mother mein se jis number se login banana hai, woh daalein. System dono fields (Father Mobile aur Mother Mobile) mein is number ko dhoondhega. Number na ho to bhi manually bachche select kar sakte hain.</p>'+
+      '<div id="parentLoginLinkedChildren" class="panel muted">Mobile number daalne par jin bachchon ke Father ya Mother mobile mein yeh number saved hai, woh sab yahan dikhenge.</div>'+
       '<label id="parentLoginStudentLabel">Select Child / Children</label><select id="parentLoginStudents" multiple size="8" style="min-height:170px"></select>'+
-      '<label>Relation</label><select id="parentLoginRelation"><option>Parent</option><option>Father</option><option>Mother</option><option>Guardian</option></select>'+
       '<p class="muted">Ek se zyada bachche select karne ke liye Ctrl (ya Chromebook par Ctrl) daba kar select karein.</p>'+
       '<button type="button" id="createParentLoginButton">Create / Update Parent Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
       '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>'+
@@ -2592,7 +2593,7 @@ async function openDataModule(moduleName, content) {
     const studentSelect=document.getElementById("parentLoginStudents");
     const linkedChildrenBox=document.getElementById("parentLoginLinkedChildren");
     const studentLabel=document.getElementById("parentLoginStudentLabel");
-    const studentResult=await sb.from("students").select("id,full_name,admission_number,classes(class_name,section)").order("full_name");
+    const studentResult=await sb.from("students").select("id,full_name,admission_number,father_phone,mother_phone,classes(class_name,section)").order("full_name");
     if(studentResult.error)throw studentResult.error;
     const allParentLoginStudents=studentResult.data||[];
     const studentOption=s=>'<option value="'+safe(s.id)+'">'+safe(s.full_name)+' · '+safe(s.admission_number||"")+' · '+safe(s.classes?.class_name||"")+' '+safe(s.classes?.section||"")+'</option>';
@@ -2601,37 +2602,53 @@ async function openDataModule(moduleName, content) {
       const phone=document.getElementById("parentLoginPhone").value.trim();
       const normalized=normalizePhone(phone);
       studentSelect.innerHTML="";
-      linkedChildrenBox.textContent="Mobile number check ho raha hai...";
+      linkedChildrenBox.textContent="Father aur Mother ke mobile numbers mein search ho raha hai...";
       if(!normalized){
-        linkedChildrenBox.textContent="Valid mobile number daalne par us number se linked bachche yahan dikhenge.";
+        linkedChildrenBox.textContent="Valid mobile number daalne par Father ya Mother ke number se linked saare bachche dikhenge.";
         studentSelect.innerHTML='<option disabled>Enter mobile number first</option>';
         studentLabel.textContent="Select Child / Children";
+        document.getElementById("parentLoginName").readOnly=false;
         return;
       }
       try{
         const key=normalized.slice(-10);
+        const phoneMatches=allParentLoginStudents.filter(student=>
+          normalizePhone(student.father_phone)?.slice(-10)===key ||
+          normalizePhone(student.mother_phone)?.slice(-10)===key
+        );
         const {data,error}=await sb.from("parents").select("id,full_name,phone,parent_students(student_id,students(id,full_name,admission_number,classes(class_name,section)))");
         if(error)throw error;
-        const matches=(data||[]).filter(p=>normalizePhone(p.phone)?.slice(-10)===key);
-        if(matches.length>1)throw new Error("Is mobile number par multiple Parent records mile.");
-        const parent=matches[0];
+        const parentMatches=(data||[]).filter(p=>normalizePhone(p.phone)?.slice(-10)===key);
+        if(parentMatches.length>1)throw new Error("Is mobile number par multiple Parent records mile.");
+        const parent=parentMatches[0];
         if(parent){
           document.getElementById("parentLoginName").value=parent.full_name||"";
           document.getElementById("parentLoginName").readOnly=true;
-          const links=(parent.parent_students||[]).filter(link=>link.students);
-          linkedChildrenBox.innerHTML='<b>Is mobile number se linked bachche ('+links.length+'):</b>'+
-            (links.length?'<ul>'+links.map(link=>'<li>'+safe(link.students.full_name)+' · '+safe(link.students.admission_number||"")+' · '+safe(link.students.classes?.class_name||"")+' '+safe(link.students.classes?.section||"")+'</li>').join("")+'</ul>':'<p>Abhi koi bachcha linked nahi hai.</p>');
-          studentLabel.textContent="Is number se linked bachche";
-          studentSelect.innerHTML=links.map(link=>studentOption(link.students)).join("")||'<option disabled>No linked children found</option>';
-          Array.from(studentSelect.options).forEach(option=>option.selected=true);
         }else{
           document.getElementById("parentLoginName").readOnly=false;
-          linkedChildrenBox.textContent="Yeh mobile number abhi registered nahi hai. Naya Parent Login banega; neeche se bachche select karein.";
-          studentLabel.textContent="Select Child / Children for this new number";
+        }
+        const linked=(parent?.parent_students||[]).map(link=>link.students).filter(Boolean);
+        const unique=new Map();
+        [...linked,...phoneMatches].forEach(student=>unique.set(student.id,student));
+        const children=[...unique.values()].sort((x,y)=>String(x.full_name||"").localeCompare(String(y.full_name||"")));
+        if(children.length){
+          const sourceText=phoneMatches.length
+            ? "Father/Mother mobile match se "+phoneMatches.length+" bachche mile"
+            : "Is Parent Login se pehle se linked bachche";
+          linkedChildrenBox.innerHTML='<b>'+sourceText+' (total '+children.length+'):</b><ul>'+
+            children.map(student=>'<li>'+safe(student.full_name)+' · Admission: '+safe(student.admission_number||"")+' · '+safe(student.classes?.class_name||"")+' '+safe(student.classes?.section||"")+'</li>').join("")+
+            '</ul><p class="muted">Sabhi matching bachche neeche select hain. Zarurat ho to selection badal sakte hain.</p>';
+          studentLabel.textContent="Is mobile number se mile bachche";
+          studentSelect.innerHTML=children.map(studentOption).join("");
+          Array.from(studentSelect.options).forEach(option=>option.selected=true);
+        }else{
+          linkedChildrenBox.textContent="Yeh number kisi student ke Father/Mother mobile mein saved nahi mila. Neeche se bachche manually select kar sakte hain.";
+          studentLabel.textContent="Manually Select Child / Children";
           studentSelect.innerHTML=allParentLoginStudents.map(studentOption).join("")||'<option disabled>No students found</option>';
         }
       }catch(error){
         linkedChildrenBox.textContent="Mobile number lookup failed: "+getErrorMessage(error);
+        studentSelect.innerHTML="";
       }
     }
     document.getElementById("parentLoginPhone").addEventListener("blur",lookupParentLoginPhone);
