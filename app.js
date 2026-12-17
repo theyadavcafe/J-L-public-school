@@ -1,5 +1,6 @@
 
-// J L PUBLIC SCHOOL - Integrated Portal Release 1
+// J L PUBLIC SCHOOL - Integrated Portal Release 2
+// Blue & White Professional Dashboard
 
 const sb = window.supabase.createClient(
   window.SUPABASE_URL,
@@ -156,7 +157,7 @@ async function login() {
   }
 }
 
-// DASHBOARD
+// PROFESSIONAL DASHBOARD
 async function showDashboard(profile) {
   currentProfile = profile;
 
@@ -167,37 +168,144 @@ async function showDashboard(profile) {
     item.roles.includes(role)
   );
 
+  const descriptions = {
+    "Students": "Admissions and student records",
+    "Teachers": "Teacher information and management",
+    "Classes": "Classes and sections",
+    "Attendance": "Student attendance records",
+    "Homework": "Homework and assignments",
+    "Homework Cleanup": "Monthly homework management",
+    "Fees": "Fee records and payments",
+    "Results": "Examinations and marks",
+    "Timetable": "Class schedules",
+    "Notices": "School announcements",
+    "Academic Years": "Academic session management"
+  };
+
   document.body.innerHTML = `
-    <header class="dash-header">
-      <div>
-        <h2>J L PUBLIC SCHOOL</h2>
-        <p>${safe(name)} | ${safe(role.toUpperCase())}</p>
-      </div>
-      <button class="logout-btn" onclick="logout()">Logout</button>
-    </header>
+    <div class="portal-shell" id="portalShell">
 
-    <main class="dash-container">
-      <section class="welcome-box">
-        <h2>Namaste, ${safe(name)}!</h2>
-        <p>J L PUBLIC SCHOOL Portal mein aapka swagat hai.</p>
-        <p>Academic Session: 2026-2027</p>
-      </section>
+      <div class="portal-overlay"
+        onclick="togglePortalSidebar()"></div>
 
-      <section class="dash-grid">
-        ${allowedModules.map(item => `
-          <button class="dash-card"
-            onclick="openModule('${safe(item.name)}')">
-            <span class="dash-icon">${item.icon}</span>
-            <h3>${safe(item.name)}</h3>
+      <aside class="portal-sidebar">
+
+        <div class="portal-brand">
+          <div class="portal-brand-logo">JL</div>
+          <div>
+            <h2>J L PUBLIC SCHOOL</h2>
+            <p>School Management Portal</p>
+          </div>
+        </div>
+
+        <div class="portal-nav-title">Main Menu</div>
+
+        <nav class="portal-nav">
+
+          <button class="active" id="nav-dashboard"
+            onclick="showPortalHome()">
+            <span class="portal-nav-icon">⌂</span>
+            Dashboard
           </button>
-        `).join("")}
-      </section>
 
-      <section class="module-panel" id="dashboard-content">
-        <h2>School Dashboard</h2>
-        <p>Apna module kholne ke liye upar click karein.</p>
-      </section>
-    </main>
+          ${allowedModules.map((item, index) => `
+            <button id="nav-module-${index}"
+              onclick="openModule('${safe(item.name)}')">
+              <span class="portal-nav-icon">${item.icon}</span>
+              ${safe(item.name)}
+            </button>
+          `).join("")}
+
+        </nav>
+
+        <div class="portal-sidebar-bottom">
+          <div class="portal-nav-title">Account</div>
+          <button onclick="logout()">
+            <span class="portal-nav-icon">↪</span>
+            Logout
+          </button>
+        </div>
+
+      </aside>
+
+      <div class="portal-main-area">
+
+        <header class="portal-topbar">
+
+          <div class="portal-topbar-left">
+            <button class="portal-menu-toggle"
+              onclick="togglePortalSidebar()">☰</button>
+
+            <div>
+              <h2>J L PUBLIC SCHOOL</h2>
+              <p>School Management System</p>
+            </div>
+          </div>
+
+          <div class="portal-user">
+
+            <div class="portal-avatar">
+              ${safe(name.charAt(0).toUpperCase())}
+            </div>
+
+            <div class="portal-user-details">
+              <div class="portal-user-name">${safe(name)}</div>
+              <div class="portal-user-role">${safe(role.toUpperCase())}</div>
+            </div>
+
+            <button class="portal-logout" onclick="logout()">
+              Logout
+            </button>
+
+          </div>
+        </header>
+
+        <main class="portal-content">
+
+          <section class="portal-welcome" id="portalWelcome">
+            <h1>Namaste, ${safe(name)}!</h1>
+            <p>J L PUBLIC SCHOOL Portal mein aapka swagat hai.</p>
+
+            <span class="portal-session">
+              Academic Session: 2026-2027
+            </span>
+          </section>
+
+          <section id="portalHome">
+
+            <div class="portal-section-heading">
+              <h2>School Dashboard</h2>
+            </div>
+
+            <div class="portal-module-grid">
+
+              ${allowedModules.map(item => `
+                <button class="portal-module-card"
+                  onclick="openModule('${safe(item.name)}')">
+
+                  <span class="portal-module-icon">${item.icon}</span>
+
+                  <h3>${safe(item.name)}</h3>
+
+                  <p>${safe(descriptions[item.name] || "Open module")}</p>
+
+                </button>
+              `).join("")}
+
+            </div>
+          </section>
+
+          <section class="portal-module-content"
+            id="dashboard-content">
+
+            <h2>Welcome to School Dashboard</h2>
+            <p>Apna module kholne ke liye sidebar ya dashboard card par click karein.</p>
+
+          </section>
+
+        </main>
+      </div>
+    </div>
   `;
 
   if (role === "parent") {
@@ -214,6 +322,37 @@ async function showDashboard(profile) {
 
     activeAcademicYear = data || null;
   }
+}
+
+// SIDEBAR
+function togglePortalSidebar() {
+  document.getElementById("portalShell")
+    ?.classList.toggle("sidebar-open");
+}
+
+function showPortalHome() {
+  const home = document.getElementById("portalHome");
+  const welcome = document.getElementById("portalWelcome");
+  const content = document.getElementById("dashboard-content");
+
+  if (home) home.style.display = "block";
+  if (welcome) welcome.style.display = "block";
+
+  if (content) {
+    content.innerHTML = `
+      <h2>Welcome to School Dashboard</h2>
+      <p>Apna module kholne ke liye sidebar ya dashboard card par click karein.</p>
+    `;
+  }
+
+  document.querySelectorAll(".portal-nav button")
+    .forEach(button => button.classList.remove("active"));
+
+  document.getElementById("nav-dashboard")
+    ?.classList.add("active");
+
+  document.getElementById("portalShell")
+    ?.classList.remove("sidebar-open");
 }
 
 // PARENT: LOAD LINKED CHILDREN
@@ -369,6 +508,22 @@ async function openModule(moduleName) {
     content.textContent = "Aapko permission nahi hai.";
     return;
   }
+
+  document.getElementById("portalHome")?.style.setProperty("display", "none");
+  document.getElementById("portalWelcome")?.style.setProperty("display", "none");
+
+  document.querySelectorAll(".portal-nav button")
+    .forEach(button => button.classList.remove("active"));
+
+  const moduleIndex = modules
+    .filter(item => item.roles.includes(currentProfile.role))
+    .findIndex(item => item.name === moduleName);
+
+  document.getElementById(`nav-module-${moduleIndex}`)
+    ?.classList.add("active");
+
+  document.getElementById("portalShell")
+    ?.classList.remove("sidebar-open");
 
   if (moduleName === "Students") {
     await openStudents(content);
@@ -1008,6 +1163,8 @@ window.createFamilyAccount = createFamilyAccount;
 window.copyFamilyPassword = copyFamilyPassword;
 window.selectChild = selectChild;
 window.loadChildRecords = loadChildRecords;
+window.togglePortalSidebar = togglePortalSidebar;
+window.showPortalHome = showPortalHome;
 
 // START
 changeLoginType();
