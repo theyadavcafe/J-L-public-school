@@ -31,7 +31,8 @@ const modules = [
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher", "parent"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Academic Years", icon: "📅", roles: ["principal"] },
-  { name: "Family Accounts", icon: "👨‍👩‍👧‍👦", roles: ["principal"] }
+  { name: "Family Accounts", icon: "👨‍👩‍👧‍👦", roles: ["principal"] },
+  { name: "Year-end Cleanup", icon: "🗂️", roles: ["principal"] }
 ];
 
 // COMMON HELPERS
@@ -2008,6 +2009,64 @@ async function openDataModule(moduleName, content) {
     await loadAssignments();return;
   }
 
+  if(moduleName==="Year-end Cleanup"){
+    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Pehle us session ka Full Excel Backup download karein. Sirf selected records delete honge. Student profiles, parents, family links, classes aur login accounts is tool se delete nahi honge.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
+    const yr=await sb.from("academic_years").select("id,name").order("start_date",{ascending:false});if(yr.error)throw yr.error;
+    document.getElementById("cleanupYearSelect").innerHTML='<option value="">Select session</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
+    document.getElementById("loadYearCleanup").addEventListener("click",loadYearCleanup);
+    document.getElementById("runYearCleanup").addEventListener("click",runYearCleanup);
+    async function loadYearCleanup(){
+      const yearId=document.getElementById("cleanupYearSelect").value,box=document.getElementById("yearCleanupRows"),del=document.getElementById("runYearCleanup");
+      del.disabled=true;if(!yearId){box.textContent="Session select karein.";return;}box.textContent="Records load ho rahe hain...";
+      try{
+        const classes=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",yearId);if(classes.error)throw classes.error;
+        const classIds=(classes.data||[]).map(c=>c.id),classMap=new Map((classes.data||[]).map(c=>[c.id,c.class_name+" "+(c.section||"")]));
+        const specs=[
+          {key:"attendance",label:"Attendance",query:()=>sb.from("attendance").select("id,attendance_date,status,student_id,class_id,students(full_name)").in("class_id",classIds).order("attendance_date",{ascending:false})},
+          {key:"homework",label:"Homework",query:()=>sb.from("homework").select("id,title,subject,class_id,created_at").in("class_id",classIds).order("created_at",{ascending:false})},
+          {key:"fee_records",label:"Fee Records (payments will also be deleted)",query:()=>sb.from("fee_records").select("id,fee_title,amount,student_id,students(full_name)").eq("academic_year_id",yearId)},
+          {key:"results",label:"Examination Results",query:()=>sb.from("results").select("id,exam_name,subject,marks_obtained,student_id,students(full_name)").eq("academic_year_id",yearId)},
+          {key:"timetable",label:"Timetable",query:()=>sb.from("timetable").select("id,day_of_week,subject,class_id").in("class_id",classIds)},
+          {key:"teacher_assignments",label:"Teacher Class Assignments",query:()=>sb.from("teacher_assignments").select("id,teacher_user_id,class_id").in("class_id",classIds)}
+        ];
+        let html="",total=0;
+        for(const spec of specs){
+          if(spec.key!=="fee_records"&&!classIds.length)continue;
+          const r=await spec.query();if(r.error)throw r.error;
+          const rows=r.data||[];total+=rows.length;
+          html+='<section class="panel"><h3>'+spec.label+' ('+rows.length+')</h3>';
+          html+=rows.map(x=>{
+            const label=spec.key==="attendance"?(x.students?.full_name||"Student")+" · "+x.attendance_date+" · "+x.status:
+              spec.key==="homework"?x.title+" · "+x.subject+" · "+(classMap.get(x.class_id)||""):
+              spec.key==="fee_records"?(x.students?.full_name||"Student")+" · "+x.fee_title+" · "+formatAmount(x.amount):
+              spec.key==="results"?(x.students?.full_name||"Student")+" · "+x.exam_name+" · "+x.subject:
+              spec.key==="timetable"?x.day_of_week+" · "+x.subject+" · "+(classMap.get(x.class_id)||""):
+              (classMap.get(x.class_id)||"")+" · Teacher assignment";
+            return '<label class="class-row"><input type="checkbox" class="year-clean-item" data-kind="'+spec.key+'" value="'+safe(x.id)+'"> '+safe(label)+'</label>';
+          }).join("");
+          html+=rows.length?"":'<p class="muted">No records.</p>';
+          html+='</section>';
+        }
+        box.innerHTML='<p>Total available records: '+total+'. Sirf tick kiye gaye records delete honge.</p>'+html;
+        del.disabled=total===0;
+        document.getElementById("yearCleanupStatus").textContent="Preview ready. Backup log ke bina database deletion allow nahi karega.";
+      }catch(e){box.textContent="Preview failed: "+getErrorMessage(e);}
+    }
+    async function runYearCleanup(){
+      const yearId=document.getElementById("cleanupYearSelect").value,chosen=[...document.querySelectorAll(".year-clean-item:checked")];
+      if(!yearId||!chosen.length){msg("yearCleanupStatus","Delete karne ke liye records select karein.",true);return;}
+      const records={attendance:[],homework:[],fee_records:[],results:[],timetable:[],teacher_assignments:[]};
+      chosen.forEach(x=>records[x.dataset.kind].push(x.value));
+      if(!confirm("Selected records permanently delete honge; fee payments bhi delete honge. Profiles, parents aur classes safe rahenge. Confirm karein."))return;
+      const button=document.getElementById("runYearCleanup");button.disabled=true;
+      try{const {data,error}=await sb.rpc("cleanup_academic_year_records",{p_academic_year_id:yearId,p_records:records});if(error)throw error;document.getElementById("yearCleanupStatus").textContent="Cleanup complete: "+JSON.stringify(data);await loadYearCleanup();}
+      catch(e){msg("yearCleanupStatus","Cleanup failed: "+getErrorMessage(e),true);}
+      finally{button.disabled=false;}
+    }
+    return;
+  }
+
   if(moduleName==="Family Accounts"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Family Account Management</h2><div class="panel"><h3>Reset Family Password</h3><p>Family ka registered mobile number daalein. System naya temporary password banayega; purana password kabhi dikhaya nahi ja sakta.</p><label>Family Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10 digit mobile number"><button id="resetFamilyButton">Generate New Temporary Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
@@ -2068,6 +2127,9 @@ async function exportSchoolBackup() {
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
   const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","fee_records","fee_payments","results","timetable","notices","activity_logs"];
   try {
+    const activeYear = await getActiveAcademicYear();
+    if (!activeYear) throw new Error("Active academic session nahi mila.");
+    const recordCounts = {};
     const workbook = XLSX.utils.book_new();
     for (const table of tables) {
       let all = [], start = 0, pageSize = 1000;
@@ -2079,12 +2141,16 @@ async function exportSchoolBackup() {
         if (rows.length < pageSize) break;
         start += pageSize;
       }
+      recordCounts[table] = all.length;
       const sheet = XLSX.utils.json_to_sheet(all.length ? all : [{ info: "No records" }]);
       XLSX.utils.book_append_sheet(workbook, sheet, table.slice(0,31));
     }
     const stamp = new Date().toISOString().slice(0,10);
-    XLSX.writeFile(workbook, "JL_Public_School_Full_Backup_" + stamp + ".xlsx");
-    alert("Full Excel backup download start ho gaya. File ko safe jagah par rakhein.");
+    const fileName = "JL_Public_School_Full_Backup_" + stamp + ".xlsx";
+    XLSX.writeFile(workbook, fileName);
+    const { error: logError } = await sb.rpc("log_school_backup", { p_academic_year_id: activeYear.id, p_file_name: fileName, p_record_counts: recordCounts });
+    if (logError) throw new Error("Excel file bani, backup log save nahi hua; cleanup blocked rahega. " + logError.message);
+    alert("Excel backup generate aur log ho gaya. File secure rakhein.");
   } catch (e) {
     alert("Excel backup failed: " + getErrorMessage(e));
   } finally {
