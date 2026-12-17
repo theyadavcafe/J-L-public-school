@@ -70,11 +70,13 @@ function ensurePortalQuickActions() {
 }
 
 function updateInstallButton() {
-  const button = document.getElementById("installPortalApp");
-  if (!button) return;
+  const buttons = [document.getElementById("installPortalApp"), document.getElementById("installAppPublic")].filter(Boolean);
+  if (!buttons.length) return;
   const installed = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
-  button.textContent = installed ? "✓ App Installed" : "📲 Install App";
-  button.disabled = !!installed;
+  buttons.forEach(button => {
+    button.textContent = installed ? "✓ App Installed" : (button.id === "installAppPublic" ? "📲 मोबाइल में ऐप डाउनलोड करें" : "📲 Install App");
+    button.disabled = !!installed;
+  });
 }
 
 async function installSchoolApp() {
@@ -2946,6 +2948,7 @@ async function exportSchoolBackup() {
 window.showSuperAdminLogin = showSuperAdminLogin;
 window.openSuperAdminData = openSuperAdminData;
 window.login = login;
+window.installSchoolApp = installSchoolApp;
 window.logout = logout;
 window.changeLoginType = changeLoginType;
 window.openModule = openModule;
