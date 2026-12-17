@@ -1334,7 +1334,7 @@ async function showCompleteStudentProfile(
         .limit(500),
 
       sb.from("fee_records")
-        .select("id,fee_title,amount,due_date,academic_year_id,created_at")
+        .select("id,fee_title,amount,due_date,fee_month,academic_year_id,created_at")
         .eq("student_id", studentId)
         .order("created_at", { ascending: false }),
 
@@ -1494,7 +1494,7 @@ async function showCompleteStudentProfile(
           <div class="profile-stats">
             <div><b>${formatAmount(totalFees)}</b><span>Total Fee Records</span></div>
             <div><b>${formatAmount(totalPaid)}</b><span>Total Payments</span></div>
-            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid))}</b><span>Difference</span></div>
+            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid))}</b><span>Remaining Balance</span></div>
           </div>
 
           <p class="muted">
@@ -1506,7 +1506,7 @@ async function showCompleteStudentProfile(
             <div class="profile-table-wrap">
               <table>
                 <thead>
-                  <tr><th>Fee</th><th>Amount</th><th>Due Date</th></tr>
+                  <tr><th>Month / Fee</th><th>Amount</th><th>Due Date</th></tr>
                 </thead>
                 <tbody>
                   ${fees.map(fee => `
