@@ -58,12 +58,13 @@
     const row = await get(SNAP, userId + ":" + key);
     return row ? row.data : null;
   }
-  async function queue(table, rows, conflict) {
+  async function queue(table, rows, conflict, baseline) {
     if (!userId) throw new Error("Offline save ke liye signed-in account chahiye.");
     const item = {
       id: crypto.randomUUID(), user_id: userId, kind: "upsert", table,
       rows: rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() })),
-      conflict: conflict || null, status: "pending", created_at: new Date().toISOString()
+      conflict: conflict || null, baseline: baseline || null,
+      status: "pending", created_at: new Date().toISOString()
     };
     await put(OUTBOX, item);
     await renderStatus();
@@ -136,18 +137,30 @@
       await snapshot("results", next);
     }
   }
+  async function attendanceBaseline(rows) {
+    const baseline=[];
+    const cache=new Map();
+    for(const row of rows) {
+      const key="attendance:"+row.class_id+":"+row.attendance_date;
+      if(!cache.has(key))cache.set(key,await snapshot(key)||[]);
+      const old=(cache.get(key)||[]).find(x=>x.student_id===row.student_id);
+      baseline.push({student_id:row.student_id,class_id:row.class_id,attendance_date:row.attendance_date,status:old?.status??null});
+    }
+    return baseline;
+  }
   async function save(table, rows, conflict) {
     if (!["attendance", "homework", "results"].includes(table)) throw new Error("Is module ka offline save abhi enabled nahi hai.");
     const payload = rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() }));
+    const baseline = table==="attendance" ? await attendanceBaseline(payload) : null;
     if (!navigator.onLine) {
-      await queue(table, payload, conflict);
+      await queue(table, payload, conflict, baseline);
       await mergeOfflineSnapshot(table, payload);
       return { offline: true, rows: payload };
     }
     const result = await client.from(table).upsert(payload, conflict ? { onConflict: conflict } : {});
     if (!result.error) return { offline: false, rows: payload };
     if (!networkError(result.error)) throw result.error;
-    await queue(table, payload, conflict);
+    await queue(table, payload, conflict, baseline);
     await mergeOfflineSnapshot(table, payload);
     return { offline: true, rows: payload };
   }
@@ -163,14 +176,41 @@
       for (const item of list) {
         let result;
         if(item.kind==="rpc") {
-          result=await client.rpc(item.rpc,item.args);
-          if(!result.error && result.data && result.data.success===false) result.error=new Error(result.data.error||"Server ne action reject kiya.");
+          if(item.rpc==="principal_upsert_teacher_assignment" && item.baseline!==undefined) {
+            const check=await client.from("teacher_assignments").select("assignment_type").eq("teacher_user_id",item.args.p_teacher_user_id).eq("class_id",item.args.p_class_id).maybeSingle();
+            if(check.error) result=check;
+            else if((check.data?.assignment_type??null)!==(item.baseline??null)) {
+              item.status="blocked";item.last_error="Conflict: is teacher/class ka assignment kisi doosre device par badal chuka hai. Principal online jaakar current assignment check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
+            }
+          }
+          if(!result) {
+            result=await client.rpc(item.rpc,item.args);
+            if(!result.error && result.data && result.data.success===false) result.error=new Error(result.data.error||"Server ne action reject kiya.");
+          }
         } else {
-          const opts = item.conflict ? { onConflict: item.conflict } : {};
-          result = await client.from(item.table).upsert(item.rows, opts);
+          if(item.table==="attendance" && Array.isArray(item.baseline)) {
+            const groups=new Map();
+            item.baseline.forEach(x=>{const k=x.class_id+":"+x.attendance_date;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
+            let conflictFound=false;
+            for(const group of groups.values()) {
+              const ids=group.map(x=>x.student_id);
+              const current=await client.from("attendance").select("student_id,status").in("student_id",ids).eq("attendance_date",group[0].attendance_date);
+              if(current.error){result=current;break;}
+              const currentMap=new Map((current.data||[]).map(x=>[x.student_id,x.status]));
+              if(group.some(x=>(currentMap.get(x.student_id)??null)!==(x.status??null))) { conflictFound=true;break; }
+            }
+            if(conflictFound) {
+              item.status="blocked";item.last_error="Conflict: attendance kisi doosre device par badal chuki hai. Sync ne purane data ko overwrite nahi kiya; Principal/Teacher online jaakar check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
+            }
+          }
+          if(!result) {
+            const opts = item.conflict ? { onConflict: item.conflict } : {};
+            result = await client.from(item.table).upsert(item.rows, opts);
+          }
         }
         if (!result.error) {
           await del(OUTBOX, item.id);
+          result=null;
         } else if (networkError(result.error)) {
           break;
         } else {
