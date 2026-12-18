@@ -3359,8 +3359,23 @@ async function openDataModule(moduleName, content) {
         status.textContent="Total "+children.length+" bachche mile.";
         results.innerHTML=(parentNames.length?'<p><b>Parent account:</b> '+parentNames.join(", ")+'</p>':'')+
           '<div class="class-row"><b>Mobile: '+safe(phone)+'</b><ol>'+
-          children.map(student=>'<li>'+safe(student.full_name)+' · Admission: '+safe(student.admission_number||"")+' · '+safe(student.classes?.class_name||"")+' '+safe(student.classes?.section||"")+'</li>').join("")+
-          '</ol></div>';
+          children.map(student=>'<li style="margin:8px 0"><button type="button" class="parent-search-student-link" data-student-id="'+safe(student.id)+'">'+safe(student.full_name)+'</button> · Admission: '+safe(student.admission_number||"")+' · '+safe(student.classes?.class_name||"")+' '+safe(student.classes?.section||"")+
+          '<div id="parentSearchProfile-'+safe(student.id)+'" class="parent-search-student-profile"></div></li>').join("")+
+          '</ol></div><p class="muted">Kisi bhi bachche ke naam par click karein. Uski poori profile yahin khulegi; doosre bachchon ki profile bhi saath khuli reh sakti hai.</p>';
+        results.querySelectorAll(".parent-search-student-link").forEach(link=>{
+          link.addEventListener("click",async()=>{
+            const studentId=link.dataset.studentId;
+            const profileBox=document.getElementById("parentSearchProfile-"+studentId);
+            if(!profileBox)return;
+            if(profileBox.dataset.loaded==="true"){
+              profileBox.hidden=!profileBox.hidden;
+              return;
+            }
+            profileBox.hidden=false;
+            await showCompleteStudentProfile(studentId,profileBox.id);
+            profileBox.dataset.loaded="true";
+          });
+        });
       }catch(error){status.textContent="Search failed: "+getErrorMessage(error);}
       finally{button.disabled=false;}
     });
