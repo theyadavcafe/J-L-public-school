@@ -2848,10 +2848,17 @@ async function previewHomeworkCleanup() {
       query = query.in("class_id", ids);
     }
 
-    const { data, error } = await query;
-    if (error) throw error;
-
-    const records = data || [];
+    const records = [];
+    let offset = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data, error } = await query.range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = data || [];
+      records.push(...page);
+      if (page.length < pageSize) break;
+      offset += pageSize;
+    }
 
     preview.innerHTML = `
       <h3>Homework Records: ${records.length}</h3>
