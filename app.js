@@ -3831,7 +3831,7 @@ async function openDataModule(moduleName, content) {
       if(!confirm(ids.length+" selected students ko new session ki selected class mein promote karein? Purane session ke attendance, results aur fee records preserve rahenge."))return;
       go.disabled=true;document.getElementById("promotionStatus").textContent="Promoting students...";
       try{
-        const result=await sb.rpc("principal_promote_students",{p_target_class_id:target.value,p_student_ids:ids});
+        const result=await sb.rpc("principal_promote_students",{p_source_year_id:source.value,p_target_class_id:target.value,p_student_ids:ids});
         if(result.error)throw result.error;
         document.getElementById("promotionStatus").textContent="Complete. Promoted: "+(result.data?.promoted??0)+", skipped: "+(result.data?.skipped??0)+".";
         await loadPromotionStudents();
