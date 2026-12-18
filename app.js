@@ -3798,7 +3798,7 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Student Promotion"){
-    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Sirf selected students move honge. Jo school chhod chuke hain unhe select na karein; unka status Left hi rakhein.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
     const [yr,active]=await Promise.all([
       sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
@@ -3937,7 +3937,7 @@ async function exportSchoolBackup() {
   if (!confirm("Full school backup Excel mein download karein? Ismein students, parents, contact details, attendance, fees aur school records honge. File ko secure rakhein.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
-  const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","notices","activity_logs","school_backup_logs"];
+  const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","notices","activity_logs","school_backup_logs"];
   try {
     const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
