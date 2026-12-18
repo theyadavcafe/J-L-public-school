@@ -250,7 +250,10 @@
       (c.pending ? c.pending + " बदलाव Sync बाकी" : "सभी बदलाव Sync हैं") +
       (c.blocked ? " · " + c.blocked + " बदलाव में जाँच चाहिए" : "");
     const btn = document.getElementById("jlpsSyncNow");
-    if (btn) btn.disabled = !navigator.onLine || running;
+    if (btn) {
+      btn.disabled = !navigator.onLine || running;
+      btn.textContent = c.blocked ? "Review Sync Issues" : "Sync Now";
+    }
   }
   function attachStatus() {
     const header = document.querySelector(".portal-topbar");
@@ -261,7 +264,14 @@
       bar.style.cssText = "padding:8px 14px;background:#eef4fb;color:#173b63;font-size:13px;border-bottom:1px solid #d8e2ee;display:flex;align-items:center;gap:12px;flex-wrap:wrap";
       bar.innerHTML = '<span id="jlpsOfflineStatusText"></span><button id="jlpsSyncNow" type="button" style="padding:5px 9px;border:1px solid #b8c7d9;border-radius:7px;background:white;color:#123b70">Sync Now</button>';
       header.insertAdjacentElement("afterend", bar);
-      document.getElementById("jlpsSyncNow").addEventListener("click", sync);
+      document.getElementById("jlpsSyncNow").addEventListener("click", async () => {
+        const issues=(await all(OUTBOX)).filter(x=>x.user_id===userId&&x.status==="blocked");
+        if(issues.length) {
+          alert(issues.map((x,i)=>(i+1)+". "+(x.last_error||"Sync needs review")).join("\n\n"));
+          return;
+        }
+        await sync();
+      });
     }
     renderStatus();
   }
