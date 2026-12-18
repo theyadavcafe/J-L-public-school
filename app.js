@@ -1377,6 +1377,10 @@ async function openStudents(content) {
           <label>Student Full Name *</label>
           <input id="studentName" required>
 
+          <label>Class Roll Number *</label>
+          <input id="studentRollNumber" type="number" min="1" step="1" required placeholder="1, 2, 3...">
+          <small class="muted">Is class mein har student ka roll number alag hona chahiye.</small>
+
           <div class="form-grid">
             <div>
               <label>Date of Birth</label>
@@ -1496,6 +1500,7 @@ async function saveTeacherStudent(event) {
   const payload = {
     admission_number: document.getElementById("admissionNumber").value.trim(),
     full_name: document.getElementById("studentName").value.trim(),
+    roll_number: Number(document.getElementById("studentRollNumber").value),
     date_of_birth: document.getElementById("studentDob").value || null,
     gender: document.getElementById("studentGender").value || null,
     admission_date: document.getElementById("studentAdmissionDate").value || null,
@@ -1512,8 +1517,8 @@ async function saveTeacherStudent(event) {
     emergency_contact_phone: document.getElementById("emergencyPhone").value.trim() || null
   };
 
-  if (!payload.admission_number || !payload.full_name || !payload.class_id) {
-    message.textContent = "Admission number, student name aur aapki In-charge class zaroori hain.";
+  if (!payload.admission_number || !payload.full_name || !payload.class_id || !/^\\d+$/.test(payload.roll_number) || Number(payload.roll_number) < 1) {
+    message.textContent = "Admission number, student name, In-charge class aur valid roll number zaroori hain.";
     return;
   }
 
@@ -1684,10 +1689,11 @@ async function loadProfileStudents() {
   try {
     const { data, error } = await sb
       .from("students")
-      .select("id,full_name,admission_number")
+      .select("id,full_name,admission_number,roll_number")
       .eq("class_id", classId)
       .eq("status", "active")
-      .order("full_name");
+      .order("roll_number",{ascending:true,nullsFirst:false})
+      .order("full_name",{ascending:true});
 
     if (error) throw error;
 
@@ -1729,6 +1735,7 @@ async function saveStudent(event) {
   const payload = {
     admission_number: document.getElementById("admissionNumber").value.trim(),
     full_name: document.getElementById("studentName").value.trim(),
+    roll_number: document.getElementById("studentRollNumber").value.trim(),
     date_of_birth: document.getElementById("studentDob").value || null,
     gender: document.getElementById("studentGender").value || null,
     admission_date: document.getElementById("studentAdmissionDate").value || null,
@@ -1750,8 +1757,8 @@ async function saveStudent(event) {
     status: "active"
   };
 
-  if (!payload.admission_number || !payload.full_name) {
-    message.textContent = "Admission number aur student name zaroori hain.";
+  if (!payload.admission_number || !payload.full_name || !Number.isInteger(payload.roll_number) || payload.roll_number < 1) {
+    message.textContent = "Admission number, student name aur valid positive class roll number zaroori hain.";
     return;
   }
 
@@ -3010,7 +3017,7 @@ async function openDataModule(moduleName, content) {
           let sr,ar;
           try {
             [sr,ar]=await Promise.all([
-              sb.from("students").select("id,full_name,admission_number").eq("class_id",cid).eq("status","active").order("full_name"),
+              sb.from("students").select("id,full_name,admission_number,roll_number").eq("class_id",cid).eq("status","active").order("roll_number",{ascending:true,nullsFirst:false}).order("full_name",{ascending:true}),
               sb.from("attendance").select("student_id,status").eq("class_id",cid).eq("attendance_date",date)
             ]);
             if(sr.error)throw sr.error;if(ar.error)throw ar.error;
@@ -3023,7 +3030,15 @@ async function openDataModule(moduleName, content) {
             if(!sr.data.length)throw new Error("Is class ka student roster offline cache mein nahi hai. Internet par ek baar Attendance kholein.");
           }
           const map=new Map((ar.data||[]).map(x=>[x.student_id,x.status]));
-          box.innerHTML=(sr.data||[]).map(s=>'<div class="class-row attendance-row" data-id="'+safe(s.id)+'"><b>'+safe(s.full_name)+'</b> <small>'+safe(s.admission_number||"")+'</small><select class="att-status">'+["present","absent","late"].map(v=>'<option value="'+v+'" '+((map.get(s.id)||"present")===v?"selected":"")+'>'+v.toUpperCase()+'</option>').join("")+'</select></div>').join("")||"<p>No active students.</p>";
+          box.innerHTML=(sr.data||[]).map(s=>{
+            const current=map.get(s.id)||"present";
+            return '<div class="class-row attendance-row" data-id="'+safe(s.id)+'" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+
+              '<strong style="min-width:42px">#'+safe(s.roll_number??"—")+'</strong>'+
+              '<b style="flex:1;min-width:150px">'+safe(s.full_name)+'</b>'+
+              '<label style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="absent" '+(current==="absent"?"checked":"")+' style="width:auto"> Absent</label>'+
+              '<label style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="present" '+(current!=="absent"?"checked":"")+' style="width:auto"> Present</label>'+
+            '</div>';
+          }).join("")||"<p>No active students.</p>";
           save.disabled=!(sr.data||[]).length;
         }catch(e){box.textContent=getErrorMessage(e);save.disabled=true;}
       };
@@ -3032,7 +3047,7 @@ async function openDataModule(moduleName, content) {
         const rows=[...document.querySelectorAll(".attendance-row")],button=document.getElementById("saveAttendance");
         if(!rows.length)return;button.disabled=true;msg("attMessage","Saving attendance...");
         try{
-          const records=rows.map(r=>({student_id:r.dataset.id,class_id:sel.value,attendance_date:document.getElementById("attDate").value,status:r.querySelector("select").value,marked_by:currentProfile.user_id}));
+          const records=rows.map(r=>({student_id:r.dataset.id,class_id:sel.value,attendance_date:document.getElementById("attDate").value,status:r.querySelector(".att-status:checked")?.value||"present",marked_by:currentProfile.user_id}));
           const saved=await window.JLPSOffline.save("attendance",records,"student_id,attendance_date");
           msg("attMessage",records.length+" students ki attendance "+(saved.offline?"device par save hui; internet aate hi Sync hogi.":"save ho gayi."));
           await loadHistory();
