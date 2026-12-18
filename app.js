@@ -294,6 +294,8 @@ async function warmOfflineSchoolData() {
     if (currentProfile.role === "principal") {
       const cr = await sb.from("classes").select("id,class_name,section,academic_year_id,is_active").eq("is_active",true).eq("academic_year_id",yr.data?.id);
       if (!cr.error) classes = cr.data || [];
+      const ta = await sb.from("teacher_assignments").select("id,teacher_user_id,class_id,is_class_incharge,assignment_type,classes(class_name,section)").order("created_at",{ascending:false});
+      if (!ta.error) await window.JLPSOffline?.snapshot("teacherAssignments",ta.data||[]);
     } else {
       const ar = await sb.from("teacher_assignments").select("id,class_id,is_class_incharge,classes(id,class_name,section,academic_year_id,is_active)").eq("teacher_user_id",currentProfile.user_id);
       if (!ar.error) {
