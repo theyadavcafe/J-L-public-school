@@ -2040,25 +2040,25 @@ async function showCompleteStudentProfile(
             </div>
           ` : "<p class='muted'>Payment history abhi available nahi hai.</p>"}
           <h4>Receipt History (Full Amount Received)</h4>
-          \${receipts.length ? \`
+          ${receipts.length ? `
             <div class="profile-table-wrap">
               <table>
                 <thead><tr><th>Date</th><th>Received</th><th>Applied</th><th>Advance Added</th><th>Method</th><th>Receipt</th></tr></thead>
                 <tbody>
-                  \${receipts.map(receipt => \`
+                  ${receipts.map(receipt => `
                     <tr>
-                      <td>\${formatDate(receipt.payment_date)}</td>
-                      <td>\${formatAmount(receipt.amount_received)}</td>
-                      <td>\${formatAmount(receipt.amount_applied)}</td>
-                      <td>\${formatAmount(receipt.amount_credited)}</td>
-                      <td>\${displayValue(receipt.payment_method)}</td>
-                      <td>\${displayValue(receipt.receipt_number)}</td>
+                      <td>${formatDate(receipt.payment_date)}</td>
+                      <td>${formatAmount(receipt.amount_received)}</td>
+                      <td>${formatAmount(receipt.amount_applied)}</td>
+                      <td>${formatAmount(receipt.amount_credited)}</td>
+                      <td>${displayValue(receipt.payment_method)}</td>
+                      <td>${displayValue(receipt.receipt_number)}</td>
                     </tr>
-                  \`).join("")}
+                  `).join("")}
                 </tbody>
               </table>
             </div>
-          \` : "<p class='muted'>Receipt history abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Receipt history abhi available nahi hai.</p>"}
         </div>
 
         <div class="profile-section">
