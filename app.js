@@ -2376,7 +2376,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
       '<label>Class / Section</label><select id="editStudentClass"><option value="">Not assigned</option>' +
       classes.map(x=>'<option value="'+safe(x.id)+'" '+(x.id===student.class_id?"selected":"")+'>'+safe(x.class_name)+' - '+safe(x.section||"")+'</option>').join("") +
       '</select><label>Status</label><select id="editStudentStatus">' +
-      ["active","inactive","graduated","transferred"].map(x=>'<option value="'+x+'" '+(String(student.status).toLowerCase()===x?"selected":"")+'>'+x[0].toUpperCase()+x.slice(1)+'</option>').join("") +
+      ["active","inactive","graduated","transferred",...(String(student.status).toLowerCase()==="left"?["left"]:[])].map(x=>'<option value="'+x+'" '+(String(student.status).toLowerCase()===x?"selected":"")+'>'+x[0].toUpperCase()+x.slice(1)+'</option>').join("") +
       '</select>' +
       field("Father Name","editFatherName",student.father_name) +
       field("Father Mobile","editFatherPhone",student.father_phone,"tel") +
@@ -2416,6 +2416,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
         emergency_contact_phone:value("editEmergencyPhone")||null,address:value("editStudentAddress")||null
       };
       if(!payload.admission_number||!payload.full_name){status.textContent="Admission number aur student name zaroori hain.";if(button)button.disabled=false;return;}
+      if(String(student.status).toLowerCase()==="left" && payload.status!=="left" && !confirm("Yeh student School Left mark hai. Status badalne se student record dobara active/inactive ho sakta hai. Kya aap waqai status badalna chahte hain?")){if(button)button.disabled=false;return;}
       status.textContent="Saving...";
       try{
         const {error}=await sb.from("students").update(payload).eq("id",studentId);
@@ -3831,7 +3832,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Student Promotion"){
     if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Sirf selected students move honge. Jo school chhod chuke hain unhe select na karein; unka status Left hi rakhein.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
+    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Sirf selected students move honge. School Left, inactive, transferred aur graduated students automatically exclude rahenge. Purane session ka class-history record safe rahega.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
     const [yr,active]=await Promise.all([
       sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
       getActiveAcademicYear()
