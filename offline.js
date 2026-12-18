@@ -144,6 +144,7 @@
   }
   window.JLPSOffline = {
     init(sbClient) { client = sbClient; },
+    setUserId(id) { userId = id || null; },
     setUser(profile) { userId = profile && profile.user_id || null; attachStatus(); if (navigator.onLine) sync(); },
     snapshot,
     save,
