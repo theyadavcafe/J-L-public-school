@@ -283,6 +283,41 @@ async function initializePWA() {
   });
 }
 
+async function warmOfflineSchoolData() {
+  if (!navigator.onLine || !currentProfile || !["principal","teacher"].includes(currentProfile.role)) return;
+  try {
+    const yr = await sb.from("academic_years").select("id,name").eq("is_active",true).limit(1).maybeSingle();
+    if (!yr.error && yr.data) await window.JLPSOffline?.snapshot("activeAcademicYear",yr.data);
+    let classes = [];
+    if (currentProfile.role === "principal") {
+      const cr = await sb.from("classes").select("id,class_name,section,academic_year_id,is_active").eq("is_active",true).eq("academic_year_id",yr.data?.id);
+      if (!cr.error) classes = cr.data || [];
+    } else {
+      const ar = await sb.from("teacher_assignments").select("id,class_id,is_class_incharge,classes(id,class_name,section,academic_year_id,is_active)").eq("teacher_user_id",currentProfile.user_id);
+      if (!ar.error) {
+        const rows = ar.data || [];
+        classes = rows.map(x=>x.classes).filter(x=>x && x.is_active && x.academic_year_id===yr.data?.id);
+        await window.JLPSOffline?.snapshot("teacherIsClassIncharge",rows.some(x=>x.is_class_incharge));
+      }
+    }
+    await window.JLPSOffline?.snapshot("classes",classes);
+    for (const cls of classes) {
+      const sr = await sb.from("students").select("id,full_name,admission_number,class_id,status").eq("class_id",cls.id).eq("status","active").order("full_name");
+      if (!sr.error) await window.JLPSOffline?.snapshot("roster:"+cls.id,sr.data||[]);
+    }
+    const [ar,hr,rr,tr] = await Promise.all([
+      sb.from("attendance").select("id,student_id,class_id,attendance_date,status,students(full_name,admission_number),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(500),
+      sb.from("homework").select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)").order("created_at",{ascending:false}).limit(300),
+      sb.from("results").select("id,student_id,exam_name,subject,marks_obtained,max_marks,created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(300),
+      sb.from("timetable").select("id,class_id,day_of_week,subject,start_time,end_time,teacher_user_id,classes(class_name,section)").order("start_time").limit(300)
+    ]);
+    if (!ar.error) await window.JLPSOffline?.snapshot("attendanceHistory",ar.data||[]);
+    if (!hr.error) await window.JLPSOffline?.snapshot("homework",hr.data||[]);
+    if (!rr.error) await window.JLPSOffline?.snapshot("results",rr.data||[]);
+    if (!tr.error) await window.JLPSOffline?.snapshot("timetable",tr.data||[]);
+  } catch (error) { console.warn("Offline data warm-up:",error); }
+}
+
 function ensurePortalQuickActions() {
   const user = document.querySelector(".portal-user");
   if (!user) return;
@@ -904,6 +939,7 @@ async function showDashboard(profile) {
 
   ensurePortalQuickActions();
   window.JLPSOffline?.setUser(profile);
+  if (navigator.onLine) warmOfflineSchoolData();
 
   try {
     await getActiveAcademicYear();
@@ -2856,7 +2892,7 @@ async function checkSession() {
     if (error) throw error;
 
     if (!data.session) return;
-
+    window.JLPSOffline?.setUserId(data.session.user.id);
     const profile = await getProfile(data.session.user.id);
     currentProfile = profile;
 await showDashboard(profile);
