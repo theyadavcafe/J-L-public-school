@@ -1959,7 +1959,8 @@ async function showCompleteStudentProfile(
       feeResult,
       homeworkResult,
       resultResult,
-      receiptResult
+      receiptResult,
+      enrollmentResult
     ] = await Promise.all([
       sb.from("attendance")
         .select("attendance_date,status")
@@ -1989,7 +1990,14 @@ async function showCompleteStudentProfile(
       sb.from("fee_receipts")
         .select("id,amount_received,payment_date,payment_method,receipt_number,amount_applied,amount_credited")
         .eq("student_id", studentId)
-        .order("payment_date", { ascending: false })
+        .order("payment_date", { ascending: false }),
+
+      hasRole("principal")
+        ? sb.from("student_enrollments")
+            .select("academic_year_id,enrollment_status,created_at,academic_years(name),classes(class_name,section)")
+            .eq("student_id", studentId)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null })
     ]);
 
     if (attendanceResult.error) throw attendanceResult.error;
@@ -1997,8 +2005,10 @@ async function showCompleteStudentProfile(
     if (homeworkResult.error) throw homeworkResult.error;
     if (resultResult.error) throw resultResult.error;
     if (receiptResult.error) throw receiptResult.error;
+    if (enrollmentResult.error) throw enrollmentResult.error;
 
     const attendance = attendanceResult.data || [];
+    const enrollments = enrollmentResult.data || [];
     const fees = feeResult.data || [];
     const homework = homeworkResult.data || [];
     const results = resultResult.data || [];
@@ -2073,6 +2083,28 @@ async function showCompleteStudentProfile(
             <div><b>Student Status</b><p>${displayValue(student.status)}</p></div>
           </div>
         </div>
+
+        \${hasRole("principal") ? \`
+          <div class="profile-section">
+            <h3>🎓 Academic Session History</h3>
+            \${enrollments.length ? \`
+              <div class="profile-table-wrap">
+                <table>
+                  <thead><tr><th>Session</th><th>Class / Section</th><th>Enrollment Status</th></tr></thead>
+                  <tbody>
+                    \${enrollments.map(item => \`
+                      <tr>
+                        <td>\${displayValue(item.academic_years?.name)}</td>
+                        <td>\${displayValue(item.classes?.class_name)} \${safe(item.classes?.section || "")}</td>
+                        <td>\${displayValue(item.enrollment_status)}</td>
+                      </tr>
+                    \`).join("")}
+                  </tbody>
+                </table>
+              </div>
+            \` : "<p class='muted'>Academic session history abhi available nahi hai.</p>"}
+          </div>
+        \` : ""}
 
         <div class="profile-section">
           <h3>👨 Father Details</h3>
@@ -3817,7 +3849,7 @@ async function openDataModule(moduleName, content) {
       if(!source.value||!target.value){list.textContent="Previous session aur new class dono select karein.";return;}
       const q=await sb.from("student_enrollments").select("student_id,enrollment_status,students!inner(id,full_name,admission_number,status),classes!inner(class_name,section,academic_year_id)").eq("academic_year_id",source.value).eq("enrollment_status","active").order("created_at");
       if(q.error){list.textContent=getErrorMessage(q.error);return;}
-      const rows=(q.data||[]).filter(enrollment=>!["left","inactive","transferred"].includes(String(enrollment.students?.status||"").toLowerCase())).map(enrollment=>({...enrollment.students,classes:enrollment.classes}));
+      const rows=(q.data||[]).filter(enrollment=>!["left","inactive","transferred","graduated"].includes(String(enrollment.students?.status||"").toLowerCase())).map(enrollment=>({...enrollment.students,classes:enrollment.classes}));
       if(!rows.length){list.innerHTML="<p>Is session mein promote karne ke liye koi active student nahi mila.</p>";return;}
       list.innerHTML='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll"> Select all eligible students</label><b>'+rows.length+' eligible students</b></div>'+rows.map(st=>'<div class="class-row"><label><input type="checkbox" class="promotion-student" value="'+safe(st.id)+'"> <b>'+safe(st.full_name)+'</b> · '+safe(st.admission_number||"")+' · '+safe(st.classes?.class_name||"")+' '+safe(st.classes?.section||"")+'</label></div>').join("");
       document.getElementById("promotionSelectAll").addEventListener("change",e=>{list.querySelectorAll(".promotion-student").forEach(c=>c.checked=e.target.checked);go.disabled=!list.querySelector(".promotion-student:checked");});
