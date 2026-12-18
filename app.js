@@ -44,7 +44,7 @@ const JLPS_LANGUAGE_PACK = {
     "Welcome to J L PUBLIC SCHOOL":"J L PUBLIC SCHOOL mein aapka swagat hai","Education is the key to success.":"Shiksha safalta ki kunji hai.",
     "Portal Login":"Portal Login","About Our School":"Hamare School ke baare mein","School Portal Login":"School Portal Login",
     "Select Login Type":"Login ka type chunein","Parent":"Abhibhavak","Teacher":"Teacher","Principal":"Principal",
-    "Password":"Password","Enter password":"Password daalein","Contact Us":"Humse sampark karein","View School Location":"School ka location dekhein",
+    "Password":"Password","Enter password":"Enter password","Contact Us":"Humse sampark karein","View School Location":"School ka location dekhein",
     "Students":"Students","Teachers":"Teachers","Classes":"Classes","Attendance":"Hazri","Homework":"Home Work",
     "Homework Cleanup":"Homework saaf karein","Results":"Result","Timetable":"Time Table","Notices":"Notices",
     "Academic Years":"Academic Session","Parent Mobile Logins":"Parent Mobile Login","Year-end Cleanup":"Session end safai",
@@ -55,16 +55,16 @@ const JLPS_LANGUAGE_PACK = {
     "Mother Name":"Mother ka naam","Mother Mobile":"Mother ka mobile","Guardian Details":"Guardian ki details","Guardian Name":"Guardian ka naam",
     "Guardian Relation":"Guardian se rishta","Guardian Mobile":"Guardian ka mobile","Address & Emergency Contact":"Address aur Emergency Contact",
     "Full Address":"Poora address","Emergency Contact Name":"Emergency contact ka naam","Emergency Contact Mobile":"Emergency contact mobile",
-    "Select Class":"Class chunein","Select Student":"Student chunein","Not provided":"Di nahi gayi","Not assigned":"Assign nahi hai",
-    "Loading...":"Load ho raha hai...","Loading students...":"Students load ho rahe hain...","Fees":"Fees",
-    "Add":"Add karein","Save":"Save karein","Cancel":"Cancel","Update":"Update karein","Delete":"Delete karein",
-    "Edit":"Edit karein","Search":"Search karein","Submit":"Submit karein","Name":"Naam","Mobile":"Mobile",
+    "Select Class":"Select class","Select Student":"Select student","Not provided":"Di nahi gayi","Not assigned":"Assign nahi hai",
+    "Loading...":"Loading...","Loading students...":"Loading students...","Fees":"Fees",
+    "Add":"Add","Save":"Save","Cancel":"Cancel","Update":"Update","Delete":"Delete",
+    "Edit":"Edit","Search":"Search","Submit":"Submit","Name":"Naam","Mobile":"Mobile",
     "Class":"Class","Section":"Section","Date":"Date","Status":"Status","Amount":"Amount","Payment":"Payment",
     "Total":"Total","Balance":"Baaki","Paid":"Jama","Pending":"Baaki","Present":"Present","Absent":"Absent",
-    "Select Gender":"Gender chunein","Male":"Male","Female":"Female","Other":"Other","Enable Alerts":"Alerts chalu karein",
+    "Select Gender":"Select gender","Male":"Male","Female":"Female","Other":"Other","Enable Alerts":"Alerts chalu karein",
     "🔔 Enable Alerts":"🔔 Alerts chalu karein","✓ Background Alerts Enabled":"✓ Background alerts chalu hain",
-    "Install App":"App install karein","📲 Install App":"📲 App install karein","Logout":"Logout",
-    "Forgot password?":"Password bhool gaye?","View Complete Profile":"Poori details dekhein"
+    "Install App":"Install app","📲 Install App":"📲 Install app","Logout":"Logout",
+    "Forgot password?":"Forgot password?","View Complete Profile":"View full details"
   }
 };
 
@@ -121,28 +121,28 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "All selected subjects have been published together.":"सभी चुने हुए विषयों का गृहकार्य एक साथ प्रकाशित हो गया है।"
 });
 Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
-  "Language / भाषा":"Language chunein","Dashboard":"Dashboard","Open module":"Module kholein",
-  "Academic Session:":"Academic Session:","Academic year:":"Academic year:","Not set":"Set nahi hai",
-  "Not available":"Available nahi","Add Homework":"Homework add karein","Select Date":"Date chunein",
-  "Homework Date":"Homework ki date","Due Date":"Jama karne ki date","Subject":"Subject",
-  "Description":"Details","Instructions":"Instructions","Save Homework":"Homework save karein",
-  "Publish Homework":"Homework publish karein","Select Subject":"Subject chunein","Select Section":"Section chunein",
-  "Select Academic Year":"Academic Session chunein","Choose Class":"Class chunein","Choose Date":"Date chunein",
-  "No records found.":"Koi record nahi mila.","No students found.":"Koi student nahi mila.",
-  "No homework found.":"Koi homework nahi mila.","No classes assigned.":"Koi class assign nahi hai.",
+  "Language / भाषा":"Language chunein","Dashboard":"Dashboard","Open module":"Open module",
+  "Academic Session:":"Academic Session:","Academic year:":"Academic year:","Not set":"Not set",
+  "Not available":"Not available","Add Homework":"Add homework","Select Date":"Select date",
+  "Homework Date":"Homework date","Due Date":"Due date","Subject":"Subject",
+  "Description":"Details","Instructions":"Instructions","Save Homework":"Save homework",
+  "Publish Homework":"Publish homework","Select Subject":"Select subject","Select Section":"Select section",
+  "Select Academic Year":"Select academic session","Choose Class":"Select class","Choose Date":"Select date",
+  "No records found.":"No records found.","No students found.":"No students found.",
+  "No homework found.":"No homework found.","No classes assigned.":"No classes are assigned.",
   "Assigned Classes":"Assigned Classes","Class In-charge":"Class In-charge","Teacher Details":"Teacher ki details",
   "Create Teacher Account":"Teacher account banayein","Teacher Name":"Teacher ka naam","Teacher Mobile Number":"Teacher ka mobile number",
-  "Assign Class":"Class assign karein","Remove Assignment":"Assignment hata dein","Edit Details":"Details edit karein",
-  "Deactivate":"Deactivate karein","Reactivate":"Dobara active karein","View Only":"Sirf dekh sakte hain",
-  "Fee Records":"Fees records","Fee Payments":"Fees payment","Add Fee":"Fees add karein",
-  "Record Payment":"Payment record karein","Payment Date":"Payment ki date","Payment Method":"Payment ka tareeka",
+  "Assign Class":"Assign class","Remove Assignment":"Remove assignment","Edit Details":"Edit details",
+  "Deactivate":"Deactivate","Reactivate":"Reactivate","View Only":"View only",
+  "Fee Records":"Fees records","Fee Payments":"Fees payment","Add Fee":"Add fee",
+  "Record Payment":"Record payment","Payment Date":"Payment date","Payment Method":"Payment method",
   "Receipt Number":"Receipt number","Examination":"Exam","Marks":"Marks","Maximum Marks":"Maximum marks",
-  "Save Result":"Result save karein","Add Result":"Result add karein","Class Timetable":"Class Time Table",
+  "Save Result":"Save result","Add Result":"Add result","Class Timetable":"Class Time Table",
   "Day":"Day","Period":"Period","Start Time":"Start time","End Time":"End time",
-  "Add Notice":"Notice add karein","Notice Title":"Notice ka title","Notice Message":"Notice ka message",
-  "Publish Notice":"Notice publish karein","Allow Teacher to Publish Notices":"Teacher ko notice publish karne dein",
-  "Confirm":"Confirm karein","Back":"Wapas","Refresh":"Refresh karein","Download":"Download karein",
-  "Save Changes":"Changes save karein","Student Name":"Student ka naam","Roll Number":"Roll number",
+  "Add Notice":"Add notice","Notice Title":"Notice title","Notice Message":"Notice message",
+  "Publish Notice":"Publish notice","Allow Teacher to Publish Notices":"Teacher ko notice publish karne dein",
+  "Confirm":"Confirm","Back":"Back","Refresh":"Refresh","Download":"Download",
+  "Save Changes":"Save changes","Student Name":"Student name","Roll Number":"Roll number",
   "Admission Number":"Admission number","Father's Name":"Father ka naam","Mother's Name":"Mother ka naam",
   "Phone Number":"Phone number","Address":"Address",
   "One-time Combined Homework":"Ek saath sabhi subjects ka homework",
@@ -155,22 +155,22 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "EVS":"EVS","Urdu":"Urdu","Art & Craft":"Art & Craft",
   "Value Education":"Value Education","Library":"Library",
   "Other Subject":"Other Subject",
-  "Enter subject name":"Subject ka naam likhein",
-  "Weekly Schedule":"Weekly Time Table","Add Period":"Period add karein",
+  "Enter subject name":"Enter subject name",
+  "Weekly Schedule":"Weekly Time Table","Add Period":"Add period",
   "Assigned Teacher (optional)":"Assigned Teacher (optional)",
   "Periods are arranged by day and start time.":"Periods day aur start time ke hisaab se hain.",
   "Monday":"Monday","Tuesday":"Tuesday","Wednesday":"Wednesday","Thursday":"Thursday",
   "Friday":"Friday","Saturday":"Saturday","Sunday":"Sunday",
   "Publishing all selected subjects...":"Sabhi selected subjects ka homework publish ho raha hai...",
-  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Class chunein, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
-  "Write homework here...":"Homework yahan likhein...",
+  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Select class, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
+  "Write homework here...":"Enter homework here...",
   "Please select your assigned class first.":"Pehle apni assigned class select karein.",
   "Please select at least one subject.":"Kam se kam ek subject select karein.",
   "Please complete every checked subject or untick it.":"Har selected subject ka homework likhein ya uska tick hata dein.",
   " homework is empty. Enter the homework or untick that subject.":" ka homework khaali hai. Homework likhein ya uska tick hata dein.",
   "All selected subjects have been published together.":"Sabhi selected subjects ka homework ek saath publish ho gaya hai.",
-  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Class chunein, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
-  "Write homework here...":"Homework yahan likhein...",
+  "Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.":"Select class, jin subjects ka homework dena hai unhe tick karein aur har subject ka homework likhein. Sab ek saath publish honge.",
+  "Write homework here...":"Enter homework here...",
   "Please select your assigned class first.":"Pehle apni assigned class select karein.",
   "Please select at least one subject.":"Kam se kam ek subject select karein.",
   " homework is empty. Enter the homework or untick that subject.":" ka homework khaali hai. Homework likhein ya uska tick hata dein.",
@@ -673,9 +673,9 @@ async function sendSuperAdminPasswordReset() {
     return;
   }
   const redirectTo = window.location.origin + window.location.pathname + "?portal=superadmin#login";
-  showMessage("Password reset email bheja ja raha hai...", false);
+  showMessage("Sending the password reset email...", false);
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
-  if (error) { showMessage("Reset email nahi bheja ja saka: " + getErrorMessage(error)); return; }
+  if (error) { showMessage("Could not send the reset email: " + getErrorMessage(error)); return; }
   showMessage("Agar is email par account hai, password reset link bhej diya gaya hai. Inbox aur Spam folder check karein.", false);
 }
 function showSuperAdminNewPasswordForm() {
@@ -692,12 +692,12 @@ async function updateSuperAdminPassword() {
   const password = document.getElementById("newSuperAdminPassword")?.value || "";
   const confirm = document.getElementById("confirmSuperAdminPassword")?.value || "";
   if (password.length < 8) { showMessage("Password kam se kam 8 characters ka rakhein."); return; }
-  if (password !== confirm) { showMessage("Dono passwords match nahi kar rahe."); return; }
+  if (password !== confirm) { showMessage("The passwords do not match."); return; }
   const button = document.getElementById("saveSuperAdminPassword");
   if (button) { button.disabled = true; button.textContent = "Updating..."; }
   const { data, error } = await sb.auth.updateUser({ password });
   if (error) {
-    showMessage("Password update nahi hua: " + getErrorMessage(error));
+    showMessage("Could not update the password: " + getErrorMessage(error));
     if (button) { button.disabled = false; button.textContent = "Update Password"; }
     return;
   }
@@ -714,7 +714,7 @@ async function updateSuperAdminPassword() {
   if (forgot) forgot.style.display = "inline-block";
   const passwordInput = document.getElementById("password");
   if (passwordInput) passwordInput.value = "";
-  showMessage("Password successfully update ho gaya. Ab naye password se login karein.", false);
+  showMessage("Password updated successfully. Sign in with the new password.", false);
 }
 
 // LOGIN
@@ -756,7 +756,7 @@ async function login() {
     button.textContent = "Logging in...";
   }
 
-  showMessage("Login ho raha hai...", false);
+  showMessage("Signing in...", false);
 
   try {
     const { data, error } = await sb.auth.signInWithPassword({
@@ -771,7 +771,7 @@ async function login() {
 
     if (profile.role !== selectedRole) {
       await sb.auth.signOut();
-      throw new Error("Galat Login Type select kiya hai.");
+      throw new Error("The selected login type is invalid.");
     }
 currentProfile = profile;
     resetProfileState();
@@ -923,7 +923,7 @@ async function showDashboard(profile) {
               <div class="portal-section-heading">
                 <h2>Super Admin Control Center</h2>
               </div>
-              <p class="muted">School system ka read-only overview. Data dekh sakte hain; school records mein badlav Principal account se hi hoga.</p>
+              <p class="muted">Read-only overview of the school system. You can view data; only the Principal account can change school records.</p>
               <div id="superAdminOverview" class="portal-module-grid" style="margin-top:18px">
                 <div class="portal-module-card"><h3>Loading overview...</h3><p>Checking school data…</p></div>
               </div>
@@ -985,7 +985,7 @@ async function openSuperAdminData(table, label) {
   if (!allowed.includes(table)) return;
   const content = document.getElementById("dashboard-content");
   if (!content) return;
-  content.innerHTML = '<div class="panel"><h2>' + safe(label) + '</h2><p>Records load ho rahe hain...</p></div>';
+  content.innerHTML = '<div class="panel"><h2>' + safe(label) + '</h2><p>Loading records...</p></div>';
   try {
     let query = sb.from(table).select("*").limit(50);
     if (table === "profiles") query = query.in("role", ["teacher","principal","super_admin"]);
@@ -1019,7 +1019,7 @@ async function loadSuperAdminOverview() {
     ["Backup Logs", "school_backup_logs", null]
   ];
 
-  target.innerHTML = '<div class="portal-module-card"><h3>Loading...</h3><p>Records count ho rahe hain.</p></div>';
+  target.innerHTML = '<div class="portal-module-card"><h3>Loading...</h3><p>Counting records...</p></div>';
   const results = await Promise.all(countRows.map(async ([label, table, role]) => {
     let query = sb.from(table).select("*", { count: "exact", head: true });
     if (role) query = query.eq("role", role);
@@ -1085,7 +1085,7 @@ async function loadParentChildren() {
   const content = document.getElementById("dashboard-content");
   if (!content || !hasRole("parent")) return;
 
-  content.textContent = "Parent account details load ho rahi hain...";
+  content.textContent = "Loading parent account details...";
 
   try {
     const { data: parent, error: parentError } = await sb
@@ -1138,7 +1138,7 @@ async function loadParentChildren() {
               </button>
             </div>
           `;
-        }).join("") || "<p>Abhi koi child linked nahi hai.</p>"}
+        }).join("") || "<p>No children are linked yet.</p>"}
       </div>
 
       <div id="child-records"></div>
@@ -1155,7 +1155,7 @@ async function selectChild(studentId) {
   const panel = document.getElementById("child-records");
   if (!panel) return;
 
-  panel.textContent = "Child profile load ho rahi hai...";
+  panel.textContent = "Loading child profile...";
 
   try {
     // RLS must ensure the parent can access only linked children.
@@ -1221,7 +1221,7 @@ async function loadChildRecords(table) {
         .limit(500);
       if (error) throw error;
       const rows = data || [];
-      if (!rows.length) { target.textContent = "Abhi koi fee record nahi mila."; return; }
+      if (!rows.length) { target.textContent = "No fee records found."; return; }
       const total = rows.reduce((sum,row)=>sum+Number(row.amount||0),0);
       const paidTotal = rows.reduce((sum,row)=>sum+(row.fee_payments||[]).reduce((v,p)=>v+Number(p.amount_paid||0),0),0);
       const balance = Math.max(0,total-paidTotal);
@@ -1248,7 +1248,7 @@ async function loadChildRecords(table) {
     if (error) throw error;
 
     if (!data?.length) {
-      target.textContent = "Abhi koi record nahi mila.";
+      target.textContent = "No records found.";
       return;
     }
 
@@ -1282,7 +1282,7 @@ async function openModule(moduleName, fromHistory = false) {
   );
 
   if (!permitted) {
-    content.textContent = "Aapko permission nahi hai.";
+    content.textContent = "You do not have permission to perform this action.";
     return;
   }
 
@@ -1329,7 +1329,7 @@ async function openModule(moduleName, fromHistory = false) {
     await openDataModule(moduleName, content);
   } catch (error) {
     console.error("Module load error:", error);
-    content.innerHTML = '<div class="panel"><h2>Module load nahi ho paya</h2><p>' + safe(getErrorMessage(error)) + '</p><button onclick="openModule(\'' + safe(moduleName) + '\')">Retry</button></div>';
+    content.innerHTML = '<div class="panel"><h2>The module could not be loaded</h2><p>' + safe(getErrorMessage(error)) + '</p><button onclick="openModule(\'' + safe(moduleName) + '\')">Retry</button></div>';
   }
 }
 
@@ -1369,7 +1369,7 @@ async function openStudents(content) {
 
       <label>Select Student</label>
       <select id="studentProfileStudent" disabled>
-        <option value="">Pehle class select karein</option>
+        <option value="">Select a class first</option>
       </select>
 
       <div id="studentProfileMessage" class="muted"></div>
@@ -1390,7 +1390,7 @@ async function openStudents(content) {
 
           <label>Class Roll Number *</label>
           <input id="studentRollNumber" type="number" min="1" step="1" required placeholder="1, 2, 3...">
-          <small class="muted">Is class mein har student ka roll number alag hona chahiye.</small>
+          <small class="muted">Each student in this class must have a unique roll number.</small>
 
           <div class="form-grid">
             <div>
@@ -1533,12 +1533,12 @@ async function saveTeacherStudent(event) {
     return;
   }
 
-  message.textContent = "Student save ho raha hai...";
+  message.textContent = "Saving student...";
   try {
     const { data, error } = await sb.rpc("teacher_create_student_for_incharge", { p_student: payload });
     if (error) throw error;
-    if (!data?.success) throw new Error("Student admission save nahi hua.");
-    message.textContent = "Student successfully add ho gaya. Parent login aur fee setup Principal link/configure karenge.";
+    if (!data?.success) throw new Error("Could not save the student admission.");
+    message.textContent = "Student added successfully. The Principal will link the parent login and configure the fee settings.";
     document.getElementById("studentForm").reset();
     const guardianFields = document.getElementById("guardianFields");
     if (guardianFields) guardianFields.style.display = "none";
@@ -1559,7 +1559,7 @@ async function loadAdmissionClasses() {
     const year = await getActiveAcademicYear();
 
     if (!year) {
-      select.innerHTML = "<option value=''>Active academic year nahi mila</option>";
+      select.innerHTML = "<option value=''>No active academic year was found</option>";
       return;
     }
 
@@ -1603,7 +1603,7 @@ async function loadProfileClasses() {
     if (hasRole("principal")) {
       const year = await getActiveAcademicYear();
 
-      if (!year) throw new Error("Active academic year nahi mila.");
+      if (!year) throw new Error("No active academic year was found.");
 
       const { data, error } = await sb
         .from("classes")
@@ -1655,11 +1655,11 @@ async function loadProfileClasses() {
     `;
 
     if (!classes.length && message) {
-      message.textContent = "Aapke liye koi active assigned class nahi mili.";
+      message.textContent = "No active class is assigned to you.";
     }
 
   } catch (error) {
-    select.innerHTML = "<option value=''>Class load nahi hui</option>";
+    select.innerHTML = "<option value=''>Could not load the class</option>";
     if (message) message.textContent = getErrorMessage(error);
   }
 }
@@ -1683,7 +1683,7 @@ async function loadProfileStudents() {
   if (message) message.textContent = "";
 
   if (!classId) {
-    studentSelect.innerHTML = "<option value=''>Pehle class select karein</option>";
+    studentSelect.innerHTML = "<option value=''>Select a class first</option>";
     return;
   }
 
@@ -1693,7 +1693,7 @@ async function loadProfileStudents() {
     !profileClasses.some(item => item.id === classId)
   ) {
     studentSelect.innerHTML = "<option value=''>Not permitted</option>";
-    if (message) message.textContent = "Aap is class ke assigned teacher nahi hain.";
+    if (message) message.textContent = "You are not assigned as a teacher to this class.";
     return;
   }
 
@@ -1726,7 +1726,7 @@ async function loadProfileStudents() {
     studentSelect.disabled = false;
 
     if (!profileStudents.length && message) {
-      message.textContent = "Is class mein active student nahi mila.";
+      message.textContent = "No active students were found in this class.";
     }
 
   } catch (error) {
@@ -1777,11 +1777,11 @@ async function saveStudent(event) {
   const admissionOverrideInput = document.getElementById("studentAdmissionFeeOverride")?.value || "";
   if (admissionOverrideInput.trim() !== "") {
     const overrideAmount = Number(admissionOverrideInput);
-    if (!payload.class_id) { message.textContent = "Admission fee override ke liye pehle class select karein."; return; }
+    if (!payload.class_id) { message.textContent = "Select a class before setting an admission fee override."; return; }
     if (!Number.isFinite(overrideAmount) || overrideAmount < 0) { message.textContent = "Admission fee override valid amount hona chahiye."; return; }
   }
 
-  message.textContent = "Student save ho raha hai...";
+  message.textContent = "Saving student...";
 
   try {
     const { data: created, error } = await sb.from("students").insert(payload).select("id").single();
@@ -1794,7 +1794,7 @@ async function saveStudent(event) {
         if (!Number.isFinite(overrideAmount) || overrideAmount < 0) throw new Error("Admission fee override valid amount hona chahiye.");
         const { data: admissionClass, error: classYearError } = await sb.from("classes").select("academic_year_id").eq("id", payload.class_id).single();
         if (classYearError) throw classYearError;
-        if (!admissionClass?.academic_year_id) throw new Error("Selected class ka academic session nahi mila.");
+        if (!admissionClass?.academic_year_id) throw new Error("No academic session was found for the selected class.");
         const { error: overrideError } = await sb.from("student_admission_fee_overrides").upsert({
           student_id: created.id, academic_year_id: admissionClass.academic_year_id, amount: overrideAmount,
           reason: "Principal admission-time override", created_by: (await sb.auth.getUser()).data.user?.id
@@ -1809,7 +1809,7 @@ async function saveStudent(event) {
     } catch (feeSetupError) {
       admissionFeeNote = " Student save ho gaya, lekin admission fee setup mein dikkat aayi: " + getErrorMessage(feeSetupError);
     }
-    message.textContent = "Student admission successfully save ho gaya!" + admissionFeeNote;
+    message.textContent = "Student admission saved successfully!" + admissionFeeNote;
     document.getElementById("studentForm").reset();
 
     await loadStudents();
@@ -1846,7 +1846,7 @@ async function loadStudents() {
     if (hasRole("teacher")) {
       const assignedClassIds = profileClasses.map(item => item.id);
       if (!assignedClassIds.length) {
-        list.innerHTML = "<p>Aapki active academic session mein koi class assigned nahi hai.</p>";
+        list.innerHTML = "<p>No class is assigned to you in the active academic session.</p>";
         return;
       }
       studentsQuery = studentsQuery.in("class_id", assignedClassIds).eq("status", "active");
@@ -1896,7 +1896,7 @@ async function loadStudents() {
           `).join("")}
         </tbody>
       </table>
-      ${!data?.length ? "<p>Abhi koi student record nahi hai.</p>" : ""}
+      ${!data?.length ? "<p>No student records found.</p>" : ""}
     `;
 
     if (hasRole("principal")) {
@@ -1913,9 +1913,9 @@ async function loadStudents() {
 async function markStudentLeft(studentId) {
   if (!hasRole("principal") || !studentId) return;
   const student = (await sb.from("students").select("full_name,status").eq("id", studentId).maybeSingle()).data;
-  if (!student) { alert("Student record nahi mila."); return; }
+  if (!student) { alert("Student record not found."); return; }
   if (String(student.status).toLowerCase() === "left") {
-    alert("Yeh student pehle hi School Left mark hai.");
+    alert("This student is already marked as School Left.");
     return;
   }
   if (!confirm(
@@ -1930,7 +1930,7 @@ async function markStudentLeft(studentId) {
   try {
     const { data, error } = await sb.rpc("principal_mark_student_left", { p_student_id: studentId });
     if (error) throw error;
-    if (!data?.success) throw new Error("Student status update nahi hua.");
+    if (!data?.success) throw new Error("Could not update the student status.");
     alert("Student ko School Left mark kar diya. Attendance, Results, Fees aur Parent login/link history safe hai.");
     await loadStudents();
     await loadProfileStudents();
@@ -1950,7 +1950,7 @@ async function showCompleteStudentProfile(
 
   // Student access is checked against the fetched class, not the current dropdown.
   // This allows the View button in the student list while still restricting teachers.
-  target.innerHTML = "<p>Complete student profile load ho rahi hai...</p>";
+  target.innerHTML = "<p>Loading the complete student profile...</p>";
 
   try {
     const { data: student, error: studentError } = await sb
@@ -1972,7 +1972,7 @@ async function showCompleteStudentProfile(
       hasRole("teacher") &&
       !profileClasses.some(item => item.id === student.class_id)
     ) {
-      target.textContent = "Aapko is student ki profile dekhne ki permission nahi hai.";
+      target.textContent = "You do not have permission to view this student profile.";
       return;
     }
 
@@ -2125,7 +2125,7 @@ async function showCompleteStudentProfile(
                   </tbody>
                 </table>
               </div>
-            \` : "<p class='muted'>Academic session history abhi available nahi hai.</p>"}
+            \` : "<p class='muted'>Academic session history is not available yet.</p>"}
           </div>
         \` : ""}
 
@@ -2189,7 +2189,7 @@ async function showCompleteStudentProfile(
                 </tbody>
               </table>
             </div>
-          ` : "<p class='muted'>Attendance record abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Attendance records are not available yet.</p>"}
         </div>
 
         <div class="profile-section">
@@ -2243,7 +2243,7 @@ async function showCompleteStudentProfile(
                 </tbody>
               </table>
             </div>
-          ` : "<p class='muted'>Fee record abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Fee records are not available yet.</p>"}
 
           <h4>Payment History</h4>
 
@@ -2266,7 +2266,7 @@ async function showCompleteStudentProfile(
                 </tbody>
               </table>
             </div>
-          ` : "<p class='muted'>Payment history abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Payment history is not available yet.</p>"}
           <h4>Receipt History (Full Amount Received)</h4>
           ${receipts.length ? `
             <div class="profile-table-wrap">
@@ -2286,7 +2286,7 @@ async function showCompleteStudentProfile(
                 </tbody>
               </table>
             </div>
-          ` : "<p class='muted'>Receipt history abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Receipt history is not available yet.</p>"}
         </div>
 
         <div class="profile-section">
@@ -2301,7 +2301,7 @@ async function showCompleteStudentProfile(
                 <p>Due Date: ${formatDate(item.due_date)}</p>
               </div>
             `).join("")}
-          ` : "<p class='muted'>Homework record abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Homework records are not available yet.</p>"}
         </div>
 
         <div class="profile-section">
@@ -2325,7 +2325,7 @@ async function showCompleteStudentProfile(
                 </tbody>
               </table>
             </div>
-          ` : "<p class='muted'>Examination result abhi available nahi hai.</p>"}
+          ` : "<p class='muted'>Examination results are not available yet.</p>"}
         </div>
 
       </div>
@@ -2370,7 +2370,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
   panel = document.createElement("div");
   panel.id = "studentEditPanel";
   panel.className = "panel";
-  panel.textContent = "Student edit form load ho raha hai...";
+  panel.textContent = "Loading the student edit form...";
   target.appendChild(panel);
   try {
     const [studentResult, year] = await Promise.all([
@@ -2387,7 +2387,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
     const field = (label, id, value, type = "text") =>
       '<label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + type + '" value="' + safe(value || "") + '">';
     panel.innerHTML =
-      '<h3>Edit Student Details</h3><p class="muted">Student details badlenge; attendance, fees, homework aur results history safe rahegi.</p>' +
+      '<h3>Edit Student Details</h3><p class="muted">Student details will be updated; attendance, fees, homework, and results history will be preserved.</p>' +
       '<form id="studentEditForm">' +
       field("Admission Number *","editAdmissionNumber",student.admission_number) +
       field("Student Full Name *","editStudentName",student.full_name) +
@@ -2438,7 +2438,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
         emergency_contact_name:value("editEmergencyName")||null,
         emergency_contact_phone:value("editEmergencyPhone")||null,address:value("editStudentAddress")||null
       };
-      if(!payload.admission_number||!payload.full_name){status.textContent="Admission number aur student name zaroori hain.";if(button)button.disabled=false;return;}
+      if(!payload.admission_number||!payload.full_name){status.textContent="Admission number and student name are required.";if(button)button.disabled=false;return;}
       if(String(student.status).toLowerCase()==="left" && payload.status!=="left" && !confirm("Yeh student School Left mark hai. Status badalne se student record dobara active/inactive ho sakta hai. Kya aap waqai status badalna chahte hain?")){if(button)button.disabled=false;return;}
       status.textContent="Saving...";
       try{
@@ -2448,7 +2448,7 @@ async function editStudentProfile(studentId, targetId = "studentCompleteProfile"
         await showCompleteStudentProfile(studentId,targetId);
       }catch(error){status.textContent="Update failed: "+getErrorMessage(error);if(button)button.disabled=false;}
     });
-  }catch(error){panel.textContent="Edit form load nahi hui: "+getErrorMessage(error);}
+  }catch(error){panel.textContent="Could not load the edit form: "+getErrorMessage(error);}
 }
 
 // FIND AN EXISTING FAMILY BY NORMALIZED MOBILE NUMBER
@@ -2479,7 +2479,7 @@ async function lookupFamilyByPhone() {
     return;
   }
 
-  info.textContent = "Is mobile number se family search ho rahi hai...";
+  info.textContent = "Searching for a family using this mobile number...";
   try {
     const { data, error } = await sb.from("parents")
       .select("id,user_id,full_name,phone,parent_students(student_id,relation,students(full_name,admission_number,classes(class_name,section)))");
@@ -2492,11 +2492,11 @@ async function lookupFamilyByPhone() {
     const matches = (data || []).filter(parent => key(parent.phone) === key(normalized));
 
     if (matches.length > 1) {
-      info.innerHTML = '<p class="error">Is number par ek se zyada family records mile. Naya account banane se pehle duplicate records verify karne honge.</p>';
+      info.innerHTML = '<p class="error">Multiple family records were found for this number. Verify the duplicate records before creating a new account.</p>';
       return;
     }
     if (!matches.length) {
-      info.innerHTML = '<p class="muted">Is number par abhi Parent login nahi mila. Naya mobile login create hoga.</p>';
+      info.innerHTML = '<p class="muted">No parent login was found for this number. A new mobile login will be created.</p>';
       return;
     }
 
@@ -2551,7 +2551,7 @@ async function createFamilyAccount() {
     return;
   }
   if (!student_ids.length) {
-    result.textContent = "Kam se kam ek student select karein.";
+    result.textContent = "Select at least one student.";
     return;
   }
 
@@ -2561,13 +2561,13 @@ async function createFamilyAccount() {
     : "Is mobile number ke liye naya Parent Login create karna hai?";
   if (!confirm(prompt)) return;
 
-  result.textContent = existing ? "Existing mobile login mein bachche add ho rahe hain..." : "Parent mobile login create ho raha hai...";
+  result.textContent = existing ? "Adding children to the existing mobile login..." : "Creating the parent mobile login...";
   try {
     const { data, error } = await sb.functions.invoke("create-user-account", {
       body: { full_name, phone, student_ids, relation }
     });
     if (error) throw error;
-    if (!data?.success) throw new Error(data?.error || data?.message || "Parent login process nahi hua.");
+    if (!data?.success) throw new Error(data?.error || data?.message || "The parent login process failed.");
 
     if (data.existing_account) {
       result.innerHTML = '<div class="panel"><h3 class="success">Existing Family Updated</h3>' +
@@ -2618,7 +2618,7 @@ function copyFamilyPassword() {
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(input.value)
       .then(() => alert("Password copied."))
-      .catch(() => alert("Password select karke copy karein."));
+      .catch(() => alert("Select the password and copy it."));
   } else {
     document.execCommand("copy");
     alert("Password copied.");
@@ -2629,7 +2629,7 @@ function copyResetFamilyPassword() {
   const input=document.getElementById("resetFamilyNewPassword");
   if(!input)return;
   input.select();input.setSelectionRange(0,99999);
-  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(input.value).then(()=>alert("Password copied.")).catch(()=>alert("Password select karke copy karein."));
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(input.value).then(()=>alert("Password copied.")).catch(()=>alert("Select the password and copy it."));
   else{document.execCommand("copy");alert("Password copied.");}
 }
 
@@ -2639,7 +2639,7 @@ function copyTeacherTempPassword(){const input=document.getElementById("newTeach
 
 async function openClasses(content) {
   if (!hasRole("principal")) {
-    content.textContent = "Aapko permission nahi hai.";
+    content.textContent = "You do not have permission to perform this action.";
     return;
   }
 
@@ -2676,7 +2676,7 @@ async function openClasses(content) {
       const year = await getActiveAcademicYear();
 
       if (!year) {
-        list.textContent = "Active academic year nahi mila.";
+        list.textContent = "No active academic year was found.";
         return;
       }
 
@@ -2696,7 +2696,7 @@ async function openClasses(content) {
             ${c.is_active ? "Deactivate" : "Activate"}
           </button>
         </div>
-      `).join("") || "<p>Abhi koi class nahi mili.</p>";
+      `).join("") || "<p>No classes found yet.</p>";
 
     } catch (error) {
       list.textContent = getErrorMessage(error);
@@ -2714,7 +2714,7 @@ async function openClasses(content) {
       const message = document.getElementById("classMessage");
 
       if (!/^[A-Z0-9]{1,5}$/.test(section)) {
-        message.textContent = "Section mein sirf letters aur numbers use karein.";
+        message.textContent = "Use letters and numbers only in the section name.";
         return;
       }
 
@@ -2722,7 +2722,7 @@ async function openClasses(content) {
         const year = await getActiveAcademicYear();
 
         if (!year) {
-          message.textContent = "Active academic year nahi mila.";
+          message.textContent = "No active academic year was found.";
           return;
         }
 
@@ -2735,7 +2735,7 @@ async function openClasses(content) {
 
         if (error) throw error;
 
-        message.textContent = "Class / Section successfully add ho gaya!";
+        message.textContent = "Class / section added successfully!";
         document.getElementById("classForm").reset();
         await loadClasses();
 
@@ -2751,7 +2751,7 @@ async function openClasses(content) {
 
 async function openHomeworkCleanup(content) {
   if (!hasRole("principal", "teacher")) {
-    content.textContent = "Aapko permission nahi hai.";
+    content.textContent = "You do not have permission to perform this action.";
     return;
   }
   if (hasRole("teacher")) {
@@ -2813,7 +2813,7 @@ async function previewHomeworkCleanup() {
       monthNumber < 1 ||
       monthNumber > 12
     ) {
-      throw new Error("Valid month select karein.");
+      throw new Error("Select a valid month.");
     }
 
     const start = new Date(year, monthNumber - 1, 1);
@@ -2839,7 +2839,7 @@ async function previewHomeworkCleanup() {
       const ids = (assignments || []).map(x => x.class_id);
 
       if (!ids.length) {
-        preview.textContent = "Aap Class In-charge nahi hain.";
+        preview.textContent = "You are not the Class In-charge for this class.";
         return;
       }
 
@@ -2863,7 +2863,7 @@ async function previewHomeworkCleanup() {
             - ${safe(item.classes?.section)}</p>
           <small>${safe(item.created_at)}</small>
         </div>
-      `).join("") || "<p>Koi record nahi mila.</p>"}
+      `).join("") || "<p>No records found.</p>"}
 
       ${records.length ? `
         <button onclick="confirmHomeworkCleanup('${safe(month)}')">
@@ -3021,7 +3021,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Attendance"){
     content.innerHTML='<h2>Attendance Management</h2>'+
-      (!parent?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Class select karein.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
+      (!parent?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Select a class.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
       '<div class="panel"><h3>Attendance History</h3>'+
       (!parent?'<label>History Class</label><select id="attHistoryClass"></select>':'')+
       '<div id="attHistory">Loading...</div><div id="attHistoryDetails"></div></div>';
@@ -3029,7 +3029,7 @@ async function openDataModule(moduleName, content) {
       const classes=await classesForUser(), sel=document.getElementById("attClass");sel.innerHTML=optionClasses(classes);
       const loadRoster=async()=>{
         const cid=sel.value,date=document.getElementById("attDate").value,box=document.getElementById("attRoster"),save=document.getElementById("saveAttendance");
-        if(!cid||!date){box.textContent="Class aur date select karein.";save.disabled=true;return;}
+        if(!cid||!date){box.textContent="Select a class and date.";save.disabled=true;return;}
         box.textContent="Loading students...";
         try{
           let sr,ar;
@@ -3045,7 +3045,7 @@ async function openDataModule(moduleName, content) {
             if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
             sr={data:await window.JLPSOffline?.snapshot("roster:"+cid)||[]};
             ar={data:await window.JLPSOffline?.snapshot("attendance:"+cid+":"+date)||[]};
-            if(!sr.data.length)throw new Error("Is class ka student roster offline cache mein nahi hai. Internet par ek baar Attendance kholein.");
+            if(!sr.data.length)throw new Error("The student roster for this class is not available in the offline cache. Open Attendance once while online.");
           }
           const map=new Map((ar.data||[]).map(x=>[x.student_id,x.status]));
           box.innerHTML=(sr.data||[]).map(s=>{
@@ -3083,7 +3083,7 @@ async function openDataModule(moduleName, content) {
         else if(classes.length===1)select.value=classes[0].id;
         select.onchange=loadHistory;classId=select.value;
       }
-      if(!parent&&!classId){box.textContent="History dekhne ke liye class select karein.";return;}
+      if(!parent&&!classId){box.textContent="Select a class to view attendance history.";return;}
       box.textContent="Loading attendance dates...";
       let query=sb.from("attendance").select("student_id,class_id,attendance_date,status,students(full_name,roll_number),classes(class_name,section)");
       if(classId)query=query.eq("class_id",classId);
@@ -3094,8 +3094,8 @@ async function openDataModule(moduleName, content) {
       const dates=[...grouped.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
       box.innerHTML=dates.map(([date,items])=>{
         const present=items.filter(x=>String(x.status).toLowerCase()==="present").length,absent=items.filter(x=>String(x.status).toLowerCase()==="absent").length;
-        return '<button type="button" class="class-row att-history-date" data-date="'+safe(date)+'" style="display:block;width:100%;text-align:left;margin:6px 0"><b>'+safe(formatDate(date))+'</b><p>'+present+' Present · '+absent+' Absent · '+items.length+' Total</p><small>Is date ki poori list dekhein →</small></button>';
-      }).join("")||"<p>Is class ki attendance history nahi mili.</p>";
+        return '<button type="button" class="class-row att-history-date" data-date="'+safe(date)+'" style="display:block;width:100%;text-align:left;margin:6px 0"><b>'+safe(formatDate(date))+'</b><p>'+present+' Present · '+absent+' Absent · '+items.length+' Total</p><small>View the complete list for this date →</small></button>';
+      }).join("")||"<p>No attendance history was found for this class.</p>";
       box.querySelectorAll(".att-history-date").forEach(button=>button.addEventListener("click",()=>{
         const items=grouped.get(button.dataset.date)||[],date=button.dataset.date;
         details.innerHTML='<div class="panel"><button type="button" id="attHistoryBack">← Dates par wapas</button><h3>'+safe(formatDate(date))+' — Attendance Details</h3><p><b>Present:</b> '+items.filter(x=>String(x.status).toLowerCase()==="present").length+' · <b>Absent:</b> '+items.filter(x=>String(x.status).toLowerCase()==="absent").length+'</p>'+
@@ -3197,7 +3197,7 @@ async function openDataModule(moduleName, content) {
       (principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">Admission Fee har active student se har Academic Session mein ek baar lagegi. Har class ki annual rate set karein. Naye admission par fee automatically banegi; existing students ke liye neeche Generate button use karein. Ek session mein duplicate fee nahi banegi.</p><label>Class</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><button id="generateAnnualAdmissionFees" class="secondary">Generate / Check Annual Fees for This Session</button><p id="annualAdmissionGenerateMessage" class="muted">Existing active students ke liye ek baar generate karein. Repeat karne par duplicate nahi banegi.</p><div id="admissionScheduleList"></div></div>' +
       '<div class="panel"><h3>Class-wise Automatic Monthly Fee</h3><p class="muted">Principal har class ki monthly fee aur effective month set karein. Har mahine active students ki fee automatic create hogi.</p><label>Class</label><select id="feeScheduleClass"></select><label>Monthly Fee (₹)</label><input id="feeScheduleAmount" type="number" min="0" step="0.01"><label>Effective From</label><input id="feeScheduleMonth" type="month" value="'+currentMonth+'"><button id="saveFeeSchedule">Save Class Fee</button><p id="feeScheduleMessage"></p><div id="feeScheduleList"></div><button id="generateMonthlyFees" class="secondary">Generate / Check This Month Fees</button><p id="generateFeeMessage" class="muted">Automatic generation is also scheduled for the 1st of every month.</p></div>'+
       '<div class="panel"><h3>Student Discount — Principal Only</h3><p class="muted">Discount sirf Principal set kar sakta hai. Fixed rupees ya percentage choose karein. Effective month aur optional last month bhi set kar sakte hain.</p><label>Student</label><select id="discountStudent"></select><label>Discount Type</label><select id="discountType"><option value="fixed">Fixed Amount (₹)</option><option value="percent">Percentage (%)</option></select><label>Discount Value</label><input id="discountValue" type="number" min="0.01" step="0.01"><label>Effective From</label><input id="discountStart" type="month" value="'+currentMonth+'"><label>Until (optional)</label><input id="discountEnd" type="month"><label>Reason (optional)</label><input id="discountReason" placeholder="Sibling concession / scholarship"><button id="saveStudentDiscount">Save Discount</button><p id="discountMessage"></p><div id="discountList"></div></div>'+
-      '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payment pehle purane outstanding dues mein lagega. Extra amount student ke Advance Balance mein save hoga aur agli monthly fee se automatically adjust hoga.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Student select karein.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
+      '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payment pehle purane outstanding dues mein lagega. Extra amount student ke Advance Balance mein save hoga aur agli monthly fee se automatically adjust hoga.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Select a student.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
       '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
       (principal?'<div class="panel"><h3>Advance Balances</h3><div id="advanceBalances">Loading...</div></div>':'')+
       '<div class="panel"><h3>Fee Ledger — Monthly & Annual</h3><div id="feeLedger">Loading...</div></div>';
@@ -3242,12 +3242,12 @@ async function openDataModule(moduleName, content) {
         const class_id=document.getElementById("feeScheduleClass").value,monthly_amount=Number(document.getElementById("feeScheduleAmount").value),month=document.getElementById("feeScheduleMonth").value;
         const cls=classes.find(x=>x.id===class_id);
         if(!cls||!month||!Number.isFinite(monthly_amount)||monthly_amount<0){msg("feeScheduleMessage","Class, valid fee aur effective month bharein.",true);return;}
-        try{const {error}=await sb.from("class_fee_schedules").upsert({class_id,academic_year_id:cls.academic_year_id,monthly_amount,effective_month:month+"-01",created_by:(await sb.auth.getUser()).data.user?.id},{onConflict:"class_id,academic_year_id,effective_month"});if(error)throw error;msg("feeScheduleMessage","Class ki monthly fee save ho gayi.");await loadFeeSettings();}catch(e){msg("feeScheduleMessage",getErrorMessage(e),true);}
+        try{const {error}=await sb.from("class_fee_schedules").upsert({class_id,academic_year_id:cls.academic_year_id,monthly_amount,effective_month:month+"-01",created_by:(await sb.auth.getUser()).data.user?.id},{onConflict:"class_id,academic_year_id,effective_month"});if(error)throw error;msg("feeScheduleMessage","Monthly class fee saved successfully.");await loadFeeSettings();}catch(e){msg("feeScheduleMessage",getErrorMessage(e),true);}
       });
       document.getElementById("saveStudentDiscount").addEventListener("click",async()=>{
         const student_id=document.getElementById("discountStudent").value,student=students.find(x=>x.id===student_id),discount_type=document.getElementById("discountType").value,discount_value=Number(document.getElementById("discountValue").value),start=document.getElementById("discountStart").value,end=document.getElementById("discountEnd").value,reason=document.getElementById("discountReason").value.trim();
-        if(!student||!start||!Number.isFinite(discount_value)||discount_value<=0||(discount_type==="percent"&&discount_value>100)){msg("discountMessage","Student, valid discount aur effective month bharein. Percentage 100 se zyada nahi ho sakta.",true);return;}
-        try{const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");if(end&&end<start)throw new Error("Last month effective month se pehle nahi ho sakta.");const {error}=await sb.from("student_fee_discounts").insert({student_id,academic_year_id:year.id,discount_type,discount_value,effective_month:start+"-01",end_month:end?end+"-01":null,reason:reason||null,created_by:(await sb.auth.getUser()).data.user?.id});if(error)throw error;msg("discountMessage","Student discount save ho gaya.");document.getElementById("discountValue").value="";document.getElementById("discountReason").value="";await loadFeeSettings();}catch(e){msg("discountMessage",getErrorMessage(e),true);}
+        if(!student||!start||!Number.isFinite(discount_value)||discount_value<=0||(discount_type==="percent"&&discount_value>100)){msg("discountMessage","Enter a student, a valid discount, and an effective month. The percentage cannot exceed 100.",true);return;}
+        try{const year=await getActiveAcademicYear();if(!year)throw new Error("There is no active academic session.");if(end&&end<start)throw new Error("The end month cannot be earlier than the effective month.");const {error}=await sb.from("student_fee_discounts").insert({student_id,academic_year_id:year.id,discount_type,discount_value,effective_month:start+"-01",end_month:end?end+"-01":null,reason:reason||null,created_by:(await sb.auth.getUser()).data.user?.id});if(error)throw error;msg("discountMessage","Student discount saved successfully.");document.getElementById("discountValue").value="";document.getElementById("discountReason").value="";await loadFeeSettings();}catch(e){msg("discountMessage",getErrorMessage(e),true);}
       });
       document.getElementById("generateMonthlyFees").addEventListener("click",async()=>{
         const button=document.getElementById("generateMonthlyFees");button.disabled=true;
@@ -3255,7 +3255,7 @@ async function openDataModule(moduleName, content) {
       });
       document.getElementById("recordPayment").addEventListener("click",async()=>{
         const student_id=document.getElementById("paymentStudent").value,amount_paid=Number(document.getElementById("paymentAmount").value),payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value,receipt_number=document.getElementById("receiptNumber").value.trim()||null;
-        if(!student_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Student, valid amount aur payment date zaroori hain.",true);return;}
+        if(!student_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Student, a valid amount, and payment date are required.",true);return;}
         try{const {data,error}=await sb.rpc("record_student_fee_payment",{p_student_id:student_id,p_amount:amount_paid,p_payment_date:payment_date,p_payment_method:payment_method,p_receipt_number:receipt_number});if(error)throw error;msg("paymentMessage","Payment save ho gayi. "+formatAmount(data.amount_applied||0)+" purani fees mein adjust hui aur "+formatAmount(data.advance_credit_added||0)+" Advance Balance mein gayi.");document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();}catch(e){msg("paymentMessage",getErrorMessage(e),true);}
       });
       await loadAdmissionFeeSettings();
@@ -3275,10 +3275,10 @@ async function openDataModule(moduleName, content) {
         const creditByStudent=new Map();creditRows.forEach(c=>creditByStudent.set(c.student_id,(creditByStudent.get(c.student_id)||0)+Number(c.remaining_amount||0)));
         document.getElementById("paymentStudent").innerHTML='<option value="">Select student</option>'+studentsForPaymentOptions();
         function studentsForPaymentOptions(){return [...new Map([...students,...feeRows.map(x=>x.students).filter(Boolean),...creditRows.map(x=>({id:x.student_id,full_name:x.students?.full_name,admission_number:x.students?.admission_number}))].filter(x=>x?.id).map(x=>[x.id,x])).values()].sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name))).map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · Due '+formatAmount(balances.get(st.id)?.remaining||0)+' · Advance '+formatAmount(creditByStudent.get(st.id)||0)+'</option>').join("");}
-        document.getElementById("studentFeeBalance").textContent="Student select karein.";
+        document.getElementById("studentFeeBalance").textContent="Select a student.";
         const creditsByStudent=new Map();creditRows.forEach(c=>{const key=c.student_id;const v=creditsByStudent.get(key)||{name:c.students?.full_name||"Student",amount:0};v.amount+=Number(c.remaining_amount||0);creditsByStudent.set(key,v);});
-        document.getElementById("advanceBalances").innerHTML=[...creditsByStudent.values()].map(x=>'<p class="class-row"><b>'+safe(x.name)+'</b> · Advance Balance: <strong>'+formatAmount(x.amount)+'</strong></p>').join("")||'<p class="muted">Abhi kisi student ka advance balance nahi hai.</p>';
-        document.getElementById("paymentStudent").onchange=()=>{const id=document.getElementById("paymentStudent").value;const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;document.getElementById("studentFeeBalance").textContent=id?"Outstanding: "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Student select karein.";};
+        document.getElementById("advanceBalances").innerHTML=[...creditsByStudent.values()].map(x=>'<p class="class-row"><b>'+safe(x.name)+'</b> · Advance Balance: <strong>'+formatAmount(x.amount)+'</strong></p>').join("")||'<p class="muted">No student has an advance balance yet.</p>';
+        document.getElementById("paymentStudent").onchange=()=>{const id=document.getElementById("paymentStudent").value;const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;document.getElementById("studentFeeBalance").textContent=id?"Outstanding: "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Select a student.";};
       }
       document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid),gross=Number(item.gross_amount??item.amount),discount=Number(item.discount_amount||0),month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):(item.fee_type==="admission"?"Annual Admission Fee":"One-time / Older Fee"),status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(item.fee_type==="admission"?"Annual Admission Fee":month)+'</b>'+(teacher?'<p>Class: '+safe(item.students?.classes?.class_name||"")+' '+safe(item.students?.classes?.section||"")+'</p>':'')+'<p>Fee: '+formatAmount(gross)+(discount?' · Discount: '+formatAmount(discount):'')+' · Net Payable: '+formatAmount(item.amount)+'</p><p>Paid / Advance Adjusted: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';}).join("")||"<p>No fee records added yet.</p>";
     }
@@ -3322,12 +3322,12 @@ async function openDataModule(moduleName, content) {
         const entries=rows.map(row=>{const obtainedRaw=row.querySelector(".result-obtained").value.trim(),maximumRaw=row.querySelector(".result-maximum").value.trim();return {subject:row.querySelector(".result-subject").value.trim(),obtainedRaw,maximumRaw,marks_obtained:Number(obtainedRaw),max_marks:Number(maximumRaw)};}).filter(x=>x.subject||x.obtainedRaw!==""||x.maximumRaw!=="100");
         if(!classSelect.value||!student_id||!exam_name||!entries.length){msg("resultMessage","Class, student, exam aur kam se kam ek subject bharein.",true);return;}
         const names=entries.map(x=>x.subject.toLowerCase());
-        if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Har subject ke valid marks bharein. Subject repeat na karein aur obtained marks maximum se zyada na hon.",true);return;}
+        if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Enter valid marks for every subject. Do not repeat subjects, and obtained marks must not exceed the maximum marks.",true);return;}
         try{
-          const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");
+          const year=await getActiveAcademicYear();if(!year)throw new Error("There is no active academic session.");
           const payload=entries.map(x=>({subject:x.subject,marks_obtained:x.marks_obtained,max_marks:x.max_marks,student_id,exam_name,academic_year_id:year.id}));
           const saved=await window.JLPSOffline.save("results",payload);
-          msg("resultMessage",saved.offline?"Marks device par save hue; internet aate hi Sync honge.":"Complete marksheet save ho gayi. Total, percentage aur grade neeche dikh rahe hain.");
+          msg("resultMessage",saved.offline?"Marks saved on this device and will sync when internet is available.":"The complete marksheet has been saved. The total, percentage, and grade are shown below.");
           subjectRows.innerHTML="";addSubjectRow();document.getElementById("examName").value="";
           await loadResults();
         }catch(e){msg("resultMessage",getErrorMessage(e),true);}
@@ -3359,11 +3359,11 @@ async function openDataModule(moduleName, content) {
     if(teacher){const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();if(pr.error)throw pr.error;canPublish=!!pr.data?.can_publish_notices;}
     content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea><button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
     if(canPublish)document.getElementById("publishNotice").addEventListener("click",async()=>{
-      const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim();if(!title||!messageText){msg("noticeStatus","Title aur message zaroori hain.",true);return;}
+      const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim();if(!title||!messageText){msg("noticeStatus","A title and message are required.",true);return;}
       try{
         const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id}).select("id").single();
         if(error)throw error;
-        let pushMessage="Notice publish ho gaya.";
+        let pushMessage="Notice published successfully.";
         try {
           const result=await sendNoticeBackgroundPush(notice.id);
           pushMessage += " Background notifications sent: "+(result.sent||0)+".";
@@ -3429,7 +3429,7 @@ async function openDataModule(moduleName, content) {
         try{
           const {error}=await sb.from("timetable").insert({class_id,day_of_week,subject,start_time,end_time,teacher_user_id});
           if(error)throw error;
-          msg("ttMessage","Timetable period add ho gaya.");
+          msg("ttMessage","Timetable period added successfully.");
           document.getElementById("ttSubject").value="";document.getElementById("ttStart").value="";document.getElementById("ttEnd").value="";
           await loadTimetable();
         }catch(e){msg("ttMessage",getErrorMessage(e),true);}
@@ -3466,7 +3466,7 @@ async function openDataModule(moduleName, content) {
           const subject=prompt("Subject:",item.subject);if(subject===null)return;
           const start_time=prompt("Start time (HH:MM):",String(item.start_time||"").slice(0,5));if(start_time===null)return;
           const end_time=prompt("End time (HH:MM):",String(item.end_time||"").slice(0,5));if(end_time===null)return;
-          if(!subject.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end_time)||end_time<=start_time){alert("Subject aur valid time range enter karein.");return;}
+          if(!subject.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start_time)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end_time)||end_time<=start_time){alert("Enter a subject and a valid time range.");return;}
           const clash=timetableRows.find(x=>
             x.id!==item.id && x.day_of_week===item.day_of_week &&
             start_time<x.end_time && end_time>x.start_time &&
@@ -3488,8 +3488,8 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Teachers"){
-    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Sirf selected teachers ko school notice publish karne ki permission milegi.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Teacher ko is class mein kaunsi zimmedari deni hai, woh select karein.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Class In-charge ko hi apni assigned class mein student admission add karne ki permission milegi. Baaki roles ko normal assigned teacher permissions milengi.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
+    if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
+    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Only selected teachers will have permission to publish school notices.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Teacher ko is class mein kaunsi zimmedari deni hai, woh select karein.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Class In-charge ko hi apni assigned class mein student admission add karne ki permission milegi. Baaki roles ko normal assigned teacher permissions milengi.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const activeYear = await getActiveAcademicYear();
     if (!activeYear) throw new Error("Active academic session nahi mila.");
     let tr,cr;
@@ -3516,10 +3516,10 @@ async function openDataModule(moduleName, content) {
       const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
       if(!full_name||!normalizePhone(phone)){status.textContent="Teacher ka naam aur valid 10 digit mobile number bharein.";return;}
       if(!confirm("Naya teacher login create karein?"))return;
-      button.disabled=true;status.textContent="Teacher account create ho raha hai...";out.innerHTML="";
+      button.disabled=true;status.textContent="Creating the teacher account...";out.innerHTML="";
       try{
         const {data,error}=await sb.functions.invoke("create-teacher-account",{body:{full_name,phone}});
-        if(error)throw error;if(!data?.success)throw new Error(data?.error||"Teacher account create nahi hua.");
+        if(error)throw error;if(!data?.success)throw new Error(data?.error||"Could not create the teacher account.");
         out.innerHTML='<div class="panel"><h3 class="success">Teacher Account Created</h3><p><b>Name:</b> '+safe(data.full_name)+'</p><p><b>Login Mobile:</b> '+safe(data.login_mobile)+'</p><label>Initial Password (shown only once)</label><input id="newTeacherTempPassword" readonly value="'+safe(data.password)+'"><button type="button" onclick="copyTeacherTempPassword()">Copy Password</button><p class="muted">Password ko teacher ko securely share karein. Baad mein original password retrieve nahi kiya ja sakta.</p></div>';
         const teacherSelect=document.getElementById("assignTeacher");
         if(teacherSelect && ![...teacherSelect.options].some(option=>option.value===data.user_id)){
@@ -3563,13 +3563,13 @@ async function openDataModule(moduleName, content) {
         try {
           const {data,error} = await sb.functions.invoke("set-teacher-status",{body:{user_id:teacher.user_id,active:nextActive}});
           if (error) throw error;
-          if (!data?.success) throw new Error(data?.error || "Teacher status update nahi hua.");
+          if (!data?.success) throw new Error(data?.error || "Could not update the teacher status.");
           teacher.is_active = nextActive;
           if (!nextActive) teacher.can_publish_notices = false;
           renderTeacherPermissions();
           document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).filter(t=>t.is_active!==false).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
           await loadAssignments();
-          alert(nextActive ? "Teacher account reactivate ho gaya. Class assign dobara karein." : "Teacher login deactivate ho gaya. Purane school records safe hain.");
+          alert(nextActive ? "Teacher account reactivated. Assign the class again." : "Teacher login deactivated. Previous school records are preserved.");
         } catch(error) {
           alert("Teacher status update failed: " + getErrorMessage(error));
           button.disabled = false;
@@ -3581,7 +3581,7 @@ async function openDataModule(moduleName, content) {
     document.getElementById("assignClass").innerHTML=optionClasses(cr.data||[]);
     document.getElementById("saveAssignment").addEventListener("click",async()=>{
       const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,assignment_type=document.getElementById("assignmentType").value;
-      if(!teacher_user_id||!class_id||!assignment_type){msg("assignmentMessage","Teacher, class aur assignment type select karein.",true);return;}
+      if(!teacher_user_id||!class_id||!assignment_type){msg("assignmentMessage","Select a teacher, class, and assignment type.",true);return;}
       try {
         const result=await window.JLPSOffline.rpc("principal_upsert_teacher_assignment",{p_teacher_user_id:teacher_user_id,p_class_id:class_id,p_assignment_type:assignment_type});
         if(result.offline) {
@@ -3591,8 +3591,8 @@ async function openDataModule(moduleName, content) {
           await window.JLPSOffline.snapshot("teacherAssignments",next);
           msg("assignmentMessage","Class assignment device par save hai. Internet aate hi Principal permission ke saath Sync hogi.");
         } else {
-          if(!result.data?.success)throw new Error(result.data?.error||"Assignment save nahi hua.");
-          msg("assignmentMessage","Class assignment save ho gaya.");
+          if(!result.data?.success)throw new Error(result.data?.error||"Could not save the assignment.");
+          msg("assignmentMessage","Class assignment saved successfully.");
         }
         await loadAssignments();
       } catch(e){msg("assignmentMessage",getErrorMessage(e),true);}
@@ -3619,7 +3619,7 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Year-end Cleanup"){
-    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
     content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Download the full Excel backup for this session first. Only selected records will be deleted. Student profiles, parent records, child links, classes, and login accounts will not be deleted by this tool.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
     const yr=await sb.from("academic_years").select("id,name").order("start_date",{ascending:false});if(yr.error)throw yr.error;
     document.getElementById("cleanupYearSelect").innerHTML='<option value="">Select session</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
@@ -3641,7 +3641,7 @@ async function openDataModule(moduleName, content) {
     }
     async function loadYearCleanup(){
       const yearId=document.getElementById("cleanupYearSelect").value,box=document.getElementById("yearCleanupRows"),del=document.getElementById("runYearCleanup");
-      del.disabled=true;if(!yearId){box.textContent="Session select karein.";return;}box.textContent="Records load ho rahe hain...";
+      del.disabled=true;if(!yearId){box.textContent="Select an academic session.";return;}box.textContent="Loading records...";
       try{
         const classes=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",yearId);if(classes.error)throw classes.error;
         const classIds=(classes.data||[]).map(c=>c.id),classMap=new Map((classes.data||[]).map(c=>[c.id,c.class_name+" "+(c.section||"")]));
@@ -3677,10 +3677,10 @@ async function openDataModule(moduleName, content) {
     }
     async function runYearCleanup(){
       const yearId=document.getElementById("cleanupYearSelect").value,chosen=[...document.querySelectorAll(".year-clean-item:checked")];
-      if(!yearId||!chosen.length){msg("yearCleanupStatus","Delete karne ke liye records select karein.",true);return;}
+      if(!yearId||!chosen.length){msg("yearCleanupStatus","Select records to delete.",true);return;}
       const records={attendance:[],homework:[],fee_records:[],results:[],timetable:[],teacher_assignments:[]};
       chosen.forEach(x=>records[x.dataset.kind].push(x.value));
-      if(!confirm("Selected records permanently delete honge; fee payments bhi delete honge. Profiles, parent records aur classes safe rahenge. Confirm karein."))return;
+      if(!confirm("Selected records permanently delete honge; fee payments bhi delete honge. Profiles, parent records aur classes safe rahenge. Confirm."))return;
       const button=document.getElementById("runYearCleanup");button.disabled=true;
       try{const {data,error}=await sb.rpc("cleanup_academic_year_records",{p_academic_year_id:yearId,p_records:records});if(error)throw error;document.getElementById("yearCleanupStatus").textContent="Cleanup complete: "+JSON.stringify(data);await loadYearCleanup();}
       catch(e){msg("yearCleanupStatus","Cleanup failed: "+getErrorMessage(e),true);}
@@ -3690,9 +3690,9 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Parent Mobile Logins"){
-    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
     content.innerHTML='<h2>Parent Mobile Login Management</h2>'+
-      '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Mobile number daal kar Search karein. Is number se linked sabhi bachche ek saath dikhenge.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
+      '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Enter a mobile number and select Search. All children linked to this number will be shown together.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
       '<div class="panel"><h3>Create Parent Login</h3><p>Mobile number hi Parent ki Login ID hogi. Naye number par password generate hoga; wahi number dobara dene par existing login mein bachche judenge aur password nahi badlega.</p>'+
       '<label>Parent Name</label><input id="parentLoginName" placeholder="Parent name">'+
       '<label>Parent Mobile Number (Login ID)</label><input id="parentLoginPhone" type="tel" placeholder="Father ya Mother ka 10 digit number">'+
@@ -3774,9 +3774,9 @@ async function openDataModule(moduleName, content) {
       const button=document.getElementById("searchParentChildrenButton");
       results.innerHTML="";
       const normalized=normalizePhone(phone);
-      if(!normalized){status.textContent="Valid 10 digit mobile number daalein.";return;}
+      if(!normalized){status.textContent="Enter a valid 10-digit mobile number.";return;}
       const key=normalized.slice(-10);
-      button.disabled=true;status.textContent="Search ho raha hai...";
+      button.disabled=true;status.textContent="Searching...";
       try{
         // Keep parent lookup independent of nested PostgREST relationships.
         // This avoids a relationship/schema-cache error from blocking the whole search.
@@ -3800,7 +3800,7 @@ async function openDataModule(moduleName, content) {
         const children=[...unique.values()].sort((a,b)=>String(a.full_name||"").localeCompare(String(b.full_name||"")));
         const parentNames=parentMatches.map(p=>safe(p.full_name)).filter(Boolean);
         if(!children.length){
-          status.textContent="Is number se koi linked bachcha nahi mila.";
+          status.textContent="No children are linked to this number.";
           results.innerHTML='<p class="muted">Parent login link aur Father/Mother mobile dono jagah search kiya gaya.</p>';
           return;
         }
@@ -3850,11 +3850,11 @@ async function openDataModule(moduleName, content) {
       result.innerHTML="";
       if(!full_name||!normalizePhone(phone)||!student_ids.length){status.textContent="Parent name, valid 10 digit mobile number aur kam se kam ek student select karein.";return;}
       if(!confirm("Is mobile number ko Parent ki Login ID bana kar selected students link karne hain? Agar number pehle se registered hai to wahi password rahega."))return;
-      button.disabled=true;status.textContent="Parent login process ho raha hai...";
+      button.disabled=true;status.textContent="Processing the parent login...";
       try{
         const {data,error}=await sb.functions.invoke("create-user-account",{body:{full_name,phone,student_ids,relation}});
         if(error)throw error;
-        if(!data?.success)throw new Error(data?.error||"Parent login create/update nahi hua.");
+        if(!data?.success)throw new Error(data?.error||"Could not create or update the parent login.");
         if(data.existing_account){
           result.innerHTML='<div class="panel"><h3 class="success">Existing Parent Login Updated</h3><p><b>Login ID:</b> '+safe(data.login_mobile)+'</p><p><b>Total children:</b> '+safe(data.student_count)+'</p><p><b>Newly linked:</b> '+safe(data.added_count)+'</p><p>Isi mobile number aur pehle se diye gaye password se login hoga. Naya password nahi bana.</p></div>';
         }else{
@@ -3870,11 +3870,11 @@ async function openDataModule(moduleName, content) {
       const status=document.getElementById("resetFamilyMessage"),result=document.getElementById("resetFamilyResult"),button=document.getElementById("resetFamilyButton");
       if(!normalizePhone(phone)){status.textContent="Valid 10 digit mobile number bharein.";return;}
       if(!confirm("Is mobile number ka password reset karna hai? Naya password purane password ko replace karega."))return;
-      button.disabled=true;status.textContent="Secure password reset ho raha hai...";result.innerHTML="";
+      button.disabled=true;status.textContent="Performing a secure password reset...";result.innerHTML="";
       try{
         const {data,error}=await sb.functions.invoke("reset-family-password",{body:{phone}});
         if(error)throw error;
-        if(!data?.success)throw new Error(data?.error||"Password reset nahi hua.");
+        if(!data?.success)throw new Error(data?.error||"Could not reset the password.");
         result.innerHTML='<div class="panel"><h3 class="success">Password Reset Successfully</h3><p><b>Login ID (Mobile):</b> '+safe(data.login_mobile)+'</p><label>New Temporary Password (shown once)</label><input id="resetFamilyNewPassword" readonly value="'+safe(data.password)+'"><button type="button" onclick="copyResetFamilyPassword()">Copy Password</button><p class="muted">Password securely Parent ko share karein. Database mein plaintext save nahi hota.</p></div>';
         status.textContent="Reset complete.";
       }catch(e){status.textContent="Reset failed: "+getErrorMessage(e);}
@@ -3884,14 +3884,14 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Student Promotion"){
-    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Only selected students will be promoted. Students who have left, are inactive, transferred, or graduated will be excluded automatically. Previous session class-history records will be preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
+    if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
+    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Only selected students will be promoted. Students who have left, are inactive, transferred, or graduated will be excluded automatically. Previous session class-history records will be preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Select the previous session and target class first.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
     const [yr,active]=await Promise.all([
       sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
       getActiveAcademicYear()
     ]);
     if(yr.error)throw yr.error;
-    if(!active)throw new Error("Pehle naya Academic Session create karke Active karein.");
+    if(!active)throw new Error("Create and activate the new academic session first.");
     const years=(yr.data||[]).filter(y=>!y.is_active);
     document.getElementById("promotionSourceYear").innerHTML='<option value="">Select previous session</option>'+years.map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
     const cls=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",active.id).eq("is_active",true).order("class_name");
@@ -3904,7 +3904,7 @@ async function openDataModule(moduleName, content) {
       const q=await sb.from("student_enrollments").select("student_id,enrollment_status,students!inner(id,full_name,admission_number,status),classes!inner(class_name,section,academic_year_id)").eq("academic_year_id",source.value).eq("enrollment_status","active").order("created_at");
       if(q.error){list.textContent=getErrorMessage(q.error);return;}
       const rows=(q.data||[]).filter(enrollment=>!["left","inactive","transferred","graduated"].includes(String(enrollment.students?.status||"").toLowerCase())).map(enrollment=>({...enrollment.students,classes:enrollment.classes}));
-      if(!rows.length){list.innerHTML="<p>Is session mein promote karne ke liye koi active student nahi mila.</p>";return;}
+      if(!rows.length){list.innerHTML="<p>No active students are available to promote from this session.</p>";return;}
       list.innerHTML='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll"> Select all eligible students</label><b>'+rows.length+' eligible students</b></div>'+rows.map(st=>'<div class="class-row"><label><input type="checkbox" class="promotion-student" value="'+safe(st.id)+'"> <b>'+safe(st.full_name)+'</b> · '+safe(st.admission_number||"")+' · '+safe(st.classes?.class_name||"")+' '+safe(st.classes?.section||"")+'</label></div>').join("");
       document.getElementById("promotionSelectAll").addEventListener("change",e=>{list.querySelectorAll(".promotion-student").forEach(c=>c.checked=e.target.checked);go.disabled=!list.querySelector(".promotion-student:checked");});
       list.querySelectorAll(".promotion-student").forEach(c=>c.addEventListener("change",()=>{go.disabled=!list.querySelector(".promotion-student:checked");}));
@@ -3927,9 +3927,9 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Academic Years"){
-    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
     content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">Export includes school records visible to Principal. Keep this file securely.</p><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
-    document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Valid session name aur dates bharein.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session create ho gaya. Activate karne ke liye list se select karein.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
+    document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Enter a valid session name and date range.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session created. Select it from the list to activate it.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
     async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
     await loadYears();return;
   }
@@ -3977,13 +3977,13 @@ async function editTeacherAccount(userId, currentName, currentPhone) {
 async function setTeacherNoticePermission(userId, enabled) {
   if (!hasRole("principal")) return;
   const status = document.getElementById("teacherPermissionStatus");
-  if (status) status.textContent = "Permission update ho rahi hai...";
+  if (status) status.textContent = "Updating permissions...";
   try {
     const { data, error } = await sb.functions.invoke("set-teacher-notice-permission", {
       body: { teacher_user_id: userId, can_publish: !!enabled }
     });
     if (error) throw error;
-    if (!data?.success) throw new Error(data?.error || "Permission update nahi hui.");
+    if (!data?.success) throw new Error(data?.error || "Could not update the permission.");
     const checkbox = document.querySelector('[data-teacher-permission="' + userId + '"]');
     const stateLabel = checkbox?.closest("label")?.querySelector("small");
     if (stateLabel) stateLabel.textContent = enabled ? "Allowed" : "Not allowed";
@@ -4019,7 +4019,7 @@ async function activateAcademicYear(id) {
 
 async function exportSchoolBackup() {
   if (!hasRole("principal")) { alert("Only Principal can export school data."); return; }
-  if (!window.XLSX) { alert("Excel export library load nahi hui. Page refresh karke retry karein."); return; }
+  if (!window.XLSX) { alert("The Excel export library could not be loaded. Refresh the page and try again."); return; }
   if (!confirm("Full school backup Excel mein download karein? Ismein students, parents, contact details, attendance, fees aur school records honge. File ko secure rakhein.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
@@ -4027,7 +4027,7 @@ async function exportSchoolBackup() {
   try {
     const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
-    if (!backupYears?.length) throw new Error("Academic sessions nahi mile.");
+    if (!backupYears?.length) throw new Error("No academic sessions were found.");
     const recordCounts = {};
     const workbook = XLSX.utils.book_new();
     for (const table of tables) {
@@ -4064,7 +4064,7 @@ async function exportSchoolBackup() {
       });
       if (logError) throw new Error("Excel file bani, lekin " + year.name + " ka backup log save nahi hua; cleanup blocked rahega. " + logError.message);
     }
-    alert("Full Excel backup generate ho gaya aur sabhi academic sessions ke liye log ho gaya. File ko apne device par secure rakhein.");
+    alert("The full Excel backup has been generated and logged for all academic sessions. Keep the file secure on your device.");
   } catch (e) {
     alert("Excel backup failed: " + getErrorMessage(e));
   } finally {
