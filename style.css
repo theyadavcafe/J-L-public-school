@@ -886,3 +886,68 @@ footer {
   .timetable-period { align-items: flex-start; flex-direction: column; }
   .timetable-actions { width: 100%; }
 }
+
+
+/* Attendance roster: keep roll, student name and both choices on one line,
+   including narrow mobile screens. */
+.portal-module-content .attendance-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.portal-module-content .attendance-roll {
+  flex: 0 0 34px;
+  min-width: 34px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.portal-module-content .attendance-student-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.portal-module-content label.attendance-choice {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.portal-module-content label.attendance-choice input.att-status {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .portal-module-content .attendance-row {
+    gap: 5px;
+    padding: 9px 7px;
+  }
+  .portal-module-content .attendance-roll {
+    flex-basis: 27px;
+    min-width: 27px;
+    font-size: 12px;
+  }
+  .portal-module-content .attendance-student-name {
+    font-size: 12px;
+  }
+  .portal-module-content label.attendance-choice {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .portal-module-content label.attendance-choice input.att-status {
+    width: 14px;
+    height: 14px;
+  }
+}
