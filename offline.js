@@ -1,0 +1,157 @@
+/* J L PUBLIC SCHOOL Offline Engine v1
+   Local IndexedDB snapshots + authenticated outbox.
+   Only attendance, homework and results writes are queueable in this release. */
+(function () {
+  "use strict";
+  const DB_NAME = "jlps-offline-v1";
+  const SNAP = "snapshots";
+  const OUTBOX = "outbox";
+  let dbPromise = null, client = null, userId = null, running = false;
+
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) return reject(new Error("IndexedDB unavailable"));
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(SNAP)) db.createObjectStore(SNAP, { keyPath: "key" });
+        if (!db.objectStoreNames.contains(OUTBOX)) {
+          const s = db.createObjectStore(OUTBOX, { keyPath: "id" });
+          s.createIndex("user_id", "user_id", { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+  async function request(store, mode, action) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, mode);
+      const req = action(tx.objectStore(store));
+      if (req) {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } else {
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      }
+    });
+  }
+  const put = (store, value) => request(store, "readwrite", s => s.put(value));
+  const get = (store, key) => request(store, "readonly", s => s.get(key));
+  const all = store => request(store, "readonly", s => s.getAll());
+  const del = (store, key) => request(store, "readwrite", s => s.delete(key));
+
+  function networkError(error) {
+    const m = String(error && error.message || error || "").toLowerCase();
+    return !navigator.onLine || /failed to fetch|fetch failed|network|offline|load failed|timeout|connection/.test(m);
+  }
+  async function snapshot(key, value) {
+    if (!userId) return;
+    if (arguments.length > 1) {
+      await put(SNAP, { key: userId + ":" + key, user_id: userId, name: key, data: value, saved_at: new Date().toISOString() });
+      return value;
+    }
+    const row = await get(SNAP, userId + ":" + key);
+    return row ? row.data : null;
+  }
+  async function queue(table, rows, conflict) {
+    if (!userId) throw new Error("Offline save ke liye signed-in account chahiye.");
+    const item = {
+      id: crypto.randomUUID(), user_id: userId, table,
+      rows: rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() })),
+      conflict: conflict || null, status: "pending", created_at: new Date().toISOString()
+    };
+    await put(OUTBOX, item);
+    await renderStatus();
+    return item;
+  }
+  async function save(table, rows, conflict) {
+    if (!["attendance", "homework", "results"].includes(table)) throw new Error("Is module ka offline save abhi enabled nahi hai.");
+    const payload = rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() }));
+    if (!navigator.onLine) {
+      await queue(table, payload, conflict);
+      return { offline: true, rows: payload };
+    }
+    const result = await client.from(table).upsert(payload, conflict ? { onConflict: conflict } : {});
+    if (!result.error) return { offline: false, rows: payload };
+    if (!networkError(result.error)) throw result.error;
+    await queue(table, payload, conflict);
+    return { offline: true, rows: payload };
+  }
+  async function pending() {
+    if (!userId) return [];
+    return (await all(OUTBOX)).filter(x => x.user_id === userId && x.status === "pending").sort((a,b) => a.created_at.localeCompare(b.created_at));
+  }
+  async function sync() {
+    if (running || !navigator.onLine || !client || !userId) return;
+    running = true;
+    try {
+      const list = await pending();
+      for (const item of list) {
+        const opts = item.conflict ? { onConflict: item.conflict } : {};
+        const result = await client.from(item.table).upsert(item.rows, opts);
+        if (!result.error) {
+          await del(OUTBOX, item.id);
+        } else if (networkError(result.error)) {
+          break;
+        } else {
+          item.status = "blocked";
+          item.last_error = String(result.error.message || result.error);
+          item.failed_at = new Date().toISOString();
+          await put(OUTBOX, item);
+        }
+      }
+    } catch (e) { console.warn("JLPS offline sync:", e); }
+    finally { running = false; await renderStatus(); }
+  }
+  async function counts() {
+    if (!userId) return { pending: 0, blocked: 0 };
+    const rows = (await all(OUTBOX)).filter(x => x.user_id === userId);
+    return { pending: rows.filter(x => x.status === "pending").length, blocked: rows.filter(x => x.status === "blocked").length };
+  }
+  async function renderStatus() {
+    const el = document.getElementById("jlpsOfflineStatus");
+    if (!el) return;
+    const c = await counts();
+    el.textContent = (navigator.onLine ? "🟢 Online" : "🔴 Offline") + " · " +
+      (c.pending ? c.pending + " बदलाव Sync बाकी" : "सभी बदलाव Sync हैं") +
+      (c.blocked ? " · " + c.blocked + " बदलाव में जाँच चाहिए" : "");
+    const btn = document.getElementById("jlpsSyncNow");
+    if (btn) btn.disabled = !navigator.onLine || running;
+  }
+  function attachStatus() {
+    const header = document.querySelector(".portal-topbar");
+    if (!header) return;
+    if (!document.getElementById("jlpsOfflineStatus")) {
+      const bar = document.createElement("div");
+      bar.id = "jlpsOfflineStatus";
+      bar.style.cssText = "padding:8px 14px;background:#eef4fb;color:#173b63;font-size:13px;border-bottom:1px solid #d8e2ee;display:flex;align-items:center;gap:12px;flex-wrap:wrap";
+      bar.innerHTML = '<span id="jlpsOfflineStatusText"></span><button id="jlpsSyncNow" type="button" style="padding:5px 9px;border:1px solid #b8c7d9;border-radius:7px;background:white;color:#123b70">Sync Now</button>';
+      header.insertAdjacentElement("afterend", bar);
+      document.getElementById("jlpsSyncNow").addEventListener("click", sync);
+    }
+    renderStatus();
+  }
+  async function clearUserSnapshots() {
+    if (!userId) return;
+    const rows = (await all(SNAP)).filter(x => x.user_id === userId);
+    for (const row of rows) await del(SNAP, row.key);
+  }
+  window.JLPSOffline = {
+    init(sbClient) { client = sbClient; },
+    setUser(profile) { userId = profile && profile.user_id || null; attachStatus(); if (navigator.onLine) sync(); },
+    snapshot,
+    save,
+    pending,
+    sync,
+    renderStatus,
+    clearUserSnapshots,
+    isNetworkError: networkError
+  };
+  window.addEventListener("online", () => { sync(); renderStatus(); });
+  window.addEventListener("offline", renderStatus);
+})();
