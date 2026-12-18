@@ -1,5 +1,5 @@
-const CACHE_NAME = "jlps-pwa-v3";
-const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./config.js", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "jlps-pwa-v4";
+const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./offline.js", "./config.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -11,14 +11,23 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  const sameOrigin = url.origin === self.location.origin;
+  const approvedCdn = url.origin === "https://cdn.jsdelivr.net";
+  if (!sameOrigin && !approvedCdn) return;
   event.respondWith(fetch(request).then(response => {
-    if (response && response.ok) {
+    if (response && (response.ok || response.type === "opaque")) {
       const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+      caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
     }
     return response;
-  }).catch(() => caches.match(request).then(cached => cached || caches.match("./index.html"))));
+  }).catch(async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    if (sameOrigin && request.mode === "navigate") return caches.match("./index.html");
+    return new Response("Offline resource not cached yet.", { status: 503, headers: { "Content-Type": "text/plain" } });
+  }));
 });
 
 self.addEventListener("push", event => {
