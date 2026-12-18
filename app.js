@@ -2893,6 +2893,7 @@ async function logout() {
     await sb.removeChannel(noticeRealtimeChannel);
     noticeRealtimeChannel = null;
   }
+  await window.JLPSOffline?.clearUserSnapshots().catch(()=>{});
   currentProfile = null;
   resetProfileState();
   window.location.reload();
@@ -3460,6 +3461,7 @@ async function openDataModule(moduleName, content) {
         const teacher = (tr.data || []).find(item => item.user_id === button.dataset.editTeacher);
         if (teacher) editTeacherAccount(teacher.user_id, teacher.full_name, teacher.phone || "");
       }));
+      if (!navigator.onLine) box.querySelectorAll("input,button").forEach(control => { if (!control.hasAttribute("data-remove-assignment")) control.disabled = true; });
       box.querySelectorAll("[data-toggle-teacher]").forEach(button => button.addEventListener("click", async () => {
         const teacher = (tr.data || []).find(item => item.user_id === button.dataset.toggleTeacher);
         if (!teacher) return;
