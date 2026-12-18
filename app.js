@@ -486,6 +486,7 @@ const modules = [
   { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Academic Years", icon: "📅", roles: ["principal"] },
+  { name: "Student Promotion", icon: "🎓", roles: ["principal"] },
   { name: "Parent Mobile Logins", icon: "📱", roles: ["principal"] },
   { name: "Year-end Cleanup", icon: "🗂️", roles: ["principal"] }
 ];
@@ -2596,7 +2597,7 @@ async function openClasses(content) {
         <option value="">Select Class</option>
         ${["Nursery","LKG","UKG","Class 1","Class 2","Class 3",
           "Class 4","Class 5","Class 6","Class 7","Class 8",
-          "Class 9","Class 10"]
+          "Class 9","Class 10","Class 11","Class 12"]
           .map(c => `<option value="${c}">${c}</option>`).join("")}
       </select>
 
@@ -3792,6 +3793,49 @@ async function openDataModule(moduleName, content) {
         status.textContent="Reset complete.";
       }catch(e){status.textContent="Reset failed: "+getErrorMessage(e);}
       finally{button.disabled=false;}
+    });
+    return;
+  }
+
+  if(moduleName==="Student Promotion"){
+    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Sirf selected students move honge. Jo school chhod chuke hain unhe select na karein; unka status Left hi rakhein.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
+    const [yr,active]=await Promise.all([
+      sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
+      getActiveAcademicYear()
+    ]);
+    if(yr.error)throw yr.error;
+    if(!active)throw new Error("Pehle naya Academic Session create karke Active karein.");
+    const years=(yr.data||[]).filter(y=>!y.is_active);
+    document.getElementById("promotionSourceYear").innerHTML='<option value="">Select previous session</option>'+years.map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
+    const cls=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",active.id).eq("is_active",true).order("class_name");
+    if(cls.error)throw cls.error;
+    document.getElementById("promotionTargetClass").innerHTML='<option value="">Select new session class</option>'+(cls.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
+    const source=document.getElementById("promotionSourceYear"),target=document.getElementById("promotionTargetClass"),list=document.getElementById("promotionStudentList"),go=document.getElementById("promoteSelectedStudents");
+    async function loadPromotionStudents(){
+      go.disabled=true;list.textContent="Loading previous session students...";
+      if(!source.value||!target.value){list.textContent="Previous session aur new class dono select karein.";return;}
+      const q=await sb.from("students").select("id,full_name,admission_number,status,class_id,classes!inner(class_name,section,academic_year_id)").eq("classes.academic_year_id",source.value).order("full_name");
+      if(q.error){list.textContent=getErrorMessage(q.error);return;}
+      const rows=(q.data||[]).filter(st=>!["left","inactive","transferred"].includes(String(st.status||"").toLowerCase()));
+      if(!rows.length){list.innerHTML="<p>Is session mein promote karne ke liye koi active student nahi mila.</p>";return;}
+      list.innerHTML='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll"> Select all eligible students</label><b>'+rows.length+' eligible students</b></div>'+rows.map(st=>'<div class="class-row"><label><input type="checkbox" class="promotion-student" value="'+safe(st.id)+'"> <b>'+safe(st.full_name)+'</b> · '+safe(st.admission_number||"")+' · '+safe(st.classes?.class_name||"")+' '+safe(st.classes?.section||"")+'</label></div>').join("");
+      document.getElementById("promotionSelectAll").addEventListener("change",e=>{list.querySelectorAll(".promotion-student").forEach(c=>c.checked=e.target.checked);go.disabled=!list.querySelector(".promotion-student:checked");});
+      list.querySelectorAll(".promotion-student").forEach(c=>c.addEventListener("change",()=>{go.disabled=!list.querySelector(".promotion-student:checked");}));
+      document.getElementById("promotionInfo").textContent="Target: "+(cls.data||[]).find(c=>c.id===target.value)?.class_name+" "+((cls.data||[]).find(c=>c.id===target.value)?.section||"")+" · Active session: "+active.name;
+    }
+    source.addEventListener("change",loadPromotionStudents);target.addEventListener("change",loadPromotionStudents);
+    go.addEventListener("click",async()=>{
+      const ids=[...list.querySelectorAll(".promotion-student:checked")].map(c=>c.value);
+      if(!ids.length)return;
+      if(!confirm(ids.length+" selected students ko new session ki selected class mein promote karein? Purane session ke attendance, results aur fee records preserve rahenge."))return;
+      go.disabled=true;document.getElementById("promotionStatus").textContent="Promoting students...";
+      try{
+        const result=await sb.rpc("principal_promote_students",{p_target_class_id:target.value,p_student_ids:ids});
+        if(result.error)throw result.error;
+        document.getElementById("promotionStatus").textContent="Complete. Promoted: "+(result.data?.promoted??0)+", skipped: "+(result.data?.skipped??0)+".";
+        await loadPromotionStudents();
+      }catch(e){document.getElementById("promotionStatus").textContent="Promotion failed: "+getErrorMessage(e);go.disabled=false;}
     });
     return;
   }
