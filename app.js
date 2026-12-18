@@ -4137,7 +4137,7 @@ async function exportSchoolBackup() {
       const sheet = XLSX.utils.json_to_sheet(all.length ? all : [{ info: "No records" }]);
       XLSX.utils.book_append_sheet(workbook, sheet, table.slice(0,31));
     }
-    const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\\.\\d+Z$/,"Z") + ".xlsx";
+    const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     const summaryRows = [
       { Item: "Backup File", Value: fileName },
       { Item: "Created At (UTC)", Value: new Date().toISOString() },
