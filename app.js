@@ -728,7 +728,7 @@ async function login() {
   const button = document.getElementById("loginButton");
 
   if (!loginId || !password) {
-    showMessage("Mobile/Email aur password dono bharo.");
+    showMessage("Enter both your mobile number or email address and password.");
     return;
   }
 
@@ -1065,7 +1065,7 @@ function showPortalHome(fromHistory = false) {
   if (content) {
     content.innerHTML = `
       <h2>Welcome to School Dashboard</h2>
-      <p>Apna module kholne ke liye sidebar ya dashboard card par click karein.</p>
+      <p>Click a sidebar item or dashboard card to open a module.</p>
     `;
   }
 
@@ -1122,7 +1122,7 @@ async function loadParentChildren() {
       <h2>Parent Dashboard</h2>
       <p>Parent: ${safe(parent.full_name)}</p>
       <p>Mobile: ${safe(parent.phone)}</p>
-      <h3>Apne bachche ko select karein</h3>
+      <h3>Select your child</h3>
 
       <div class="dashboard-grid">
         ${children.map(link => {
@@ -1359,7 +1359,7 @@ async function openStudents(content) {
 
   content.innerHTML = `
     <h2>Student Management</h2>
-    <p>Class select karke student ki complete personal aur academic profile dekhein.</p>
+    <p>Select a class to view a student's complete personal and academic profile.</p>
 
     <div class="panel">
       <h3>Student Complete Profile</h3>
@@ -1780,7 +1780,7 @@ async function saveStudent(event) {
   if (admissionOverrideInput.trim() !== "") {
     const overrideAmount = Number(admissionOverrideInput);
     if (!payload.class_id) { message.textContent = "Select a class before setting an admission fee override."; return; }
-    if (!Number.isFinite(overrideAmount) || overrideAmount < 0) { message.textContent = "Admission fee override valid amount hona chahiye."; return; }
+    if (!Number.isFinite(overrideAmount) || overrideAmount < 0) { message.textContent = "Enter a valid amount for the admission fee override."; return; }
   }
 
   message.textContent = "Saving student...";
@@ -1793,7 +1793,7 @@ async function saveStudent(event) {
     try {
       if (overrideRaw !== undefined && overrideRaw.trim() !== "") {
         const overrideAmount = Number(overrideRaw);
-        if (!Number.isFinite(overrideAmount) || overrideAmount < 0) throw new Error("Admission fee override valid amount hona chahiye.");
+        if (!Number.isFinite(overrideAmount) || overrideAmount < 0) throw new Error("Enter a valid amount for the admission fee override.");
         const { data: admissionClass, error: classYearError } = await sb.from("classes").select("academic_year_id").eq("id", payload.class_id).single();
         if (classYearError) throw classYearError;
         if (!admissionClass?.academic_year_id) throw new Error("No academic session was found for the selected class.");
@@ -2339,7 +2339,7 @@ async function showCompleteStudentProfile(
       const payment_method = feeEditor.querySelector("[data-payment-method]").value;
       const receipt_number = feeEditor.querySelector("[data-payment-receipt]").value.trim() || null;
       const message = feeEditor.querySelector("[data-payment-message]");
-      if (!Number.isFinite(amount_paid) || amount_paid <= 0 || !payment_date) { message.textContent = "Valid amount aur payment date bharein."; return; }
+      if (!Number.isFinite(amount_paid) || amount_paid <= 0 || !payment_date) { message.textContent = "Enter a valid amount and payment date."; return; }
       try {
         const { data, error } = await sb.rpc("record_student_fee_payment", {
           p_student_id: studentId, p_amount: amount_paid, p_payment_date: payment_date,
@@ -2356,7 +2356,7 @@ async function showCompleteStudentProfile(
   } catch (error) {
     target.innerHTML = `
       <div class="panel">
-        <h3>Profile load nahi ho payi</h3>
+        <h3>Profile could not be loaded</h3>
         <p>${safe(getErrorMessage(error))}</p>
       </div>
     `;
@@ -2549,7 +2549,7 @@ async function createFamilyAccount() {
   const result = document.getElementById("familyResult");
   if (!result) return;
   if (!full_name || !phone || !normalizePhone(phone)) {
-    result.textContent = "Parent name aur sahi 10-digit mobile number bharein.";
+    result.textContent = "Enter the parent's name and a valid 10-digit mobile number.";
     return;
   }
   if (!student_ids.length) {
@@ -2647,7 +2647,7 @@ async function openClasses(content) {
 
   content.innerHTML = `
     <h2>Classes Management</h2>
-    <p>Active Academic Year ke liye classes aur sections manage karein.</p>
+    <p>Manage classes and sections for the active academic year.</p>
 
     <form id="classForm">
       <label>Class Name</label>
@@ -2769,11 +2769,11 @@ async function openHomeworkCleanup(content) {
 
   content.innerHTML = `
     <h2>Monthly Homework Cleanup</h2>
-    <p>Selected month homework preview karke delete karein.</p>
+    <p>Preview the selected month's homework before deleting it.</p>
 
     <div class="cleanup-warning">
       Warning: Delete kiya gaya homework permanently remove ho sakta hai.
-      Pehle records check karein.
+      Check the records first.
     </div>
 
     <label>Select Month</label>
@@ -2785,7 +2785,7 @@ async function openHomeworkCleanup(content) {
     </button>
 
     <div id="cleanupPreview">
-      <p>Month select karke preview karein.</p>
+      <p>Select a month to preview the records.</p>
     </div>
   `;
 
@@ -3231,7 +3231,7 @@ async function openDataModule(moduleName, content) {
       });
       document.getElementById("saveAdmissionSchedule").addEventListener("click",async()=>{
         const class_id=document.getElementById("admissionScheduleClass").value,amount=Number(document.getElementById("admissionScheduleAmount").value),cls=classes.find(x=>x.id===class_id);
-        if(!cls||!Number.isFinite(amount)||amount<0){msg("admissionScheduleMessage","Class aur valid admission fee bharein.",true);return;}
+        if(!cls||!Number.isFinite(amount)||amount<0){msg("admissionScheduleMessage","Select a class and enter a valid admission fee amount.",true);return;}
         try{const {error}=await sb.from("class_admission_fee_schedules").upsert({class_id,academic_year_id:cls.academic_year_id,amount,created_by:(await sb.auth.getUser()).data.user?.id},{onConflict:"class_id,academic_year_id"});if(error)throw error;msg("admissionScheduleMessage","Annual admission fee saved successfully.");document.getElementById("admissionScheduleAmount").value="";await loadAdmissionFeeSettings();}catch(e){msg("admissionScheduleMessage",getErrorMessage(e),true);}
       });
       document.getElementById("discountStudent").innerHTML=studentOptions;
@@ -3248,7 +3248,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("saveFeeSchedule").addEventListener("click",async()=>{
         const class_id=document.getElementById("feeScheduleClass").value,monthly_amount=Number(document.getElementById("feeScheduleAmount").value),month=document.getElementById("feeScheduleMonth").value;
         const cls=classes.find(x=>x.id===class_id);
-        if(!cls||!month||!Number.isFinite(monthly_amount)||monthly_amount<0){msg("feeScheduleMessage","Class, valid fee aur effective month bharein.",true);return;}
+        if(!cls||!month||!Number.isFinite(monthly_amount)||monthly_amount<0){msg("feeScheduleMessage","Select a class, enter a valid monthly fee, and choose an effective month.",true);return;}
         try{const {error}=await sb.from("class_fee_schedules").upsert({class_id,academic_year_id:cls.academic_year_id,monthly_amount,effective_month:month+"-01",created_by:(await sb.auth.getUser()).data.user?.id},{onConflict:"class_id,academic_year_id,effective_month"});if(error)throw error;msg("feeScheduleMessage","Monthly class fee saved successfully.");await loadFeeSettings();}catch(e){msg("feeScheduleMessage",getErrorMessage(e),true);}
       });
       document.getElementById("saveStudentDiscount").addEventListener("click",async()=>{
@@ -3279,8 +3279,11 @@ async function openDataModule(moduleName, content) {
       }
       let receiptRows=[];
       if(principal||parent){
-        const receipts=await sb.from("fee_receipts").select("id,student_id,amount_received,amount_applied,amount_credited,payment_date,payment_method,receipt_number,created_at,students(full_name,admission_number)").order("payment_date",{ascending:false}).order("created_at",{ascending:false}).limit(2000);
-        if(receipts.error)throw receipts.error;receiptRows=receipts.data||[];
+        let receiptOffset=0;const receiptPageSize=1000;
+        while(true){
+          const receipts=await sb.from("fee_receipts").select("id,student_id,amount_received,amount_applied,amount_credited,payment_date,payment_method,receipt_number,created_at,students(full_name,admission_number)").order("payment_date",{ascending:false}).order("created_at",{ascending:false}).range(receiptOffset,receiptOffset+receiptPageSize-1);
+          if(receipts.error)throw receipts.error;const rows=receipts.data||[];receiptRows.push(...rows);if(rows.length<receiptPageSize)break;receiptOffset+=receiptPageSize;
+        }
       }
       if(principal){const cr=await sb.from("student_fee_credits").select("id,student_id,original_amount,remaining_amount,students(full_name,admission_number)").gt("remaining_amount",0).order("created_at");if(cr.error)throw cr.error;creditRows=cr.data||[];}
       let totalFee=0,totalPaid=0,totalDiscount=0;
@@ -3315,7 +3318,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Results"){
     content.innerHTML='<h2>Subject-wise Marksheet</h2>'+
-      ((principal||teacher)?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Ek student ke saare subjects ke marks ek saath bharein. Total, percentage aur grade apne-aap niklenge.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><datalist id="schoolSubjectOptions"><option value="Hindi"><option value="English"><option value="Mathematics"><option value="Science"><option value="SST"><option value="GK"><option value="GS"><option value="Computer"><option value="Sanskrit"><option value="Drawing / Art"><option value="Moral Science"><option value="Physical Education"><option value="EVS"><option value="Urdu"></datalist><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
+      ((principal||teacher)?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Enter marks for all subjects for one student. The total, percentage, and grade are calculated automatically.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><datalist id="schoolSubjectOptions"><option value="Hindi"><option value="English"><option value="Mathematics"><option value="Science"><option value="SST"><option value="GK"><option value="GS"><option value="Computer"><option value="Sanskrit"><option value="Drawing / Art"><option value="Moral Science"><option value="Physical Education"><option value="EVS"><option value="Urdu"></datalist><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
       '<div class="panel"><h3>Published Marksheets</h3><div id="resultList">Loading...</div></div>';
     if(principal||teacher){
       const classes=await classesForUser();
@@ -3348,7 +3351,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("saveResult").addEventListener("click",async()=>{
         const student_id=studentSelect.value,exam_name=document.getElementById("examName").value.trim(),rows=[...subjectRows.querySelectorAll(".result-subject-row")];
         const entries=rows.map(row=>{const obtainedRaw=row.querySelector(".result-obtained").value.trim(),maximumRaw=row.querySelector(".result-maximum").value.trim();return {subject:row.querySelector(".result-subject").value.trim(),obtainedRaw,maximumRaw,marks_obtained:Number(obtainedRaw),max_marks:Number(maximumRaw)};}).filter(x=>x.subject||x.obtainedRaw!==""||x.maximumRaw!=="100");
-        if(!classSelect.value||!student_id||!exam_name||!entries.length){msg("resultMessage","Class, student, exam aur kam se kam ek subject bharein.",true);return;}
+        if(!classSelect.value||!student_id||!exam_name||!entries.length){msg("resultMessage","Select a class and student, enter an exam name, and add at least one subject.",true);return;}
         const names=entries.map(x=>x.subject.toLowerCase());
         if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Enter valid marks for every subject. Do not repeat subjects, and obtained marks must not exceed the maximum marks.",true);return;}
         const saveButton=document.getElementById("saveResult");if(saveButton.disabled)return;saveButton.disabled=true;
@@ -3366,8 +3369,12 @@ async function openDataModule(moduleName, content) {
     async function loadResults(){
       let data;
       try {
-        const result=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(2000);
-        if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("results",data);
+        data=[];let offset=0;const pageSize=1000;
+        while(true){
+          const page=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
+          if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;
+        }
+        await window.JLPSOffline?.snapshot("results",data);
       } catch(fetchError) {
         if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
         data=await window.JLPSOffline?.snapshot("results")||[];
@@ -3406,7 +3413,7 @@ async function openDataModule(moduleName, content) {
         msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";await loadNotices();
       } catch(e){msg("noticeStatus",getErrorMessage(e),true);}finally{button.disabled=false;}
     });
-    async function loadNotices(){const {data,error}=await sb.from("notices").select("title,message,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;document.getElementById("noticeList").innerHTML=(data||[]).map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices.</p>";}
+    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices.</p>";}
     await loadNotices();return;
   }
 
@@ -3545,7 +3552,7 @@ async function openDataModule(moduleName, content) {
     }
     document.getElementById("createTeacherButton").addEventListener("click",async()=>{
       const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
-      if(!full_name||!normalizePhone(phone)){status.textContent="Teacher naam aur valid 10-digit mobile number bharein.";return;}
+      if(!full_name||!normalizePhone(phone)){status.textContent="Enter the teacher's name and a valid 10-digit mobile number.";return;}
       if(!confirm("Create a new teacher login?"))return;
       button.disabled=true;status.textContent="Creating the teacher account...";out.innerHTML="";
       try{
@@ -3711,7 +3718,7 @@ async function openDataModule(moduleName, content) {
       if(!yearId||!chosen.length){msg("yearCleanupStatus","Select records to delete.",true);return;}
       const records={attendance:[],homework:[],fee_records:[],results:[],timetable:[],teacher_assignments:[]};
       chosen.forEach(x=>records[x.dataset.kind].push(x.value));
-      if(!confirm("Selected records permanently delete honge; fee payments bhi delete honge. Profiles, parent records aur classes safe rahenge. Confirm."))return;
+      if(!confirm("The selected records will be permanently deleted, including related fee payments. Profiles, parent records, and classes will remain unchanged. Confirm?"))return;
       const button=document.getElementById("runYearCleanup");button.disabled=true;
       try{const {data,error}=await sb.rpc("cleanup_academic_year_records",{p_academic_year_id:yearId,p_records:records});if(error)throw error;document.getElementById("yearCleanupStatus").textContent="Cleanup complete: "+JSON.stringify(data);await loadYearCleanup();}
       catch(e){msg("yearCleanupStatus","Cleanup failed: "+getErrorMessage(e),true);}
@@ -3899,7 +3906,7 @@ async function openDataModule(moduleName, content) {
     document.getElementById("resetFamilyButton").addEventListener("click",async()=>{
       const phone=document.getElementById("resetFamilyPhone").value.trim();
       const status=document.getElementById("resetFamilyMessage"),result=document.getElementById("resetFamilyResult"),button=document.getElementById("resetFamilyButton");
-      if(!normalizePhone(phone)){status.textContent="Valid 10-digit mobile number bharein.";return;}
+      if(!normalizePhone(phone)){status.textContent="Enter a valid 10-digit mobile number.";return;}
       if(!confirm("Reset the password for this mobile number? The new password will replace the existing password."))return;
       button.disabled=true;status.textContent="Performing a secure password reset...";result.innerHTML="";
       try{
@@ -3988,7 +3995,7 @@ async function editTeacherAccount(userId, currentName, currentPhone) {
   const phone = prompt("Teacher naya mobile / Login ID:", currentPhone || "");
   if (phone === null) return;
   if (!full_name.trim() || !normalizePhone(phone)) {
-    alert("Teacher naam aur sahi 10 digit Indian mobile number bharein.");
+    alert("Enter the teacher's name and a valid 10-digit Indian mobile number.");
     return;
   }
   if (!confirm("Update the teacher name and login mobile number? The teacher will need to sign in using the new mobile number.")) return;
