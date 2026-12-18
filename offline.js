@@ -61,7 +61,7 @@
   async function queue(table, rows, conflict, baseline) {
     if (!userId) throw new Error("Offline save ke liye signed-in account chahiye.");
     const item = {
-      id: crypto.randomUUID(), user_id: userId, kind: "upsert", table,
+      id: crypto.randomUUID(), user_id: userId, kind: table === "results" ? "insert" : "upsert", table,
       rows: rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() })),
       conflict: conflict || null, baseline: baseline || null,
       status: "pending", created_at: new Date().toISOString()
@@ -161,7 +161,9 @@
       await mergeOfflineSnapshot(table, payload);
       return { offline: true, rows: payload };
     }
-    const result = await client.from(table).upsert(payload, conflict ? { onConflict: conflict } : {});
+    const result = table === "results"
+      ? await client.from(table).insert(payload)
+      : await client.from(table).upsert(payload, conflict ? { onConflict: conflict } : {});
     if (!result.error) return { offline: false, rows: payload };
     if (!networkError(result.error)) throw result.error;
     await queue(table, payload, conflict, baseline);
@@ -196,7 +198,20 @@
             if(!result.error && result.data && result.data.success===false) result.error=new Error(result.data.error||"Server ne action reject kiya.");
           }
         } else {
-          if(item.table==="attendance" && Array.isArray(item.baseline)) {
+          if(item.kind==="insert") {
+            const ids=item.rows.map(row=>row.id).filter(Boolean);
+            const existing=ids.length
+              ? await client.from(item.table).select("id").in("id",ids)
+              : {data:[],error:null};
+            if(existing.error) result=existing;
+            else {
+              const found=new Set((existing.data||[]).map(row=>row.id));
+              const missing=item.rows.filter(row=>!found.has(row.id));
+              if(!missing.length) { await del(OUTBOX,item.id); continue; }
+              result=await client.from(item.table).insert(missing);
+            }
+          }
+          if(item.kind!=="insert" && item.table==="attendance" && Array.isArray(item.baseline)) {
             const groups=new Map();
             item.baseline.forEach(x=>{const k=x.class_id+":"+x.attendance_date;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
             let conflictFound=false;
@@ -216,7 +231,7 @@
               item.status="blocked";item.last_error="Conflict: attendance kisi doosre device par badal chuki hai. Sync ne purane data ko overwrite nahi kiya; Principal/Teacher online jaakar check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
             }
           }
-          if(!result) {
+          if(!result && item.kind!=="insert") {
             const opts = item.conflict ? { onConflict: item.conflict } : {};
             result = await client.from(item.table).upsert(item.rows, opts);
           }
