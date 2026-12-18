@@ -210,7 +210,7 @@ function setPortalLanguage(language) {
 function createLanguageSelect() {
   const select=document.createElement("select");
   select.dataset.jlpsLanguage="true";select.setAttribute("aria-label","Select language");
-  select.style.cssText="padding:8px 10px;border-radius:7px;border:1px solid #cbd5e1;font-weight:700;background:white;color:#123b70;max-width:116px";
+  select.style.cssText="";
   select.className='portal-language-select';
    select.innerHTML='<option value="en">English</option><option value="hi">हिन्दी</option>';
   select.value=jlpsCurrentLanguage;select.addEventListener("change",()=>setPortalLanguage(select.value));
@@ -224,7 +224,7 @@ function addPortalLanguageSelectors() {
     const wrap=document.createElement("div");
     wrap.className="public-language-picker";
     const label=document.createElement("span");
-    label.textContent="Language / भाषा";
+    label.textContent="Language";
     wrap.appendChild(label);
     wrap.appendChild(createLanguageSelect());
     header.appendChild(wrap);
@@ -367,7 +367,7 @@ function updateInstallButton() {
   if (!buttons.length) return;
   const installed = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
   buttons.forEach(button => {
-    button.textContent = installed ? "✓ App Installed" : (button.id === "installAppPublic" ? "📲 मोबाइल में ऐप डाउनलोड करें" : "📲 Install App");
+    button.textContent = installed ? "✓ App Installed" : "📲 Install App";
     button.disabled = !!installed;
   });
 }
@@ -380,13 +380,13 @@ async function installSchoolApp() {
     updateInstallButton();
     return;
   }
-  alert("Chrome menu (⋮) खोलें और 'Install app' या 'Add to Home screen' चुनें।");
+  alert("Open the Chrome menu (⋮) and select 'Install app' or 'Add to Home screen'.");
 }
 
 async function enableParentNotifications() {
   if (currentProfile?.role !== "parent") return;
   const button = document.getElementById("enableParentNotifications");
-  if (button) { button.disabled = true; button.textContent = "कृपया प्रतीक्षा करें…"; }
+  if (button) { button.disabled = true; button.textContent = "Please wait…"; }
   try {
     if (!("Notification" in window)) {
       throw new Error("इस browser में notifications supported नहीं हैं। Android Chrome में portal खोलें।");
@@ -874,10 +874,10 @@ async function showDashboard(profile) {
 
         <div class="portal-sidebar-bottom">
           <div class="portal-nav-title">Account</div>
-          <button onclick="logout()">
-            <span class="portal-nav-icon">↪</span>
-            Logout
-          </button>
+          <button class="portal-sidebar-logout" onclick="logout()">
+             <span class="portal-nav-icon">↪</span>
+             Logout
+           </button>
         </div>
 
       </aside>
@@ -905,10 +905,6 @@ async function showDashboard(profile) {
               <div class="portal-user-name">${safe(name)}</div>
               <div class="portal-user-role">${safe(role.toUpperCase())}</div>
             </div>
-
-            <button class="portal-logout" onclick="logout()">
-              Logout
-            </button>
           </div>
         </header>
 
