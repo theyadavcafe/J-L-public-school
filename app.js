@@ -1322,6 +1322,9 @@ async function openStudents(content) {
           <select id="studentClass">
             <option value="">Select Class</option>
           </select>
+          <label>Admission Fee Override (₹) — optional</label>
+          <input id="studentAdmissionFeeOverride" type="number" min="0" step="0.01" placeholder="Blank chhodein to class-wise annual fee lagegi">
+          <small class="muted">Agar is student ki admission fee class rate se alag hai, yahan amount dein. Warna class-wise rate automatically lagegi.</small>
 
           <h3>Father Details</h3>
           <label>Father Name</label>
@@ -1624,7 +1627,29 @@ async function saveStudent(event) {
   try {
     const { data: created, error } = await sb.from("students").insert(payload).select("id").single();
     if (error) throw error;
-    message.textContent = "Student admission successfully save ho gaya!";
+    let admissionFeeNote = "";
+    const overrideRaw = document.getElementById("studentAdmissionFeeOverride")?.value;
+    try {
+      if (overrideRaw !== undefined && overrideRaw.trim() !== "") {
+        const overrideAmount = Number(overrideRaw);
+        if (!Number.isFinite(overrideAmount) || overrideAmount < 0) throw new Error("Admission fee override valid amount hona chahiye.");
+        const year = await getActiveAcademicYear();
+        if (!year) throw new Error("Active academic session nahi mili.");
+        const { error: overrideError } = await sb.from("student_admission_fee_overrides").upsert({
+          student_id: created.id, academic_year_id: year.id, amount: overrideAmount,
+          reason: "Principal admission-time override", created_by: (await sb.auth.getUser()).data.user?.id
+        }, { onConflict: "student_id,academic_year_id" });
+        if (overrideError) throw overrideError;
+      }
+      const { data: admissionFeeResult, error: admissionFeeError } = await sb.rpc("principal_create_admission_fee", { p_student_id: created.id });
+      if (admissionFeeError) throw admissionFeeError;
+      admissionFeeNote = admissionFeeResult?.created
+        ? " Annual Admission Fee: " + formatAmount(admissionFeeResult.amount) + " ka record ban gaya."
+        : " Admission fee record nahi bana: " + (admissionFeeResult?.reason || "Class-wise annual fee abhi set nahi hai.") + " Principal Fees module mein rate set kar sakte hain.";
+    } catch (feeSetupError) {
+      admissionFeeNote = " Student save ho gaya, lekin admission fee setup mein dikkat aayi: " + getErrorMessage(feeSetupError);
+    }
+    message.textContent = "Student admission successfully save ho gaya!" + admissionFeeNote;
     document.getElementById("studentForm").reset();
 
     await loadStudents();
@@ -2865,7 +2890,8 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Fees"){
     const currentMonth=today.slice(0,7);
     content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Fees, Advance & Discounts')+'</h2>'+
-      (principal?'<div class="panel"><h3>Class-wise Automatic Monthly Fee</h3><p class="muted">Principal har class ki monthly fee aur effective month set karein. Har mahine active students ki fee automatic create hogi.</p><label>Class</label><select id="feeScheduleClass"></select><label>Monthly Fee (₹)</label><input id="feeScheduleAmount" type="number" min="0" step="0.01"><label>Effective From</label><input id="feeScheduleMonth" type="month" value="'+currentMonth+'"><button id="saveFeeSchedule">Save Class Fee</button><p id="feeScheduleMessage"></p><div id="feeScheduleList"></div><button id="generateMonthlyFees" class="secondary">Generate / Check This Month Fees</button><p id="generateFeeMessage" class="muted">Automatic generation is also scheduled for the 1st of every month.</p></div>'+
+      (principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">Admission Fee saal mein ek baar lagegi. Har class aur academic session ki rate set karein. Naye admission par fee automatically banegi; purane students ko dobara charge nahi kiya jayega.</p><label>Class</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><div id="admissionScheduleList"></div></div>' +
+      '<div class="panel"><h3>Class-wise Automatic Monthly Fee</h3><p class="muted">Principal har class ki monthly fee aur effective month set karein. Har mahine active students ki fee automatic create hogi.</p><label>Class</label><select id="feeScheduleClass"></select><label>Monthly Fee (₹)</label><input id="feeScheduleAmount" type="number" min="0" step="0.01"><label>Effective From</label><input id="feeScheduleMonth" type="month" value="'+currentMonth+'"><button id="saveFeeSchedule">Save Class Fee</button><p id="feeScheduleMessage"></p><div id="feeScheduleList"></div><button id="generateMonthlyFees" class="secondary">Generate / Check This Month Fees</button><p id="generateFeeMessage" class="muted">Automatic generation is also scheduled for the 1st of every month.</p></div>'+
       '<div class="panel"><h3>Student Discount — Principal Only</h3><p class="muted">Discount sirf Principal set kar sakta hai. Fixed rupees ya percentage choose karein. Effective month aur optional last month bhi set kar sakte hain.</p><label>Student</label><select id="discountStudent"></select><label>Discount Type</label><select id="discountType"><option value="fixed">Fixed Amount (₹)</option><option value="percent">Percentage (%)</option></select><label>Discount Value</label><input id="discountValue" type="number" min="0.01" step="0.01"><label>Effective From</label><input id="discountStart" type="month" value="'+currentMonth+'"><label>Until (optional)</label><input id="discountEnd" type="month"><label>Reason (optional)</label><input id="discountReason" placeholder="Sibling concession / scholarship"><button id="saveStudentDiscount">Save Discount</button><p id="discountMessage"></p><div id="discountList"></div></div>'+
       '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payment pehle purane outstanding dues mein lagega. Extra amount student ke Advance Balance mein save hoga aur agli monthly fee se automatically adjust hoga.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Student select karein.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
       '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
@@ -2882,6 +2908,17 @@ async function openDataModule(moduleName, content) {
       const classOptions='<option value="">Select class</option>'+classes.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||'')+'</option>').join("");
       const studentOptions='<option value="">Select student</option>'+students.map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · '+safe(st.admission_number||'')+'</option>').join("");
       document.getElementById("feeScheduleClass").innerHTML=classOptions;
+      document.getElementById("admissionScheduleClass").innerHTML=classOptions;
+      async function loadAdmissionFeeSettings(){
+        const {data,error}=await sb.from("class_admission_fee_schedules").select("id,amount,classes(class_name,section),academic_years(name)").order("created_at",{ascending:false});
+        if(error)throw error;
+        document.getElementById("admissionScheduleList").innerHTML='<h4>Saved Annual Admission Fees</h4>'+(data||[]).map(x=>'<p class="class-row"><b>'+safe(x.classes?.class_name||'Class')+' '+safe(x.classes?.section||'')+'</b> · '+formatAmount(x.amount)+' / academic session · '+safe(x.academic_years?.name||'Session')+'</p>').join("")||'<p class="muted">Abhi annual admission fee set nahi hui.</p>';
+      }
+      document.getElementById("saveAdmissionSchedule").addEventListener("click",async()=>{
+        const class_id=document.getElementById("admissionScheduleClass").value,amount=Number(document.getElementById("admissionScheduleAmount").value),cls=classes.find(x=>x.id===class_id);
+        if(!cls||!Number.isFinite(amount)||amount<0){msg("admissionScheduleMessage","Class aur valid admission fee bharein.",true);return;}
+        try{const {error}=await sb.from("class_admission_fee_schedules").upsert({class_id,academic_year_id:cls.academic_year_id,amount,created_by:(await sb.auth.getUser()).data.user?.id},{onConflict:"class_id,academic_year_id"});if(error)throw error;msg("admissionScheduleMessage","Annual admission fee save ho gayi.");document.getElementById("admissionScheduleAmount").value="";await loadAdmissionFeeSettings();}catch(e){msg("admissionScheduleMessage",getErrorMessage(e),true);}
+      });
       document.getElementById("discountStudent").innerHTML=studentOptions;
       document.getElementById("paymentStudent").innerHTML=studentOptions;
       async function loadFeeSettings(){
@@ -2913,6 +2950,7 @@ async function openDataModule(moduleName, content) {
         if(!student_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Student, valid amount aur payment date zaroori hain.",true);return;}
         try{const {data,error}=await sb.rpc("record_student_fee_payment",{p_student_id:student_id,p_amount:amount_paid,p_payment_date:payment_date,p_payment_method:payment_method,p_receipt_number:receipt_number});if(error)throw error;msg("paymentMessage","Payment save ho gayi. "+formatAmount(data.amount_applied||0)+" purani fees mein adjust hui aur "+formatAmount(data.advance_credit_added||0)+" Advance Balance mein gayi.");document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();}catch(e){msg("paymentMessage",getErrorMessage(e),true);}
       });
+      await loadAdmissionFeeSettings();
       await loadFeeSettings();
     }
     async function loadLedger(){
@@ -2934,7 +2972,7 @@ async function openDataModule(moduleName, content) {
         document.getElementById("advanceBalances").innerHTML=[...creditsByStudent.values()].map(x=>'<p class="class-row"><b>'+safe(x.name)+'</b> · Advance Balance: <strong>'+formatAmount(x.amount)+'</strong></p>').join("")||'<p class="muted">Abhi kisi student ka advance balance nahi hai.</p>';
         document.getElementById("paymentStudent").onchange=()=>{const id=document.getElementById("paymentStudent").value;const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;document.getElementById("studentFeeBalance").textContent=id?"Outstanding: "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Student select karein.";};
       }
-      document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid),gross=Number(item.gross_amount??item.amount),discount=Number(item.discount_amount||0),month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):"Older / one-time record",status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(month)+'</b>'+(teacher?'<p>Class: '+safe(item.students?.classes?.class_name||"")+' '+safe(item.students?.classes?.section||"")+'</p>':'')+'<p>Fee: '+formatAmount(gross)+(discount?' · Discount: '+formatAmount(discount):'')+' · Net Payable: '+formatAmount(item.amount)+'</p><p>Paid / Advance Adjusted: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';}).join("")||"<p>No fee records added yet.</p>";
+      document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid),gross=Number(item.gross_amount??item.amount),discount=Number(item.discount_amount||0),month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):(item.fee_type==="admission"?"Annual Admission Fee":"One-time / Older Fee"),status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(item.fee_type==="admission"?"Annual Admission Fee":month)+'</b>'+(teacher?'<p>Class: '+safe(item.students?.classes?.class_name||"")+' '+safe(item.students?.classes?.section||"")+'</p>':'')+'<p>Fee: '+formatAmount(gross)+(discount?' · Discount: '+formatAmount(discount):'')+' · Net Payable: '+formatAmount(item.amount)+'</p><p>Paid / Advance Adjusted: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';}).join("")||"<p>No fee records added yet.</p>";
     }
     await loadLedger();return;
   }
@@ -3567,7 +3605,7 @@ async function exportSchoolBackup() {
   if (!confirm("Full school backup Excel mein download karein? Ismein students, parents, contact details, attendance, fees aur school records honge. File ko secure rakhein.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
-  const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","notices","activity_logs","school_backup_logs"];
+  const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","notices","activity_logs","school_backup_logs"];
   try {
     const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
