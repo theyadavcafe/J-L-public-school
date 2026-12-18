@@ -1703,6 +1703,7 @@ async function loadProfileStudents() {
       <option value="">Select Student</option>
       ${profileStudents.map(student => `
         <option value="${safe(student.id)}">
+          ${student.roll_number ? "#" + safe(student.roll_number) + " - " : ""}
           ${safe(student.full_name)}
           ${student.admission_number
             ? " - " + safe(student.admission_number)
@@ -1846,6 +1847,7 @@ async function loadStudents() {
       <table>
         <thead>
           <tr>
+            <th>Roll No.</th>
             <th>Admission No.</th>
             <th>Name</th>
             <th>Class</th>
@@ -1857,6 +1859,7 @@ async function loadStudents() {
         <tbody>
           ${(data || []).map(s => `
             <tr>
+              <td>${displayValue(s.roll_number)}</td>
               <td>${displayValue(s.admission_number)}</td>
               <td>${safe(s.full_name)}</td>
               <td>${safe(s.classes?.class_name || "Not assigned")}
