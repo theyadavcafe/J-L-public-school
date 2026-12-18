@@ -1147,6 +1147,29 @@ async function loadChildRecords(table) {
       throw new Error("Invalid record type.");
     }
 
+    if (table === "fee_records") {
+      const { data, error } = await sb.from("fee_records")
+        .select("id,fee_title,amount,due_date,fee_month,fee_payments(amount_paid,payment_date,payment_method,receipt_number)")
+        .eq("student_id", selectedStudent.id)
+        .order("fee_month", { ascending: true, nullsFirst: false })
+        .limit(500);
+      if (error) throw error;
+      const rows = data || [];
+      if (!rows.length) { target.textContent = "Abhi koi fee record nahi mila."; return; }
+      const total = rows.reduce((sum,row)=>sum+Number(row.amount||0),0);
+      const paidTotal = rows.reduce((sum,row)=>sum+(row.fee_payments||[]).reduce((v,p)=>v+Number(p.amount_paid||0),0),0);
+      const balance = Math.max(0,total-paidTotal);
+      target.innerHTML = '<div class="panel"><h3>Fees & Payment Summary</h3><div class="profile-grid"><div><b>Total Fee</b><p>'+formatAmount(total)+'</p></div><div><b>Total Paid</b><p>'+formatAmount(paidTotal)+'</p></div><div><b>Total Outstanding</b><p><strong>'+formatAmount(balance)+'</strong></p></div></div>'+
+        rows.map(row=>{
+          const payments=row.fee_payments||[],paid=payments.reduce((v,p)=>v+Number(p.amount_paid||0),0),remaining=Math.max(0,Number(row.amount)-paid);
+          const month=row.fee_month?new Date(row.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):row.fee_title;
+          const status=remaining<=0?"Paid":paid>0?"Part Paid":"Unpaid";
+          return '<div class="class-row"><b>'+safe(month)+'</b><p>Fee: '+formatAmount(row.amount)+' · Paid: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(remaining)+'</strong></p><small>Status: '+status+' · Due date: '+safe(formatDate(row.due_date))+'</small>'+
+            payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+'</small></p>').join("")+'</div>';
+        }).join("")+'</div>';
+      return;
+    }
+
     let query = sb.from(table).select("*");
 
     if (table === "homework") {
