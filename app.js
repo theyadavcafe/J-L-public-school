@@ -3539,7 +3539,7 @@ async function exportSchoolBackup() {
   if (!confirm("Full school backup Excel mein download karein? Ismein students, parents, contact details, attendance, fees aur school records honge. File ko secure rakhein.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
-  const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","fee_records","fee_payments","results","timetable","notices","activity_logs","school_backup_logs"];
+  const tables = ["academic_years","classes","students","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","notices","activity_logs","school_backup_logs"];
   try {
     const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
