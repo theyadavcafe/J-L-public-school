@@ -1306,7 +1306,7 @@ async function openStudents(content) {
       <div id="studentCompleteProfile"></div>
     </div>
 
-    ${isPrincipal ? `
+    ${canAddStudent ? `
       <div class="panel">
         <h3>New Student Admission</h3>
 
