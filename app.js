@@ -10,7 +10,7 @@ const sb = window.supabase.createClient(
 window.JLPSOffline?.init(sb);
 
 
-/* English / Hindi / Hinglish portal language selector */
+/* English / Hindi portal language selector */
 const JLPS_LANGUAGE_PACK = {
   hi: {
     "Home":"होम","About":"हमारे बारे में","Contact":"संपर्क","Login":"लॉगिन",
@@ -70,7 +70,7 @@ const JLPS_LANGUAGE_PACK = {
 
 // Additional translations used across the live dashboard and forms.
 Object.assign(JLPS_LANGUAGE_PACK.hi, {
-  "Language / भाषा":"भाषा चुनें","Dashboard":"डैशबोर्ड","Open module":"मॉड्यूल खोलें",
+  "Language / भाषा":"भाषा चुनें","Language":"भाषा","Dashboard":"डैशबोर्ड","Open module":"मॉड्यूल खोलें",
   "Academic Session:":"शैक्षणिक सत्र:","Academic year:":"शैक्षणिक वर्ष:","Not set":"निर्धारित नहीं",
   "Not available":"उपलब्ध नहीं","Add Homework":"गृहकार्य जोड़ें","Select Date":"तिथि चुनें",
   "Homework Date":"गृहकार्य की तिथि","Due Date":"जमा करने की तिथि","Subject":"विषय",
@@ -202,7 +202,7 @@ function jlpsTranslateElement(element) {
   });
 }
 function setPortalLanguage(language) {
-  jlpsCurrentLanguage=["en","hi","hinglish"].includes(language)?language:"en";
+  jlpsCurrentLanguage=["en","hi"].includes(language)?language:"en";
   try{localStorage.setItem("jlps_language",jlpsCurrentLanguage);}catch(_){}
   jlpsTranslateElement(document.body);
   document.querySelectorAll("[data-jlps-language]").forEach(select=>select.value=jlpsCurrentLanguage);
@@ -211,7 +211,8 @@ function createLanguageSelect() {
   const select=document.createElement("select");
   select.dataset.jlpsLanguage="true";select.setAttribute("aria-label","Select language");
   select.style.cssText="padding:8px 10px;border-radius:7px;border:1px solid #cbd5e1;font-weight:700;background:white;color:#123b70;max-width:116px";
-  select.innerHTML='<option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>';
+  select.className='portal-language-select';
+   select.innerHTML='<option value="en">English</option><option value="hi">हिन्दी</option>';
   select.value=jlpsCurrentLanguage;select.addEventListener("change",()=>setPortalLanguage(select.value));
   return select;
 }
@@ -228,16 +229,21 @@ function addPortalLanguageSelectors() {
     wrap.appendChild(createLanguageSelect());
     header.appendChild(wrap);
   }
-  // Signed-in portal: keep the same picker available on every dashboard.
-  const topbar=document.querySelector(".portal-topbar");
-  if(topbar&&!topbar.querySelector("[data-jlps-language]")) {
-    const user=topbar.querySelector(".portal-user");
-    topbar.insertBefore(createLanguageSelect(),user||null);
+  // Signed-in portal: keep language selection in the sidebar account list.
+  const sidebarBottom=document.querySelector(".portal-sidebar-bottom");
+  if(sidebarBottom&&!sidebarBottom.querySelector("[data-jlps-language]")) {
+    const wrap=document.createElement("div");
+    wrap.className="portal-sidebar-language";
+    const label=document.createElement("label");
+    label.textContent="Language";
+    label.appendChild(createLanguageSelect());
+    wrap.appendChild(label);
+    sidebarBottom.insertBefore(wrap,sidebarBottom.querySelector(".portal-nav-title"));
   }
 }
 function initializePortalLanguages() {
   try{jlpsCurrentLanguage=localStorage.getItem("jlps_language")||"en";}catch(_){jlpsCurrentLanguage="en";}
-  if(!["en","hi","hinglish"].includes(jlpsCurrentLanguage)) jlpsCurrentLanguage="en";
+  if(!["en","hi"].includes(jlpsCurrentLanguage)) jlpsCurrentLanguage="en";
   addPortalLanguageSelectors();jlpsTranslateElement(document.body);
   if(!window.__jlpsLanguageObserver) {
     window.__jlpsLanguageObserver=new MutationObserver(records=>{
@@ -909,8 +915,8 @@ async function showDashboard(profile) {
         <main class="portal-content">
 
           <section class="portal-welcome" id="portalWelcome">
-            <h1>Namaste, ${safe(name)}!</h1>
-            <p>J L PUBLIC SCHOOL Portal mein aapka swagat hai.</p>
+            <h1>Welcome, ${safe(name)}!</h1>
+            <p>Welcome to the J L PUBLIC SCHOOL portal.</p>
             <span class="portal-session">
               Academic Session: ${safe(activeAcademicYear?.name || "2026-2027")}
             </span>
@@ -923,7 +929,7 @@ async function showDashboard(profile) {
               </div>
               <p class="muted">School system ka read-only overview. Data dekh sakte hain; school records mein badlav Principal account se hi hoga.</p>
               <div id="superAdminOverview" class="portal-module-grid" style="margin-top:18px">
-                <div class="portal-module-card"><h3>Loading overview...</h3><p>School data check ho raha hai.</p></div>
+                <div class="portal-module-card"><h3>Loading overview...</h3><p>Checking school data…</p></div>
               </div>
             ` : `
               <div class="portal-section-heading">
@@ -945,7 +951,7 @@ async function showDashboard(profile) {
           <section class="portal-module-content"
             id="dashboard-content">
             <h2>Welcome to School Dashboard</h2>
-            <p>Apna module kholne ke liye sidebar ya dashboard card par click karein.</p>
+            <p>Select a module from the sidebar or a dashboard card.</p>
           </section>
 
         </main>
@@ -3618,7 +3624,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Year-end Cleanup"){
     if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Pehle us session ka Full Excel Backup download karein. Sirf selected records delete honge. Student profiles, parent records, child links, classes aur login accounts is tool se delete nahi honge.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
+    content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Download the full Excel backup for this session first. Only selected records will be deleted. Student profiles, parent records, child links, classes, and login accounts will not be deleted by this tool.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
     const yr=await sb.from("academic_years").select("id,name").order("start_date",{ascending:false});if(yr.error)throw yr.error;
     document.getElementById("cleanupYearSelect").innerHTML='<option value="">Select session</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
     document.getElementById("loadYearCleanup").addEventListener("click",loadYearCleanup);
@@ -3883,7 +3889,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Student Promotion"){
     if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
-    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Sirf selected students move honge. School Left, inactive, transferred aur graduated students automatically exclude rahenge. Purane session ka class-history record safe rahega.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
+    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Purane session ke bachchon ko naye active session ki class mein promote karein. Only selected students will be promoted. Students who have left, are inactive, transferred, or graduated will be excluded automatically. Previous session class-history records will be preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Pehle session aur target class select karein.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
     const [yr,active]=await Promise.all([
       sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
       getActiveAcademicYear()
