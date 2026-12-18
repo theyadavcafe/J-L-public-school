@@ -1267,7 +1267,7 @@ async function loadChildRecords(table) {
 
 // MODULE ROUTER
 
-async function openModule(moduleName) {
+async function openModule(moduleName, fromHistory = false) {
   const content = document.getElementById("dashboard-content");
   if (!content || !currentProfile) return;
 
@@ -1279,6 +1279,12 @@ async function openModule(moduleName) {
   if (!permitted) {
     content.textContent = "Aapko permission nahi hai.";
     return;
+  }
+
+  // Keep browser Back navigation inside the portal.
+  if (!fromHistory && window.history?.pushState) {
+    if (!window.history.state?.jlpsPortal) window.history.replaceState({ jlpsPortal: true, jlpsHome: true }, "", window.location.pathname + window.location.search);
+    if (window.history.state?.jlpsModule !== moduleName) window.history.pushState({ jlpsPortal: true, jlpsModule: moduleName }, "", "#module=" + encodeURIComponent(moduleName));
   }
 
   document.getElementById("portalHome")?.style.setProperty("display", "none");
@@ -3011,7 +3017,9 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Attendance"){
     content.innerHTML='<h2>Attendance Management</h2>'+
       (!parent?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Class select karein.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
-      '<div class="panel"><h3>Attendance History</h3><div id="attHistory">Loading...</div></div>';
+      '<div class="panel"><h3>Attendance History</h3>'+
+      (!parent?'<label>History Class</label><select id="attHistoryClass"></select>':'')+
+      '<div id="attHistory">Loading...</div><div id="attHistoryDetails"></div></div>';
     if(!parent){
       const classes=await classesForUser(), sel=document.getElementById("attClass");sel.innerHTML=optionClasses(classes);
       const loadRoster=async()=>{
@@ -3060,15 +3068,35 @@ async function openDataModule(moduleName, content) {
       });
     }
     async function loadHistory(){
-      const box=document.getElementById("attHistory");let data;
-      try {
-        const result=await sb.from("attendance").select("student_id,class_id,attendance_date,status,students(full_name),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(150);
-        if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("attendanceHistory",data);
-      } catch(fetchError) {
-        if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
-        data=await window.JLPSOffline?.snapshot("attendanceHistory")||[];
+      const box=document.getElementById("attHistory"),details=document.getElementById("attHistoryDetails");
+      if(details)details.innerHTML="";
+      let classId=null;
+      if(!parent){
+        const classes=await classesForUser(),select=document.getElementById("attHistoryClass"),previous=select.value;
+        select.innerHTML=optionClasses(classes);
+        if(previous&&classes.some(c=>c.id===previous))select.value=previous;
+        else if(classes.length===1)select.value=classes[0].id;
+        select.onchange=loadHistory;classId=select.value;
       }
-      box.innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.students?.full_name||"Student")+'</b><p>'+safe(formatDate(x.attendance_date))+' · '+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+' · '+safe(String(x.status).toUpperCase())+'</p></div>').join("")||"<p>No attendance records.</p>";
+      if(!parent&&!classId){box.textContent="History dekhne ke liye class select karein.";return;}
+      box.textContent="Loading attendance dates...";
+      let query=sb.from("attendance").select("student_id,class_id,attendance_date,status,students(full_name,roll_number),classes(class_name,section)");
+      if(classId)query=query.eq("class_id",classId);
+      const result=await query.order("attendance_date",{ascending:false}).limit(5000);
+      if(result.error)throw result.error;
+      const rows=result.data||[],grouped=new Map();
+      rows.forEach(row=>{if(!grouped.has(row.attendance_date))grouped.set(row.attendance_date,[]);grouped.get(row.attendance_date).push(row);});
+      const dates=[...grouped.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+      box.innerHTML=dates.map(([date,items])=>{
+        const present=items.filter(x=>String(x.status).toLowerCase()==="present").length,absent=items.filter(x=>String(x.status).toLowerCase()==="absent").length;
+        return '<button type="button" class="class-row att-history-date" data-date="'+safe(date)+'" style="display:block;width:100%;text-align:left;margin:6px 0"><b>'+safe(formatDate(date))+'</b><p>'+present+' Present · '+absent+' Absent · '+items.length+' Total</p><small>Is date ki poori list dekhein →</small></button>';
+      }).join("")||"<p>Is class ki attendance history nahi mili.</p>";
+      box.querySelectorAll(".att-history-date").forEach(button=>button.addEventListener("click",()=>{
+        const items=grouped.get(button.dataset.date)||[],date=button.dataset.date;
+        details.innerHTML='<div class="panel"><button type="button" id="attHistoryBack">← Dates par wapas</button><h3>'+safe(formatDate(date))+' — Attendance Details</h3><p><b>Present:</b> '+items.filter(x=>String(x.status).toLowerCase()==="present").length+' · <b>Absent:</b> '+items.filter(x=>String(x.status).toLowerCase()==="absent").length+'</p>'+
+          [...items].sort((a,b)=>(Number(a.students?.roll_number)||999999)-(Number(b.students?.roll_number)||999999)||String(a.students?.full_name||"").localeCompare(String(b.students?.full_name||""))).map(x=>'<div class="class-row" style="display:flex;gap:12px;align-items:center"><b style="min-width:42px">#'+safe(x.students?.roll_number??"—")+'</b><span style="flex:1">'+safe(x.students?.full_name||"Student")+'</span><strong style="color:'+(String(x.status).toLowerCase()==="present"?"#15803d":"#b91c1c")+'">'+safe(String(x.status).toUpperCase())+'</strong></div>').join("")+'</div>';
+        document.getElementById("attHistoryBack").addEventListener("click",()=>{details.innerHTML="";});
+      }));
     }
     await loadHistory();return;
   }
@@ -4069,6 +4097,19 @@ window.showCompleteStudentProfile = showCompleteStudentProfile;
 window.editStudentProfile = editStudentProfile;
 
 // START
+
+if (!window.__jlpsPortalBackInstalled) {
+  window.__jlpsPortalBackInstalled = true;
+  window.addEventListener("popstate", event => {
+    if (!currentProfile) return;
+    if (event.state?.jlpsPortal && event.state?.jlpsModule) openModule(event.state.jlpsModule, true);
+    else if (event.state?.jlpsPortal && event.state?.jlpsHome) showPortalHome();
+    else {
+      window.history.pushState({ jlpsPortal: true, jlpsHome: true }, "", window.location.pathname + window.location.search);
+      showPortalHome();
+    }
+  });
+}
 
 initializePortalLanguages();
 changeLoginType();
