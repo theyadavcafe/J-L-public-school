@@ -2882,6 +2882,8 @@ async function toggleClass(id, currentStatus) {
 
 async function logout() {
   // Keep other devices signed in; only end this device's session.
+  const pending = await window.JLPSOffline?.pending().catch(()=>[]) || [];
+  if (pending.length && !confirm(pending.length + " offline changes abhi Sync nahi hue. Logout par ye pending changes isi device par rahenge; isi account se dobara login karke Sync karein. Logout karein?")) return;
   const { error } = await sb.auth.signOut({ scope: "local" });
 
   if (error) {
