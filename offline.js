@@ -61,13 +61,28 @@
   async function queue(table, rows, conflict) {
     if (!userId) throw new Error("Offline save ke liye signed-in account chahiye.");
     const item = {
-      id: crypto.randomUUID(), user_id: userId, table,
+      id: crypto.randomUUID(), user_id: userId, kind: "upsert", table,
       rows: rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() })),
       conflict: conflict || null, status: "pending", created_at: new Date().toISOString()
     };
     await put(OUTBOX, item);
     await renderStatus();
     return item;
+  }
+  async function rpc(name, args) {
+    if (name !== "principal_upsert_teacher_assignment") throw new Error("Yeh Principal action offline queue ke liye approved nahi hai.");
+    if (!userId) throw new Error("Offline action ke liye signed-in account chahiye.");
+    if (!navigator.onLine) {
+      await put(OUTBOX,{id:crypto.randomUUID(),user_id:userId,kind:"rpc",rpc:name,args,status:"pending",created_at:new Date().toISOString()});
+      await renderStatus();
+      return {offline:true};
+    }
+    const result=await client.rpc(name,args);
+    if(!result.error) return {offline:false,data:result.data};
+    if(!networkError(result.error)) throw result.error;
+    await put(OUTBOX,{id:crypto.randomUUID(),user_id:userId,kind:"rpc",rpc:name,args,status:"pending",created_at:new Date().toISOString()});
+    await renderStatus();
+    return {offline:true};
   }
   async function save(table, rows, conflict) {
     if (!["attendance", "homework", "results"].includes(table)) throw new Error("Is module ka offline save abhi enabled nahi hai.");
@@ -92,8 +107,14 @@
     try {
       const list = await pending();
       for (const item of list) {
-        const opts = item.conflict ? { onConflict: item.conflict } : {};
-        const result = await client.from(item.table).upsert(item.rows, opts);
+        let result;
+        if(item.kind==="rpc") {
+          result=await client.rpc(item.rpc,item.args);
+          if(!result.error && result.data && result.data.success===false) result.error=new Error(result.data.error||"Server ne action reject kiya.");
+        } else {
+          const opts = item.conflict ? { onConflict: item.conflict } : {};
+          result = await client.from(item.table).upsert(item.rows, opts);
+        }
         if (!result.error) {
           await del(OUTBOX, item.id);
         } else if (networkError(result.error)) {
@@ -148,6 +169,7 @@
     setUser(profile) { userId = profile && profile.user_id || null; attachStatus(); if (navigator.onLine) sync(); },
     snapshot,
     save,
+    rpc,
     pending,
     sync,
     renderStatus,
