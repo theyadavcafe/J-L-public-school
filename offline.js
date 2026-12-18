@@ -183,8 +183,12 @@
           if(item.rpc==="principal_upsert_teacher_assignment" && item.baseline!==undefined) {
             const check=await client.from("teacher_assignments").select("assignment_type").eq("teacher_user_id",item.args.p_teacher_user_id).eq("class_id",item.args.p_class_id).maybeSingle();
             if(check.error) result=check;
-            else if((check.data?.assignment_type??null)!==(item.baseline??null)) {
-              item.status="blocked";item.last_error="Conflict: is teacher/class ka assignment kisi doosre device par badal chuka hai. Principal online jaakar current assignment check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
+            else {
+              const currentType=check.data?.assignment_type??null;
+              if(currentType===item.args.p_assignment_type) { await del(OUTBOX,item.id); continue; }
+              if(currentType!==(item.baseline??null)) {
+                item.status="blocked";item.last_error="Conflict: is teacher/class ka assignment kisi doosre device par badal chuka hai. Principal online jaakar current assignment check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
+              }
             }
           }
           if(!result) {
