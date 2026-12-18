@@ -117,7 +117,8 @@
     const el = document.getElementById("jlpsOfflineStatus");
     if (!el) return;
     const c = await counts();
-    el.textContent = (navigator.onLine ? "🟢 Online" : "🔴 Offline") + " · " +
+    const label = document.getElementById("jlpsOfflineStatusText");
+    if (label) label.textContent = (navigator.onLine ? "🟢 Online" : "🔴 Offline") + " · " +
       (c.pending ? c.pending + " बदलाव Sync बाकी" : "सभी बदलाव Sync हैं") +
       (c.blocked ? " · " + c.blocked + " बदलाव में जाँच चाहिए" : "");
     const btn = document.getElementById("jlpsSyncNow");
