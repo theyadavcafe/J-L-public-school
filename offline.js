@@ -84,17 +84,65 @@
     await renderStatus();
     return {offline:true};
   }
+  async function mergeOfflineSnapshot(table, rows) {
+    const now = new Date().toISOString();
+    if (table === "attendance") {
+      for (const row of rows) {
+        const key = "attendance:" + row.class_id + ":" + row.attendance_date;
+        const current = await snapshot(key) || [];
+        const next = current.filter(x => x.student_id !== row.student_id);
+        next.push({ student_id: row.student_id, status: row.status });
+        await snapshot(key, next);
+      }
+      const history = await snapshot("attendanceHistory") || [];
+      const rosterById = new Map();
+      for (const row of rows) {
+        const roster = await snapshot("roster:" + row.class_id) || [];
+        roster.forEach(x => rosterById.set(x.id, x));
+      }
+      const classes = await snapshot("classes") || [];
+      const classMap = new Map(classes.map(x => [x.id, x]));
+      let next = history.slice();
+      for (const row of rows) {
+        const st = rosterById.get(row.student_id) || {};
+        const cls = classMap.get(row.class_id) || {};
+        next = next.filter(x => !(x.student_id === row.student_id && x.attendance_date === row.attendance_date));
+        next.push({ ...row, created_at: now, students: { full_name: st.full_name }, classes: { class_name: cls.class_name, section: cls.section } });
+      }
+      await snapshot("attendanceHistory", next);
+    } else if (table === "homework") {
+      const current = await snapshot("homework") || [];
+      const classes = await snapshot("classes") || [];
+      const classMap = new Map(classes.map(x => [x.id, x]));
+      const next = current.slice();
+      for (const row of rows) {
+        next.push({ ...row, created_at: now, classes: classMap.get(row.class_id) || null });
+      }
+      await snapshot("homework", next);
+    } else if (table === "results") {
+      const current = await snapshot("results") || [];
+      const next = current.slice();
+      for (const row of rows) {
+        const roster = await snapshot("roster:" + (row.class_id || "")) || [];
+        const st = roster.find(x => x.id === row.student_id) || {};
+        next.push({ ...row, created_at: now, students: { full_name: st.full_name, admission_number: st.admission_number, classes: {} } });
+      }
+      await snapshot("results", next);
+    }
+  }
   async function save(table, rows, conflict) {
     if (!["attendance", "homework", "results"].includes(table)) throw new Error("Is module ka offline save abhi enabled nahi hai.");
     const payload = rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() }));
     if (!navigator.onLine) {
       await queue(table, payload, conflict);
+      await mergeOfflineSnapshot(table, payload);
       return { offline: true, rows: payload };
     }
     const result = await client.from(table).upsert(payload, conflict ? { onConflict: conflict } : {});
     if (!result.error) return { offline: false, rows: payload };
     if (!networkError(result.error)) throw result.error;
     await queue(table, payload, conflict);
+    await mergeOfflineSnapshot(table, payload);
     return { offline: true, rows: payload };
   }
   async function pending() {
