@@ -1919,10 +1919,10 @@ async function markStudentLeft(studentId) {
     return;
   }
   if (!confirm(
-    student.full_name + " ko School Left mark karna hai?\\n\\n" +
-    "• Parent login band nahi hoga.\\n" +
-    "• Parent-student link bana rahega; Parent purani fees aur payments dekh sakega.\\n" +
-    "• Purane fee records, receipts aur advance history safe rahegi.\\n" +
+    "Do you want to mark " + student.full_name + " as School Left?\\n\\n" +
+    "• The parent login will remain active.\\n" +
+    "• The parent-student link will remain; the parent can still view previous fees and payments.\\n" +
+    "• Previous fee records, receipts, and advance history will be preserved.\\n" +
     "• Is student ki future monthly/admission fee generation ruk jayegi.\\n" +
     "• Attendance, results, fees, and parent login/link history will not be deleted."
   )) return;
@@ -3848,7 +3848,7 @@ async function openDataModule(moduleName, content) {
       const student_ids=Array.from(studentSelect.selectedOptions).map(o=>o.value);
       const status=document.getElementById("parentLoginStatus"),result=document.getElementById("parentLoginResult"),button=document.getElementById("createParentLoginButton");
       result.innerHTML="";
-      if(!full_name||!normalizePhone(phone)||!student_ids.length){status.textContent="Parent name, valid 10-digit mobile number aur kam se kam ek student select karein.";return;}
+      if(!full_name||!normalizePhone(phone)||!student_ids.length){status.textContent="Enter the parent name, a valid 10-digit mobile number, and select at least one student.";return;}
       if(!confirm("Use this mobile number as the Parent Login ID and link the selected students? If the number is already registered, its existing password will remain unchanged."))return;
       button.disabled=true;status.textContent="Processing the parent login...";
       try{
@@ -4062,7 +4062,7 @@ async function exportSchoolBackup() {
         p_file_name: fileName,
         p_record_counts: recordCounts
       });
-      if (logError) throw new Error("The Excel file was created, but " + year.name + " backup log save nahi hua; cleanup blocked rahega. " + logError.message);
+      if (logError) throw new Error("The Excel file was created, but the backup log for " + year.name + " was not saved; cleanup will remain blocked. " + logError.message);
     }
     alert("The full Excel backup has been generated and logged for all academic sessions. Keep the file secure on your device.");
   } catch (e) {
