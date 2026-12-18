@@ -3402,7 +3402,7 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Teachers"){
-    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Sirf selected teachers ko school notice publish karne ki permission milegi.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Teacher ko is class mein kaunsi zimmedari deni hai, woh select karein.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Class In-charge ko hi apni assigned class mein student admission add karne ki permission milegi. Baaki roles ko normal assigned teacher permissions milengi.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const activeYear = await getActiveAcademicYear();
     if (!activeYear) throw new Error("Active academic session nahi mila.");
@@ -3533,7 +3533,7 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Year-end Cleanup"){
-    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Pehle us session ka Full Excel Backup download karein. Sirf selected records delete honge. Student profiles, parent records, child links, classes aur login accounts is tool se delete nahi honge.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
     const yr=await sb.from("academic_years").select("id,name").order("start_date",{ascending:false});if(yr.error)throw yr.error;
     document.getElementById("cleanupYearSelect").innerHTML='<option value="">Select session</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
@@ -3604,7 +3604,7 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Parent Mobile Logins"){
-    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Parent Mobile Login Management</h2>'+
       '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Mobile number daal kar Search karein. Is number se linked sabhi bachche ek saath dikhenge.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
       '<div class="panel"><h3>Create Parent Login</h3><p>Mobile number hi Parent ki Login ID hogi. Naye number par password generate hoga; wahi number dobara dene par existing login mein bachche judenge aur password nahi badlega.</p>'+
@@ -3841,7 +3841,7 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Academic Years"){
-    if(!principal){content.textContent="Aapko permission nahi hai.";return;}
+    if(!hasRole("principal")){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">Export includes school records visible to Principal. Keep this file securely.</p><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
     document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Valid session name aur dates bharein.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session create ho gaya. Activate karne ke liye list se select karein.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
     async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
