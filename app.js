@@ -1047,7 +1047,10 @@ function togglePortalSidebar() {
     ?.classList.toggle("sidebar-open");
 }
 
-function showPortalHome() {
+function showPortalHome(fromHistory = false) {
+  if (!fromHistory && currentProfile && window.history?.pushState) {
+    window.history.pushState({ jlpsPortal: true, jlpsHome: true }, "", window.location.pathname + window.location.search);
+  }
   const home = document.getElementById("portalHome");
   const welcome = document.getElementById("portalWelcome");
   const content = document.getElementById("dashboard-content");
@@ -4103,7 +4106,7 @@ if (!window.__jlpsPortalBackInstalled) {
   window.addEventListener("popstate", event => {
     if (!currentProfile) return;
     if (event.state?.jlpsPortal && event.state?.jlpsModule) openModule(event.state.jlpsModule, true);
-    else if (event.state?.jlpsPortal && event.state?.jlpsHome) showPortalHome();
+    else if (event.state?.jlpsPortal && event.state?.jlpsHome) showPortalHome(true);
     else {
       window.history.pushState({ jlpsPortal: true, jlpsHome: true }, "", window.location.pathname + window.location.search);
       showPortalHome();
