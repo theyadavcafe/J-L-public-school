@@ -122,10 +122,16 @@
     } else if (table === "results") {
       const current = await snapshot("results") || [];
       const next = current.slice();
+      const classes = await snapshot("classes") || [];
       for (const row of rows) {
-        const roster = await snapshot("roster:" + (row.class_id || "")) || [];
-        const st = roster.find(x => x.id === row.student_id) || {};
-        next.push({ ...row, created_at: now, students: { full_name: st.full_name, admission_number: st.admission_number, classes: {} } });
+        let st = {};
+        for (const cls of classes) {
+          const roster = await snapshot("roster:" + cls.id) || [];
+          st = roster.find(x => x.id === row.student_id) || st;
+          if (st.id) break;
+        }
+        const cls = classes.find(x => x.id === st.class_id) || {};
+        next.push({ ...row, created_at: now, students: { full_name: st.full_name, admission_number: st.admission_number, classes: { class_name: cls.class_name, section: cls.section } } });
       }
       await snapshot("results", next);
     }
