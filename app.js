@@ -2772,7 +2772,7 @@ async function openHomeworkCleanup(content) {
     <p>Preview the selected month's homework before deleting it.</p>
 
     <div class="cleanup-warning">
-      Warning: Delete kiya gaya homework permanently remove ho sakta hai.
+      Warning: Deleted homework cannot be restored.
       Check the records first.
     </div>
 
@@ -3659,8 +3659,9 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Year-end Cleanup"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
     content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Download the full Excel backup for this session first. Only selected records will be deleted. Student profiles, parent records, child links, classes, and login accounts will not be deleted by this tool.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
-    const yr=await sb.from("academic_years").select("id,name").order("start_date",{ascending:false});if(yr.error)throw yr.error;
-    document.getElementById("cleanupYearSelect").innerHTML='<option value="">Select session</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
+    const yr=await sb.from("academic_years").select("id,name").eq("is_active",false).order("start_date",{ascending:false});if(yr.error)throw yr.error;
+    document.getElementById("cleanupYearSelect").innerHTML='<option value="">'+((yr.data||[]).length?"Select an inactive session":"No inactive sessions available")+'</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
+    if(!(yr.data||[]).length)document.getElementById("yearCleanupStatus").textContent="No inactive academic sessions are available. Create and activate a new session before cleaning an older session.";
     document.getElementById("loadYearCleanup").addEventListener("click",loadYearCleanup);
     document.getElementById("runYearCleanup").addEventListener("click",runYearCleanup);
     async function fetchAllCleanupRows(queryFactory) {
@@ -3681,6 +3682,9 @@ async function openDataModule(moduleName, content) {
       const yearId=document.getElementById("cleanupYearSelect").value,box=document.getElementById("yearCleanupRows"),del=document.getElementById("runYearCleanup");
       del.disabled=true;if(!yearId){box.textContent="Select an academic session.";return;}box.textContent="Loading records...";
       try{
+        const backupResult=await sb.from("school_backup_logs").select("file_name,created_at").eq("academic_year_id",yearId).eq("created_by",currentProfile.user_id).order("created_at",{ascending:false}).limit(1);
+        if(backupResult.error)throw backupResult.error;
+        const verifiedBackup=backupResult.data?.[0]||null;
         const classes=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",yearId);if(classes.error)throw classes.error;
         const classIds=(classes.data||[]).map(c=>c.id),classMap=new Map((classes.data||[]).map(c=>[c.id,c.class_name+" "+(c.section||"")]));
         const specs=[
@@ -3709,8 +3713,10 @@ async function openDataModule(moduleName, content) {
           html+='</section>';
         }
         box.innerHTML='<p>Total available records: '+total+'. Only the selected records will be deleted.</p>'+html;
-        del.disabled=total===0;
-        document.getElementById("yearCleanupStatus").textContent="Preview ready. Database deletion is blocked until a backup log is available.";
+        del.disabled=total===0||!verifiedBackup;
+        document.getElementById("yearCleanupStatus").textContent=verifiedBackup
+          ?"Preview ready. Verified backup: "+verifiedBackup.file_name+" ("+formatDate(verifiedBackup.created_at)+"). Only the records you select can be deleted."
+          :"Preview ready, but no verified Excel backup exists for this session. Deletion is disabled until a backup is confirmed.";
       }catch(e){box.textContent="Preview failed: "+getErrorMessage(e);}
     }
     async function runYearCleanup(){
@@ -3966,10 +3972,10 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Academic Years"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">Export includes school records visible to Principal. Keep this file securely.</p><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
+    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">The workbook includes student and parent details, family links, attendance, fees, payments, receipts, results, homework, timetable, notices, and session records. Device push subscriptions are excluded.</p><p id="backupExportStatus" role="status"></p><div id="backupConfirmArea"></div><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
     document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Enter a valid session name and date range.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session created. Select it from the list to activate it.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
     async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
-    await loadYears();return;
+    await loadYears();renderPendingSchoolBackupConfirmation();return;
   }
 
   const configs={
@@ -4055,10 +4061,59 @@ async function activateAcademicYear(id) {
 }
 
 
+function renderPendingSchoolBackupConfirmation() {
+  const pending=window.__jlpsPendingSchoolBackup;
+  const status=document.getElementById("backupExportStatus");
+  const area=document.getElementById("backupConfirmArea");
+  if(!status||!area)return;
+  if(!pending){area.innerHTML="";return;}
+  status.textContent="Download started for "+pending.fileName+". Check the file in your Downloads folder. Only after confirming that the file is present should you press the confirmation button below.";
+  area.innerHTML='<button type="button" id="confirmSchoolBackupButton">I have verified the downloaded Excel file</button>';
+  document.getElementById("confirmSchoolBackupButton").addEventListener("click",confirmSchoolBackupDownload);
+}
+
+async function confirmSchoolBackupDownload() {
+  if(!hasRole("principal")){alert("Only the Principal can confirm a school backup.");return;}
+  const pending=window.__jlpsPendingSchoolBackup;
+  if(!pending){alert("There is no pending Excel backup to confirm.");return;}
+  const button=document.getElementById("confirmSchoolBackupButton");
+  const status=document.getElementById("backupExportStatus");
+  if(button)button.disabled=true;
+  if(status)status.textContent="Recording the verified backup for each academic session...";
+  try{
+    for(const year of pending.backupYears){
+      const existing=await sb.from("school_backup_logs").select("id")
+        .eq("academic_year_id",year.id).eq("created_by",currentProfile.user_id)
+        .eq("file_name",pending.fileName).limit(1);
+      if(existing.error)throw existing.error;
+      if((existing.data||[]).length)continue;
+      const {error}=await sb.rpc("log_school_backup",{
+        p_academic_year_id:year.id,
+        p_file_name:pending.fileName,
+        p_record_counts:pending.recordCounts
+      });
+      if(error)throw new Error("Backup log for "+year.name+" could not be saved: "+error.message);
+    }
+    window.__jlpsPendingSchoolBackup=null;
+    if(status)status.textContent="Backup verified and logged for all academic sessions. Keep the Excel file in a secure location.";
+    const area=document.getElementById("backupConfirmArea");if(area)area.innerHTML="";
+    alert("The verified Excel backup has been recorded. Session cleanup can now be previewed for inactive sessions.");
+  }catch(e){
+    if(status)status.textContent="The file was downloaded, but its backup log could not be completed. Session cleanup remains blocked. "+getErrorMessage(e);
+  }finally{
+    if(button)button.disabled=false;
+  }
+}
+
 async function exportSchoolBackup() {
   if (!hasRole("principal")) { alert("Only Principal can export school data."); return; }
   if (!window.XLSX) { alert("The Excel export library could not be loaded. Refresh the page and try again."); return; }
-  if (!confirm("Download a full school backup in Excel format? It will include students, parents, contact details, attendance, fees, and school records. Keep the file secure.")) return;
+  if (window.__jlpsPendingSchoolBackup) {
+    alert("Please verify the previously downloaded backup before starting another export.");
+    renderPendingSchoolBackupConfirmation();
+    return;
+  }
+  if (!confirm("Download a full school backup in Excel format? It includes student and parent details, family links, attendance, homework, fees, receipts, results, timetable, notices, and session records. Keep the file secure.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
   const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","notices","activity_logs","school_backup_logs"];
@@ -4082,29 +4137,24 @@ async function exportSchoolBackup() {
       const sheet = XLSX.utils.json_to_sheet(all.length ? all : [{ info: "No records" }]);
       XLSX.utils.book_append_sheet(workbook, sheet, table.slice(0,31));
     }
-    const stamp = new Date().toISOString().slice(0,10);
-    const fileName = "JL_Public_School_Full_Backup_" + stamp + ".xlsx";
+    const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\\.\\d+Z$/,"Z") + ".xlsx";
+    const summaryRows = [
+      { Item: "Backup File", Value: fileName },
+      { Item: "Created At (UTC)", Value: new Date().toISOString() },
+      { Item: "Academic Sessions", Value: backupYears.map(y=>y.name).join(", ") },
+      { Item: "Tables Included", Value: tables.length },
+      { Item: "Excluded Tables", Value: "push_subscriptions (device-specific push endpoints)" },
+      { Item: "Record Counts", Value: "" },
+      ...tables.map(table=>({ Item: table, Value: recordCounts[table] }))
+    ];
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(summaryRows), "Backup Summary");
     XLSX.writeFile(workbook, fileName);
-    // Only create the cleanup authorization log after the Principal confirms
-    // that the downloaded workbook is present in the device's Downloads folder.
-    if (!confirm("The Excel download has started. Have you checked and verified the file in your Downloads folder? The backup log required for session cleanup will be created only after you confirm.")) {
-      alert("The backup log was not created. Deleting data from the previous session will remain blocked.");
-      return;
-    }
-    // This workbook contains the complete school dataset, so register it against
-    // every academic session. The cleanup RPC still checks the selected session's
-    // own backup log before allowing any deletion.
-    for (const year of backupYears) {
-      const { error: logError } = await sb.rpc("log_school_backup", {
-        p_academic_year_id: year.id,
-        p_file_name: fileName,
-        p_record_counts: recordCounts
-      });
-      if (logError) throw new Error("The Excel file was created, but the backup log for " + year.name + " was not saved; cleanup will remain blocked. " + logError.message);
-    }
-    alert("The full Excel backup has been generated and logged for all academic sessions. Keep the file secure on your device.");
+    window.__jlpsPendingSchoolBackup={fileName,backupYears,recordCounts};
+    renderPendingSchoolBackupConfirmation();
   } catch (e) {
-    alert("Excel backup failed: " + getErrorMessage(e));
+    const status=document.getElementById("backupExportStatus");
+    if(status)status.textContent="Excel backup failed: "+getErrorMessage(e);
+    else alert("Excel backup failed: " + getErrorMessage(e));
   } finally {
     if (button) { button.disabled = false; button.textContent = "Download Full Excel Backup"; }
   }
@@ -4132,6 +4182,7 @@ window.removeFamilyStudentLink = removeFamilyStudentLink;
 window.markStudentLeft = markStudentLeft;
 window.activateAcademicYear = activateAcademicYear;
 window.exportSchoolBackup = exportSchoolBackup;
+window.confirmSchoolBackupDownload = confirmSchoolBackupDownload;
 window.selectChild = selectChild;
 window.loadChildRecords = loadChildRecords;
 window.togglePortalSidebar = togglePortalSidebar;
