@@ -3203,8 +3203,15 @@ async function openDataModule(moduleName, content) {
       classSelect.addEventListener("change",async()=>{
         studentSelect.disabled=true;studentSelect.innerHTML='<option value="">Loading students...</option>';
         if(!classSelect.value){studentSelect.innerHTML='<option value="">Select class first</option>';return;}
-        const {data,error}=await sb.from("students").select("id,full_name,admission_number").eq("class_id",classSelect.value).order("full_name");
-        if(error){msg("resultMessage",getErrorMessage(error),true);return;}
+        let data;
+        try {
+          const result=await sb.from("students").select("id,full_name,admission_number").eq("class_id",classSelect.value).order("full_name");
+          if(result.error)throw result.error;data=result.data||[];
+          await window.JLPSOffline?.snapshot("roster:"+classSelect.value,data);
+        } catch(error) {
+          if(!window.JLPSOffline?.isNetworkError(error)){msg("resultMessage",getErrorMessage(error),true);return;}
+          data=await window.JLPSOffline?.snapshot("roster:"+classSelect.value)||[];
+        }
         studentSelect.innerHTML='<option value="">Select student</option>'+(data||[]).map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' ('+safe(st.admission_number||"") +')</option>').join("");
         studentSelect.disabled=false;
       });
