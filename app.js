@@ -307,7 +307,7 @@ async function warmOfflineSchoolData() {
     }
     await window.JLPSOffline?.snapshot("classes",classes);
     for (const cls of classes) {
-      const sr = await sb.from("students").select("id,full_name,admission_number,class_id,status").eq("class_id",cls.id).eq("status","active").order("full_name");
+      const sr = await sb.from("students").select("id,full_name,admission_number,roll_number,class_id,status").eq("class_id",cls.id).eq("status","active").order("roll_number",{ascending:true,nullsFirst:false}).order("full_name",{ascending:true});
       if (!sr.error) await window.JLPSOffline?.snapshot("roster:"+cls.id,sr.data||[]);
     }
     const [ar,hr,rr,tr] = await Promise.all([
@@ -1823,11 +1823,13 @@ async function loadStudents() {
         id,
         admission_number,
         full_name,
+        roll_number,
         status,
         class_id,
         classes(class_name,section)
       `)
-      .order("created_at", { ascending: false });
+      .order("roll_number", { ascending: true, nullsFirst: false })
+      .order("full_name", { ascending: true });
 
     if (hasRole("teacher")) {
       const assignedClassIds = profileClasses.map(item => item.id);
