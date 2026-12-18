@@ -1042,6 +1042,7 @@ async function loadParentChildren() {
           full_name,
           admission_number,
           class_id,
+          status,
           classes (class_name,section)
         )
       `)
@@ -1067,6 +1068,7 @@ async function loadParentChildren() {
               <p>Admission No: ${displayValue(s.admission_number)}</p>
               <p>Class: ${safe(s.classes?.class_name || "Not assigned")}
                 ${safe(s.classes?.section || "")}</p>
+              ${String(s.status || "").toLowerCase() === "left" ? '<p><b>Status:</b> School Left · Purani fee/payment history yahan available rahegi.</p>' : ""}
               <button onclick="selectChild('${safe(s.id)}')">
                 View Complete Profile
               </button>
@@ -1695,7 +1697,7 @@ async function loadStudents() {
         list.innerHTML = "<p>Aapki active academic session mein koi class assigned nahi hai.</p>";
         return;
       }
-      studentsQuery = studentsQuery.in("class_id", assignedClassIds);
+      studentsQuery = studentsQuery.in("class_id", assignedClassIds).eq("status", "active");
     }
     const { data, error } = await studentsQuery;
     if (error) throw error;
@@ -1709,7 +1711,7 @@ async function loadStudents() {
             <th>Class</th>
             <th>Status</th>
             <th>Profile</th>
-            ${hasRole("principal") ? "<th>Select Family</th>" : ""}
+            ${hasRole("principal") ? "<th>School Status</th><th>Select Family</th>" : ""}
           </tr>
         </thead>
         <tbody>
@@ -1719,13 +1721,18 @@ async function loadStudents() {
               <td>${safe(s.full_name)}</td>
               <td>${safe(s.classes?.class_name || "Not assigned")}
                 ${safe(s.classes?.section || "")}</td>
-              <td>${displayValue(s.status)}</td>
+              <td>${String(s.status).toLowerCase() === "left" ? "School Left" : displayValue(s.status)}</td>
               <td>
                 <button onclick="showCompleteStudentProfile('${safe(s.id)}','studentCompleteProfile')">
                   View
                 </button>
               </td>
               ${hasRole("principal") ? `
+                <td>
+                  ${String(s.status).toLowerCase() === "active"
+                    ? '<button type="button" class="secondary" data-mark-student-left="' + safe(s.id) + '">Mark as Left</button>'
+                    : '<span class="muted">No action</span>'}
+                </td>
                 <td>
                   <input type="checkbox" class="family-student"
                     value="${safe(s.id)}" style="width:auto">
@@ -1738,8 +1745,43 @@ async function loadStudents() {
       ${!data?.length ? "<p>Abhi koi student record nahi hai.</p>" : ""}
     `;
 
+    if (hasRole("principal")) {
+      list.querySelectorAll("[data-mark-student-left]").forEach(button => {
+        button.addEventListener("click", () => markStudentLeft(button.dataset.markStudentLeft));
+      });
+    }
+
   } catch (error) {
     list.textContent = "Student loading error: " + getErrorMessage(error);
+  }
+}
+
+async function markStudentLeft(studentId) {
+  if (!hasRole("principal") || !studentId) return;
+  const student = (await sb.from("students").select("full_name,status").eq("id", studentId).maybeSingle()).data;
+  if (!student) { alert("Student record nahi mila."); return; }
+  if (String(student.status).toLowerCase() === "left") {
+    alert("Yeh student pehle hi School Left mark hai.");
+    return;
+  }
+  if (!confirm(
+    student.full_name + " ko School Left mark karna hai?\\n\\n" +
+    "• Parent login band nahi hoga.\\n" +
+    "• Parent-student link bana rahega; Parent purani fees aur payments dekh sakega.\\n" +
+    "• Purane fee records, receipts aur advance history safe rahegi.\\n" +
+    "• Is student ki future monthly/admission fee generation ruk jayegi.\\n" +
+    "• Attendance aur Results records delete honge."
+  )) return;
+
+  try {
+    const { data, error } = await sb.rpc("principal_mark_student_left", { p_student_id: studentId });
+    if (error) throw error;
+    if (!data?.success) throw new Error("Student status update nahi hua.");
+    alert("Student ko School Left mark kar diya. Parent login aur poora fee/payment history safe hai.");
+    await loadStudents();
+    await loadProfileStudents();
+  } catch (error) {
+    alert("Student status update failed: " + getErrorMessage(error));
   }
 }
 
@@ -3685,6 +3727,7 @@ window.copyResetFamilyPassword = copyResetFamilyPassword;
 window.removeTeacherAssignment = removeTeacherAssignment;
 window.setTeacherNoticePermission = setTeacherNoticePermission;
 window.removeFamilyStudentLink = removeFamilyStudentLink;
+window.markStudentLeft = markStudentLeft;
 window.activateAcademicYear = activateAcademicYear;
 window.exportSchoolBackup = exportSchoolBackup;
 window.selectChild = selectChild;
