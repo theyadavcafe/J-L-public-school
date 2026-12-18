@@ -3048,11 +3048,11 @@ async function openDataModule(moduleName, content) {
           const map=new Map((ar.data||[]).map(x=>[x.student_id,x.status]));
           box.innerHTML=(sr.data||[]).map(s=>{
             const current=map.get(s.id)||"present";
-            return '<div class="class-row attendance-row" data-id="'+safe(s.id)+'" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+
-              '<strong style="min-width:42px">#'+safe(s.roll_number??"—")+'</strong>'+
-              '<b style="flex:1;min-width:150px">'+safe(s.full_name)+'</b>'+
-              '<label style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="absent" '+(current==="absent"?"checked":"")+' style="width:auto"> Absent</label>'+
-              '<label style="display:inline-flex;align-items:center;gap:5px;margin:0"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="present" '+(current!=="absent"?"checked":"")+' style="width:auto"> Present</label>'+
+            return '<div class="class-row attendance-row" data-id="'+safe(s.id)+'" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">'+
+              '<strong class="attendance-roll">#'+safe(s.roll_number??"—")+'</strong>'+
+              '<b class="attendance-student-name">'+safe(s.full_name)+'</b>'+
+              '<label class="attendance-choice"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="absent" '+(current==="absent"?"checked":"")+'> Absent</label>'+
+              '<label class="attendance-choice"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="present" '+(current!=="absent"?"checked":"")+'> Present</label>'+
             '</div>';
           }).join("")||"<p>No active students.</p>";
           save.disabled=!(sr.data||[]).length;
