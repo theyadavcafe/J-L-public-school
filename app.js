@@ -1149,7 +1149,7 @@ async function loadChildRecords(table) {
 
     if (table === "fee_records") {
       const { data, error } = await sb.from("fee_records")
-        .select("id,fee_title,amount,due_date,fee_month,fee_payments(amount_paid,payment_date,payment_method,receipt_number)")
+        .select("id,fee_title,fee_type,amount,due_date,fee_month,fee_payments(amount_paid,payment_date,payment_method,receipt_number)")
         .eq("student_id", selectedStudent.id)
         .order("fee_month", { ascending: true, nullsFirst: false })
         .limit(500);
@@ -1787,7 +1787,7 @@ async function showCompleteStudentProfile(
         .limit(500),
 
       sb.from("fee_records")
-        .select("id,fee_title,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,created_at")
+        .select("id,fee_title,fee_type,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,created_at")
         .eq("student_id", studentId)
         .order("created_at", { ascending: false }),
 
@@ -2954,7 +2954,7 @@ async function openDataModule(moduleName, content) {
       await loadFeeSettings();
     }
     async function loadLedger(){
-      const {data,error}=await sb.from("fee_records").select("id,fee_title,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
+      const {data,error}=await sb.from("fee_records").select("id,fee_title,fee_type,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
       if(error)throw error;feeRows=data||[];
       if(principal){const cr=await sb.from("student_fee_credits").select("id,student_id,original_amount,remaining_amount,students(full_name,admission_number)").gt("remaining_amount",0).order("created_at");if(cr.error)throw cr.error;creditRows=cr.data||[];}
       let totalFee=0,totalPaid=0,totalDiscount=0;
