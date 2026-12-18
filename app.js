@@ -3689,7 +3689,7 @@ async function openDataModule(moduleName, content) {
       const yearId=document.getElementById("cleanupYearSelect").value,box=document.getElementById("yearCleanupRows"),del=document.getElementById("runYearCleanup");
       del.disabled=true;if(!yearId){box.textContent="Select an academic session.";return;}box.textContent="Loading records...";
       try{
-        const backupResult=await sb.from("school_backup_logs").select("file_name,created_at").eq("academic_year_id",yearId).eq("created_by",currentProfile.user_id).order("created_at",{ascending:false}).limit(1);
+        const backupResult=await sb.from("school_backup_logs").select("file_name,created_at").eq("academic_year_id",yearId).eq("created_by",currentProfile.user_id).gte("created_at",new Date(Date.now()-24*60*60*1000).toISOString()).order("created_at",{ascending:false}).limit(1);
         if(backupResult.error)throw backupResult.error;
         const verifiedBackup=backupResult.data?.[0]||null;
         const classes=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",yearId);if(classes.error)throw classes.error;
@@ -3723,7 +3723,7 @@ async function openDataModule(moduleName, content) {
         del.disabled=total===0||!verifiedBackup;
         document.getElementById("yearCleanupStatus").textContent=verifiedBackup
           ?"Preview ready. Verified backup: "+verifiedBackup.file_name+" ("+formatDate(verifiedBackup.created_at)+"). Only the records you select can be deleted."
-          :"Preview ready, but no verified Excel backup exists for this session. Deletion is disabled until a backup is confirmed.";
+          :"Preview ready, but no verified Excel backup from the last 24 hours exists for this session. Deletion is disabled until a fresh backup is confirmed.";
       }catch(e){box.textContent="Preview failed: "+getErrorMessage(e);}
     }
     async function runYearCleanup(){
