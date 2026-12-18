@@ -1761,7 +1761,7 @@ async function showCompleteStudentProfile(
         .limit(500),
 
       sb.from("fee_records")
-        .select("id,fee_title,amount,due_date,fee_month,academic_year_id,created_at")
+        .select("id,fee_title,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,created_at")
         .eq("student_id", studentId)
         .order("created_at", { ascending: false }),
 
@@ -1812,6 +1812,11 @@ async function showCompleteStudentProfile(
     const totalPaid = payments.reduce(
       (sum, payment) => sum + Number(payment.amount_paid || 0), 0
     );
+    const { data: creditData, error: creditError } = await sb.from("student_fee_credits")
+      .select("remaining_amount").eq("student_id", studentId).gt("remaining_amount", 0);
+    if (creditError) throw creditError;
+    const advanceBalance = (creditData || []).reduce((sum, item) => sum + Number(item.remaining_amount || 0), 0);
+    const totalDiscount = fees.reduce((sum, fee) => sum + Number(fee.discount_amount || 0), 0);
 
     const presentCount = attendance.filter(
       item => item.status === "present"
@@ -1922,33 +1927,22 @@ async function showCompleteStudentProfile(
           <h3>💰 Fee Records & Payments</h3>
 
           <div class="profile-stats">
-            <div><b>${formatAmount(totalFees)}</b><span>Total Fee Records</span></div>
-            <div><b>${formatAmount(totalPaid)}</b><span>Total Payments</span></div>
-            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid))}</b><span>Remaining Balance</span></div>
+            <div><b>${formatAmount(totalFees)}</b><span>Net Fee</span></div>
+            <div><b>${formatAmount(totalDiscount)}</b><span>Discount</span></div>
+            <div><b>${formatAmount(totalPaid)}</b><span>Paid / Adjusted</span></div>
+            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid))}</b><span>Remaining</span></div>
+            <div><b>${formatAmount(advanceBalance)}</b><span>Advance Balance</span></div>
           </div>
 
           <p class="muted">
-            Remaining Balance = Total Fee Added − Total Payments Received.
+            Net Fee = Original Fee − Discount. Extra payment remains in Advance Balance and is adjusted against future monthly fees.
           </p>
 
           ${hasRole("principal") ? `
             <div class="panel" data-student-fee-editor>
-              <h4>Add Fee for This Student</h4>
-              <p class="muted">Monthly fee ya one-time admission fee yahin add karein. Koi extra charge automatically nahi lagega.</p>
-              <label>Fee Note / Type</label>
-              <input data-fee-title placeholder="e.g. February 2027 Fee / Admission Fee">
-              <label>Fee Month (monthly fee ke liye)</label>
-              <input data-fee-month type="month">
-              <label>Amount (₹)</label>
-              <input data-fee-amount type="number" min="0.01" step="0.01">
-              <label>Due Date</label>
-              <input data-fee-due type="date">
-              <button type="button" data-add-student-fee>Add Fee</button>
-              <p data-fee-message></p>
-              <hr>
-              <h4>Record Payment</h4>
-              <p class="muted">Payment is student ke total outstanding balance mein adjust hogi. Pehle sabse purane pending month ki fee clear hogi; month select nahi karna hai.</p>
-              <label>Amount Paid (₹)</label>
+              <h4>Record Fee Payment</h4>
+              <p class="muted">Pehle purane dues adjust honge. Extra amount Advance Balance mein save hoga aur agle mahine ki fee mein automatic use hoga.</p>
+              <label>Amount Received (₹)</label>
               <input data-payment-amount type="number" min="0.01" step="0.01">
               <label>Payment Date</label>
               <input data-payment-date type="date" value="${new Date().toISOString().slice(0,10)}">
@@ -1965,12 +1959,14 @@ async function showCompleteStudentProfile(
             <div class="profile-table-wrap">
               <table>
                 <thead>
-                  <tr><th>Month / Fee</th><th>Amount</th><th>Due Date</th></tr>
+                  <tr><th>Month / Fee</th><th>Original Fee</th><th>Discount</th><th>Net Payable</th><th>Due Date</th></tr>
                 </thead>
                 <tbody>
                   ${fees.map(fee => `
                     <tr>
                       <td>${displayValue(fee.fee_title)}</td>
+                      <td>${formatAmount(fee.gross_amount ?? fee.amount)}</td>
+                      <td>${formatAmount(fee.discount_amount || 0)}</td>
                       <td>${formatAmount(fee.amount)}</td>
                       <td>${formatDate(fee.due_date)}</td>
                     </tr>
@@ -2046,28 +2042,6 @@ async function showCompleteStudentProfile(
       </div>
     `;
     const feeEditor = target.querySelector("[data-student-fee-editor]");
-    feeEditor?.querySelector("[data-add-student-fee]")?.addEventListener("click", async () => {
-      const title = feeEditor.querySelector("[data-fee-title]").value.trim();
-      const monthValue = feeEditor.querySelector("[data-fee-month]").value;
-      const amount = Number(feeEditor.querySelector("[data-fee-amount]").value);
-      const due_date = feeEditor.querySelector("[data-fee-due]").value || null;
-      const message = feeEditor.querySelector("[data-fee-message]");
-      if (!title || !Number.isFinite(amount) || amount <= 0) { message.textContent = "Fee note aur valid amount bharein."; return; }
-      try {
-        const year = await getActiveAcademicYear();
-        if (!year) throw new Error("Active academic session nahi hai.");
-        const fee_month = monthValue ? monthValue + "-01" : null;
-        const { error } = await sb.from("fee_records").insert({
-          student_id: studentId, fee_title: title, amount, due_date,
-          academic_year_id: year.id, fee_month
-        });
-        if (error) {
-          if (error.code === "23505") throw new Error("Is month ki fee pehle se add hai.");
-          throw error;
-        }
-        await showCompleteStudentProfile(studentId, targetId);
-      } catch (error) { message.textContent = getErrorMessage(error); }
-    });
     feeEditor?.querySelector("[data-add-student-payment]")?.addEventListener("click", async () => {
       const amount_paid = Number(feeEditor.querySelector("[data-payment-amount]").value);
       const payment_date = feeEditor.querySelector("[data-payment-date]").value;
@@ -2076,11 +2050,12 @@ async function showCompleteStudentProfile(
       const message = feeEditor.querySelector("[data-payment-message]");
       if (!Number.isFinite(amount_paid) || amount_paid <= 0 || !payment_date) { message.textContent = "Valid amount aur payment date bharein."; return; }
       try {
-        const { error } = await sb.rpc("record_student_fee_payment", {
+        const { data, error } = await sb.rpc("record_student_fee_payment", {
           p_student_id: studentId, p_amount: amount_paid, p_payment_date: payment_date,
           p_payment_method: payment_method, p_receipt_number: receipt_number
         });
         if (error) throw error;
+        message.textContent = "Payment saved. Advance balance added: " + formatAmount(data?.advance_credit_added || 0);
         await showCompleteStudentProfile(studentId, targetId);
       } catch (error) { message.textContent = getErrorMessage(error); }
     });
