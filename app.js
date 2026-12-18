@@ -3380,7 +3380,26 @@ async function openDataModule(moduleName, content) {
     content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10 digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Sirf selected teachers ko school notice publish karne ki permission milegi.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Teacher ko is class mein kaunsi zimmedari deni hai, woh select karein.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Class In-charge ko hi apni assigned class mein student admission add karne ki permission milegi. Baaki roles ko normal assigned teacher permissions milengi.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const activeYear = await getActiveAcademicYear();
     if (!activeYear) throw new Error("Active academic session nahi mila.");
-    const [tr,cr]=await Promise.all([sb.from("profiles").select("user_id,full_name,phone,can_publish_notices,is_active").eq("role","teacher").order("full_name"),sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")]);if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+    let tr,cr;
+    try {
+      [tr,cr]=await Promise.all([
+        sb.from("profiles").select("user_id,full_name,phone,can_publish_notices,is_active").eq("role","teacher").order("full_name"),
+        sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")
+      ]);
+      if(tr.error)throw tr.error;if(cr.error)throw cr.error;
+      await window.JLPSOffline?.snapshot("teacherProfiles",tr.data||[]);
+      await window.JLPSOffline?.snapshot("classes",cr.data||[]);
+    } catch(fetchError) {
+      if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
+      tr={data:await window.JLPSOffline?.snapshot("teacherProfiles")||[]};
+      cr={data:await window.JLPSOffline?.snapshot("classes")||[]};
+      if(!tr.data.length)throw new Error("Teacher list pehle online load nahi hui. Internet par Teachers module ek baar kholein.");
+    }
+    if(!navigator.onLine) {
+      document.getElementById("createTeacherButton").disabled=true;
+      document.getElementById("newTeacherMessage").textContent="Naya Teacher Login banane ke liye internet zaroori hai.";
+      document.getElementById("teacherPermissionStatus").textContent="Teacher account/notice permission changes online hi honge. Class assignments offline queue ho sakte hain.";
+    }
     document.getElementById("createTeacherButton").addEventListener("click",async()=>{
       const full_name=document.getElementById("newTeacherName").value.trim(),phone=document.getElementById("newTeacherPhone").value.trim(),button=document.getElementById("createTeacherButton"),status=document.getElementById("newTeacherMessage"),out=document.getElementById("newTeacherResult");
       if(!full_name||!normalizePhone(phone)){status.textContent="Teacher ka naam aur valid 10 digit mobile number bharein.";return;}
@@ -3447,8 +3466,41 @@ async function openDataModule(moduleName, content) {
     renderTeacherPermissions();
     document.getElementById("assignTeacher").innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).filter(t=>t.is_active!==false).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
     document.getElementById("assignClass").innerHTML=optionClasses(cr.data||[]);
-    document.getElementById("saveAssignment").addEventListener("click",async()=>{const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,assignment_type=document.getElementById("assignmentType").value,is_class_incharge=assignment_type==="class_incharge";if(!teacher_user_id||!class_id||!assignment_type){msg("assignmentMessage","Teacher, class aur assignment type select karein.",true);return;}try{const {data,error}=await sb.rpc("principal_upsert_teacher_assignment",{p_teacher_user_id:teacher_user_id,p_class_id:class_id,p_assignment_type:assignment_type});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Assignment save nahi hua.");msg("assignmentMessage","Class assignment save ho gaya.");await loadAssignments();}catch(e){msg("assignmentMessage",getErrorMessage(e),true);}});
-    async function loadAssignments(){const r=await sb.from("teacher_assignments").select("id,teacher_user_id,is_class_incharge,assignment_type,classes(class_name,section)").order("created_at",{ascending:false});if(r.error)throw r.error;const map=new Map((tr.data||[]).map(t=>[t.user_id,t]));const roleLabels={class_teacher:"Class Teacher",class_incharge:"Class In-charge",extra_teacher:"Extra Teacher",subject_teacher:"Subject Teacher"};document.getElementById("teacherList").innerHTML=(r.data||[]).map(a=>{const t=map.get(a.teacher_user_id)||{};const type=a.assignment_type||(a.is_class_incharge?"class_incharge":"class_teacher");return '<div class="class-row"><b>'+safe(t.full_name||"Teacher")+'</b><p>'+safe(a.classes?.class_name||"")+' '+safe(a.classes?.section||"")+'</p><p><b>Role:</b> '+safe(roleLabels[type]||"Class Teacher")+'</p><button type="button" data-remove-assignment="'+safe(a.id)+'">Remove</button></div>';}).join("")||"<p>No assignments.</p>";document.getElementById("teacherList").querySelectorAll("[data-remove-assignment]").forEach(button=>button.addEventListener("click",()=>removeTeacherAssignment(button.dataset.removeAssignment)));}
+    document.getElementById("saveAssignment").addEventListener("click",async()=>{
+      const teacher_user_id=document.getElementById("assignTeacher").value,class_id=document.getElementById("assignClass").value,assignment_type=document.getElementById("assignmentType").value;
+      if(!teacher_user_id||!class_id||!assignment_type){msg("assignmentMessage","Teacher, class aur assignment type select karein.",true);return;}
+      try {
+        const result=await window.JLPSOffline.rpc("principal_upsert_teacher_assignment",{p_teacher_user_id:teacher_user_id,p_class_id:class_id,p_assignment_type:assignment_type});
+        if(result.offline) {
+          const cached=await window.JLPSOffline.snapshot("teacherAssignments")||[];
+          cached.push({id:"offline-"+crypto.randomUUID(),teacher_user_id,class_id,is_class_incharge:assignment_type==="class_incharge",assignment_type,classes:(cr.data||[]).find(x=>x.id===class_id)||null});
+          await window.JLPSOffline.snapshot("teacherAssignments",cached);
+          msg("assignmentMessage","Class assignment device par save hai. Internet aate hi Principal permission ke saath Sync hogi.");
+        } else {
+          if(!result.data?.success)throw new Error(result.data?.error||"Assignment save nahi hua.");
+          msg("assignmentMessage","Class assignment save ho gaya.");
+        }
+        await loadAssignments();
+      } catch(e){msg("assignmentMessage",getErrorMessage(e),true);}
+    });
+    async function loadAssignments(){
+      let rows=[];
+      try {
+        const r=await sb.from("teacher_assignments").select("id,teacher_user_id,is_class_incharge,assignment_type,classes(class_name,section)").order("created_at",{ascending:false});
+        if(r.error)throw r.error;rows=r.data||[];await window.JLPSOffline?.snapshot("teacherAssignments",rows);
+      } catch(error) {
+        if(!window.JLPSOffline?.isNetworkError(error))throw error;
+        rows=await window.JLPSOffline?.snapshot("teacherAssignments")||[];
+      }
+      const map=new Map((tr.data||[]).map(t=>[t.user_id,t]));
+      const roleLabels={class_teacher:"Class Teacher",class_incharge:"Class In-charge",extra_teacher:"Extra Teacher",subject_teacher:"Subject Teacher"};
+      document.getElementById("teacherList").innerHTML=rows.map(a=>{
+        const t=map.get(a.teacher_user_id)||{},type=a.assignment_type||(a.is_class_incharge?"class_incharge":"class_teacher");
+        return '<div class="class-row"><b>'+safe(t.full_name||"Teacher")+'</b><p>'+safe(a.classes?.class_name||a.classes?.class_name||"")+' '+safe(a.classes?.section||"")+'</p><p><b>Role:</b> '+safe(roleLabels[type]||"Class Teacher")+'</p>'+(!String(a.id).startsWith("offline-")?'<button type="button" data-remove-assignment="'+safe(a.id)+'">Remove</button>':'<small>Pending Sync</small>')+'</div>';
+      }).join("")||"<p>No assignments.</p>";
+      if(!navigator.onLine)document.getElementById("teacherList").querySelectorAll("[data-remove-assignment]").forEach(b=>b.disabled=true);
+      document.getElementById("teacherList").querySelectorAll("[data-remove-assignment]").forEach(button=>button.addEventListener("click",()=>removeTeacherAssignment(button.dataset.removeAssignment)));
+    }
     await loadAssignments();return;
   }
 
