@@ -3168,10 +3168,14 @@ async function openDataModule(moduleName, content) {
     async function loadHomework(){
       let data;
       try {
-        const result=await sb.from("homework")
-          .select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)")
-          .order("created_at",{ascending:false}).limit(1000);
-        if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("homework",data);
+        data=[];let offset=0;const pageSize=1000;
+        while(true){
+          const page=await sb.from("homework")
+            .select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)")
+            .order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
+          if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;
+        }
+        await window.JLPSOffline?.snapshot("homework",data);
       } catch(fetchError) {
         if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
         data=await window.JLPSOffline?.snapshot("homework")||[];
@@ -3202,7 +3206,8 @@ async function openDataModule(moduleName, content) {
       '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payments are applied to the oldest outstanding dues first. Any extra amount is saved as the student advance balance and automatically adjusted against the next monthly fee.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Select a student.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
       '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
       (principal?'<div class="panel"><h3>Advance Balances</h3><div id="advanceBalances">Loading...</div></div>':'')+
-      '<div class="panel"><h3>Fee Ledger — Monthly & Annual</h3><div id="feeLedger">Loading...</div></div>';
+      '<div class="panel"><h3>Fee Ledger — Monthly & Annual</h3><div id="feeLedger">Loading...</div></div>'+
+      ((principal||parent)?'<div class="panel"><h3>Payment Receipts</h3><div id="feeReceiptHistory">Loading...</div></div>':'');
     let feeRows=[],creditRows=[],students=[];
     if(principal){
       const [classResult,studentResult]=await Promise.all([
@@ -3256,16 +3261,27 @@ async function openDataModule(moduleName, content) {
         try{const {data,error}=await sb.rpc("principal_generate_monthly_fees",{p_fee_month:currentMonth+"-01"});if(error)throw error;msg("generateFeeMessage","Monthly fee generation complete. New fee records: "+(data?.fees_created??0)+". Advance credit allocations: "+(data?.credit_allocations??0)+".");await loadLedger();}catch(e){msg("generateFeeMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
       document.getElementById("recordPayment").addEventListener("click",async()=>{
+        const button=document.getElementById("recordPayment");
+        if(button.disabled)return;
         const student_id=document.getElementById("paymentStudent").value,amount_paid=Number(document.getElementById("paymentAmount").value),payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value,receipt_number=document.getElementById("receiptNumber").value.trim()||null;
         if(!student_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Student, a valid amount, and payment date are required.",true);return;}
-        try{const {data,error}=await sb.rpc("record_student_fee_payment",{p_student_id:student_id,p_amount:amount_paid,p_payment_date:payment_date,p_payment_method:payment_method,p_receipt_number:receipt_number});if(error)throw error;msg("paymentMessage","Payment saved. "+formatAmount(data.amount_applied||0)+" was applied to previous fees, and "+formatAmount(data.advance_credit_added||0)+" was added to the advance balance.");document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();}catch(e){msg("paymentMessage",getErrorMessage(e),true);}
+        button.disabled=true;
+        try{const {data,error}=await sb.rpc("record_student_fee_payment",{p_student_id:student_id,p_amount:amount_paid,p_payment_date:payment_date,p_payment_method:payment_method,p_receipt_number:receipt_number});if(error)throw error;msg("paymentMessage","Payment saved. "+formatAmount(data.amount_applied||0)+" was applied to previous fees, and "+formatAmount(data.advance_credit_added||0)+" was added to the advance balance.");document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();}catch(e){msg("paymentMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
       await loadAdmissionFeeSettings();
       await loadFeeSettings();
     }
     async function loadLedger(){
-      const {data,error}=await sb.from("fee_records").select("id,fee_title,fee_type,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
-      if(error)throw error;feeRows=data||[];
+      feeRows=[];let feeOffset=0;const feePageSize=1000;
+      while(true){
+        const page=await sb.from("fee_records").select("id,fee_title,fee_type,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).range(feeOffset,feeOffset+feePageSize-1);
+        if(page.error)throw page.error;const rows=page.data||[];feeRows.push(...rows);if(rows.length<feePageSize)break;feeOffset+=feePageSize;
+      }
+      let receiptRows=[];
+      if(principal||parent){
+        const receipts=await sb.from("fee_receipts").select("id,student_id,amount_received,amount_applied,amount_credited,payment_date,payment_method,receipt_number,created_at,students(full_name,admission_number)").order("payment_date",{ascending:false}).order("created_at",{ascending:false}).limit(2000);
+        if(receipts.error)throw receipts.error;receiptRows=receipts.data||[];
+      }
       if(principal){const cr=await sb.from("student_fee_credits").select("id,student_id,original_amount,remaining_amount,students(full_name,admission_number)").gt("remaining_amount",0).order("created_at");if(cr.error)throw cr.error;creditRows=cr.data||[];}
       let totalFee=0,totalPaid=0,totalDiscount=0;
       feeRows.forEach(item=>{totalFee+=Number(item.amount||0);totalDiscount+=Number(item.discount_amount||0);totalPaid+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);});
@@ -3283,6 +3299,16 @@ async function openDataModule(moduleName, content) {
         document.getElementById("paymentStudent").onchange=()=>{const id=document.getElementById("paymentStudent").value;const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;document.getElementById("studentFeeBalance").textContent=id?"Outstanding: "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Select a student.";};
       }
       document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid),gross=Number(item.gross_amount??item.amount),discount=Number(item.discount_amount||0),month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):(item.fee_type==="admission"?"Annual Admission Fee":"One-time / Older Fee"),status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(item.fee_type==="admission"?"Annual Admission Fee":month)+'</b>'+(teacher?'<p>Class: '+safe(item.students?.classes?.class_name||"")+' '+safe(item.students?.classes?.section||"")+'</p>':'')+'<p>Fee: '+formatAmount(gross)+(discount?' · Discount: '+formatAmount(discount):'')+' · Net Payable: '+formatAmount(item.amount)+'</p><p>Paid / Advance Adjusted: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';}).join("")||"<p>No fee records added yet.</p>";
+      if(principal||parent){
+        const receiptBox=document.getElementById("feeReceiptHistory");
+        receiptBox.innerHTML=receiptRows.map(r=>'<article class="class-row"><b>'+safe(r.students?.full_name||"Student")+' · Receipt '+safe(r.receipt_number||"Not numbered")+'</b><p>Date: '+safe(formatDate(r.payment_date))+' · Method: '+safe(r.payment_method||"Not specified")+'</p><p>Received: <strong>'+formatAmount(r.amount_received)+'</strong> · Applied to fees: '+formatAmount(r.amount_applied)+' · Advance credit: '+formatAmount(r.amount_credited)+'</p><button type="button" class="secondary" data-print-fee-receipt="'+safe(r.id)+'">Print Receipt</button></article>').join("")||'<p class="muted">No payment receipts are available yet.</p>';
+        receiptBox.querySelectorAll("[data-print-fee-receipt]").forEach(button=>button.addEventListener("click",()=>{
+          const r=receiptRows.find(x=>x.id===button.dataset.printFeeReceipt);if(!r)return;
+          const win=window.open("","_blank","width=720,height=760");if(!win){alert("Allow pop-ups to print this receipt.");return;}
+          win.document.write('<!doctype html><html><head><title>Fee Receipt</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#172b4d}h1{text-align:center}table{width:100%;border-collapse:collapse;margin-top:24px}td{padding:12px;border:1px solid #ccd5e0}strong{font-size:18px}.muted{color:#52657a}</style></head><body><h1>J L PUBLIC SCHOOL</h1><p class="muted" style="text-align:center">Official Fee Payment Receipt</p><table><tr><td>Receipt Number</td><td>'+safe(r.receipt_number||"Not numbered")+'</td></tr><tr><td>Student</td><td>'+safe(r.students?.full_name||"Student")+'</td></tr><tr><td>Admission Number</td><td>'+safe(r.students?.admission_number||"—")+'</td></tr><tr><td>Payment Date</td><td>'+safe(formatDate(r.payment_date))+'</td></tr><tr><td>Payment Method</td><td>'+safe(r.payment_method||"—")+'</td></tr><tr><td>Amount Received</td><td><strong>'+formatAmount(r.amount_received)+'</strong></td></tr><tr><td>Applied to Fees</td><td>'+formatAmount(r.amount_applied)+'</td></tr><tr><td>Advance Credit</td><td>'+formatAmount(r.amount_credited)+'</td></tr></table><p style="margin-top:36px;text-align:right">Authorized Signature</p><script>window.onload=()=>window.print();</script></body></html>');
+          win.document.close();
+        }));
+      }
     }
     await loadLedger();return;
   }
@@ -3325,6 +3351,7 @@ async function openDataModule(moduleName, content) {
         if(!classSelect.value||!student_id||!exam_name||!entries.length){msg("resultMessage","Class, student, exam aur kam se kam ek subject bharein.",true);return;}
         const names=entries.map(x=>x.subject.toLowerCase());
         if(entries.some(x=>!x.subject||!Number.isFinite(x.marks_obtained)||!Number.isFinite(x.max_marks)||x.max_marks<=0||x.marks_obtained<0||x.marks_obtained>x.max_marks)||new Set(names).size!==names.length){msg("resultMessage","Enter valid marks for every subject. Do not repeat subjects, and obtained marks must not exceed the maximum marks.",true);return;}
+        const saveButton=document.getElementById("saveResult");if(saveButton.disabled)return;saveButton.disabled=true;
         try{
           const year=await getActiveAcademicYear();if(!year)throw new Error("There is no active academic session.");
           const payload=entries.map(x=>({subject:x.subject,marks_obtained:x.marks_obtained,max_marks:x.max_marks,student_id,exam_name,academic_year_id:year.id}));
@@ -3332,24 +3359,24 @@ async function openDataModule(moduleName, content) {
           msg("resultMessage",saved.offline?"Marks saved on this device and will sync when internet is available.":"The complete marksheet has been saved. The total, percentage, and grade are shown below.");
           subjectRows.innerHTML="";addSubjectRow();document.getElementById("examName").value="";
           await loadResults();
-        }catch(e){msg("resultMessage",getErrorMessage(e),true);}
+        }catch(e){msg("resultMessage",getErrorMessage(e),true);}finally{saveButton.disabled=false;}
       });
     }
     function gradeFor(pct){if(pct>=90)return "A+";if(pct>=80)return "A";if(pct>=70)return "B";if(pct>=60)return "C";if(pct>=50)return "D";if(pct>=33)return "E";return "F";}
     async function loadResults(){
       let data;
       try {
-        const result=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(500);
+        const result=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(2000);
         if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("results",data);
       } catch(fetchError) {
         if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
         data=await window.JLPSOffline?.snapshot("results")||[];
       }
       const groups=new Map();
-      (data||[]).forEach(x=>{const student=x.students||{},key=(student.admission_number||student.full_name||"Student")+"|"+x.exam_name;if(!groups.has(key))groups.set(key,{student,exam:x.exam_name,subjects:[]});groups.get(key).subjects.push(x);});
+      (data||[]).forEach(x=>{const student=x.students||{},key=(student.admission_number||student.full_name||"Student")+"|"+(x.academic_year_id||"no-year")+"|"+x.exam_name;if(!groups.has(key))groups.set(key,{student,exam:x.exam_name,year:x.academic_years?.name||"Academic session",subjects:[]});groups.get(key).subjects.push(x);});
       const html=[...groups.values()].map(g=>{
         const obtained=g.subjects.reduce((n,x)=>n+Number(x.marks_obtained||0),0),maximum=g.subjects.reduce((n,x)=>n+Number(x.max_marks||0),0),pct=maximum?obtained/maximum*100:0;
-        return '<section class="class-row result-marksheet"><h3>'+safe(g.student.full_name||"Student")+'</h3><p><b>'+safe(g.exam)+'</b> · '+safe(g.student.classes?.class_name||"")+' '+safe(g.student.classes?.section||"")+'</p><table class="data-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Maximum</th></tr></thead><tbody>'+g.subjects.map(x=>'<tr><td>'+safe(x.subject)+'</td><td>'+safe(x.marks_obtained)+'</td><td>'+safe(x.max_marks)+'</td></tr>').join("")+'</tbody></table><p><b>Total:</b> '+obtained+' / '+maximum+' &nbsp; <b>Percentage:</b> '+pct.toFixed(2)+'% &nbsp; <b>Grade:</b> '+gradeFor(pct)+'</p></section>';
+        return '<section class="class-row result-marksheet"><h3>'+safe(g.student.full_name||"Student")+'</h3><p><b>'+safe(g.exam)+'</b> · '+safe(g.year)+' · '+safe(g.student.classes?.class_name||"")+' '+safe(g.student.classes?.section||"")+'</p><table class="data-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Maximum</th></tr></thead><tbody>'+g.subjects.map(x=>'<tr><td>'+safe(x.subject)+'</td><td>'+safe(x.marks_obtained)+'</td><td>'+safe(x.max_marks)+'</td></tr>').join("")+'</tbody></table><p><b>Total:</b> '+obtained+' / '+maximum+' &nbsp; <b>Percentage:</b> '+pct.toFixed(2)+'% &nbsp; <b>Grade:</b> '+gradeFor(pct)+'</p></section>';
       }).join("");
       document.getElementById("resultList").innerHTML=html||"<p>No results available. The Principal or assigned teacher must enter a marksheet first.</p>";
     }
@@ -3361,7 +3388,9 @@ async function openDataModule(moduleName, content) {
     if(teacher){const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();if(pr.error)throw pr.error;canPublish=!!pr.data?.can_publish_notices;}
     content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea><button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
     if(canPublish)document.getElementById("publishNotice").addEventListener("click",async()=>{
+      const button=document.getElementById("publishNotice");if(button.disabled)return;
       const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim();if(!title||!messageText){msg("noticeStatus","A title and message are required.",true);return;}
+      button.disabled=true;
       try{
         const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id}).select("id").single();
         if(error)throw error;
@@ -3374,8 +3403,8 @@ async function openDataModule(moduleName, content) {
           console.error("Notice push send:",pushError);
           pushMessage += " Push delivery setup is pending or failed; the notice is published in the portal.";
         }
-        msg("noticeStatus",pushMessage);await loadNotices();
-      } catch(e){msg("noticeStatus",getErrorMessage(e),true);}
+        msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";await loadNotices();
+      } catch(e){msg("noticeStatus",getErrorMessage(e),true);}finally{button.disabled=false;}
     });
     async function loadNotices(){const {data,error}=await sb.from("notices").select("title,message,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;document.getElementById("noticeList").innerHTML=(data||[]).map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices.</p>";}
     await loadNotices();return;
@@ -3415,7 +3444,7 @@ async function openDataModule(moduleName, content) {
         const start_time=document.getElementById("ttStart").value;
         const end_time=document.getElementById("ttEnd").value;
         const teacher_user_id=document.getElementById("ttTeacher").value||null;
-        if(!class_id||!subject||!start_time||!end_time||end_time<=start_time){msg("ttMessage","Class, subject aur valid time range bharein.",true);return;}
+        if(!class_id||!subject||!start_time||!end_time||end_time<=start_time){msg("ttMessage","Select a class, enter a subject, and provide a valid time range.",true);return;}
         const clash=timetableRows.find(x=>
           x.day_of_week===day_of_week &&
           start_time<x.end_time && end_time>x.start_time &&
