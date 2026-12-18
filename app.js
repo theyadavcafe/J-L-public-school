@@ -2919,11 +2919,21 @@ async function openDataModule(moduleName, content) {
         if(!cid||!date){box.textContent="Class aur date select karein.";save.disabled=true;return;}
         box.textContent="Loading students...";
         try{
-          const [sr,ar]=await Promise.all([
-            sb.from("students").select("id,full_name,admission_number").eq("class_id",cid).eq("status","active").order("full_name"),
-            sb.from("attendance").select("student_id,status").eq("class_id",cid).eq("attendance_date",date)
-          ]);
-          if(sr.error)throw sr.error;if(ar.error)throw ar.error;
+          let sr,ar;
+          try {
+            [sr,ar]=await Promise.all([
+              sb.from("students").select("id,full_name,admission_number").eq("class_id",cid).eq("status","active").order("full_name"),
+              sb.from("attendance").select("student_id,status").eq("class_id",cid).eq("attendance_date",date)
+            ]);
+            if(sr.error)throw sr.error;if(ar.error)throw ar.error;
+            await window.JLPSOffline?.snapshot("roster:"+cid,sr.data||[]);
+            await window.JLPSOffline?.snapshot("attendance:"+cid+":"+date,ar.data||[]);
+          } catch(fetchError) {
+            if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
+            sr={data:await window.JLPSOffline?.snapshot("roster:"+cid)||[]};
+            ar={data:await window.JLPSOffline?.snapshot("attendance:"+cid+":"+date)||[]};
+            if(!sr.data.length)throw new Error("Is class ka student roster offline cache mein nahi hai. Internet par ek baar Attendance kholein.");
+          }
           const map=new Map((ar.data||[]).map(x=>[x.student_id,x.status]));
           box.innerHTML=(sr.data||[]).map(s=>'<div class="class-row attendance-row" data-id="'+safe(s.id)+'"><b>'+safe(s.full_name)+'</b> <small>'+safe(s.admission_number||"")+'</small><select class="att-status">'+["present","absent","late"].map(v=>'<option value="'+v+'" '+((map.get(s.id)||"present")===v?"selected":"")+'>'+v.toUpperCase()+'</option>').join("")+'</select></div>').join("")||"<p>No active students.</p>";
           save.disabled=!(sr.data||[]).length;
@@ -2935,14 +2945,21 @@ async function openDataModule(moduleName, content) {
         if(!rows.length)return;button.disabled=true;msg("attMessage","Saving attendance...");
         try{
           const records=rows.map(r=>({student_id:r.dataset.id,class_id:sel.value,attendance_date:document.getElementById("attDate").value,status:r.querySelector("select").value,marked_by:currentProfile.user_id}));
-          const {error}=await sb.from("attendance").upsert(records,{onConflict:"student_id,attendance_date"});if(error)throw error;
-          msg("attMessage",records.length+" students ki attendance save ho gayi.");await loadHistory();
+          const saved=await window.JLPSOffline.save("attendance",records,"student_id,attendance_date");
+          msg("attMessage",records.length+" students ki attendance "+(saved.offline?"device par save hui; internet aate hi Sync hogi.":"save ho gayi."));
+          await loadHistory();
         }catch(e){msg("attMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
     }
     async function loadHistory(){
-      const box=document.getElementById("attHistory");const {data,error}=await sb.from("attendance").select("attendance_date,status,students(full_name),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(150);
-      if(error)throw error;
+      const box=document.getElementById("attHistory");let data;
+      try {
+        const result=await sb.from("attendance").select("attendance_date,status,students(full_name),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(150);
+        if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("attendanceHistory",data);
+      } catch(fetchError) {
+        if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
+        data=await window.JLPSOffline?.snapshot("attendanceHistory")||[];
+      }
       box.innerHTML=(data||[]).map(x=>'<div class="class-row"><b>'+safe(x.students?.full_name||"Student")+'</b><p>'+safe(formatDate(x.attendance_date))+' · '+safe((x.classes?.class_name||"")+" "+(x.classes?.section||""))+' · '+safe(String(x.status).toUpperCase())+'</p></div>').join("")||"<p>No attendance records.</p>";
     }
     await loadHistory();return;
@@ -2995,9 +3012,8 @@ async function openDataModule(moduleName, content) {
             batch_id,class_id,subject:item.subject,title:item.subject+" Homework",
             description:item.description,due_date,uploaded_by:currentProfile.user_id
           }));
-          const {error}=await sb.from("homework").insert(rows);
-          if(error)throw error;
-          msg("hwMessage","All selected subjects have been published together.");
+          const saved=await window.JLPSOffline.save("homework",rows);
+          msg("hwMessage",saved.offline?"Homework device par save hua; internet aate hi Sync hoga.":"All selected subjects have been published together.");
           subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{check.checked=false;});
           subjectBox.querySelectorAll(".hwSubjectText,.hwSubjectName").forEach(area=>{area.value="";area.disabled=true;});
           document.getElementById("hwDue").value="";
@@ -3007,10 +3023,16 @@ async function openDataModule(moduleName, content) {
       });
     }
     async function loadHomework(){
-      const {data,error}=await sb.from("homework")
-        .select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)")
-        .order("created_at",{ascending:false}).limit(1000);
-      if(error)throw error;
+      let data;
+      try {
+        const result=await sb.from("homework")
+          .select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)")
+          .order("created_at",{ascending:false}).limit(1000);
+        if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("homework",data);
+      } catch(fetchError) {
+        if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
+        data=await window.JLPSOffline?.snapshot("homework")||[];
+      }
       const grouped=new Map();
       (data||[]).forEach(item=>{
         const key=item.batch_id||("legacy:"+item.class_id+":"+item.created_at);
@@ -3156,8 +3178,8 @@ async function openDataModule(moduleName, content) {
         try{
           const year=await getActiveAcademicYear();if(!year)throw new Error("Active academic session nahi hai.");
           const payload=entries.map(x=>({subject:x.subject,marks_obtained:x.marks_obtained,max_marks:x.max_marks,student_id,exam_name,academic_year_id:year.id}));
-          const {error}=await sb.from("results").insert(payload);if(error)throw error;
-          msg("resultMessage","Complete marksheet save ho gayi. Total, percentage aur grade neeche dikh rahe hain.");
+          const saved=await window.JLPSOffline.save("results",payload);
+          msg("resultMessage",saved.offline?"Marks device par save hue; internet aate hi Sync honge.":"Complete marksheet save ho gayi. Total, percentage aur grade neeche dikh rahe hain.");
           subjectRows.innerHTML="";addSubjectRow();document.getElementById("examName").value="";
           await loadResults();
         }catch(e){msg("resultMessage",getErrorMessage(e),true);}
@@ -3165,8 +3187,14 @@ async function openDataModule(moduleName, content) {
     }
     function gradeFor(pct){if(pct>=90)return "A+";if(pct>=80)return "A";if(pct>=70)return "B";if(pct>=60)return "C";if(pct>=50)return "D";if(pct>=33)return "E";return "F";}
     async function loadResults(){
-      const {data,error}=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(500);
-      if(error)throw error;
+      let data;
+      try {
+        const result=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(500);
+        if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("results",data);
+      } catch(fetchError) {
+        if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
+        data=await window.JLPSOffline?.snapshot("results")||[];
+      }
       const groups=new Map();
       (data||[]).forEach(x=>{const student=x.students||{},key=(student.admission_number||student.full_name||"Student")+"|"+x.exam_name;if(!groups.has(key))groups.set(key,{student,exam:x.exam_name,subjects:[]});groups.get(key).subjects.push(x);});
       const html=[...groups.values()].map(g=>{
