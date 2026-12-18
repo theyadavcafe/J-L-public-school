@@ -1752,7 +1752,8 @@ async function showCompleteStudentProfile(
       attendanceResult,
       feeResult,
       homeworkResult,
-      resultResult
+      resultResult,
+      receiptResult
     ] = await Promise.all([
       sb.from("attendance")
         .select("attendance_date,status")
@@ -1777,18 +1778,25 @@ async function showCompleteStudentProfile(
         .select("exam_name,subject,marks_obtained,max_marks,academic_year_id,created_at")
         .eq("student_id", studentId)
         .order("created_at", { ascending: false })
-        .limit(500)
+        .limit(500),
+
+      sb.from("fee_receipts")
+        .select("id,amount_received,payment_date,payment_method,receipt_number,amount_applied,amount_credited")
+        .eq("student_id", studentId)
+        .order("payment_date", { ascending: false })
     ]);
 
     if (attendanceResult.error) throw attendanceResult.error;
     if (feeResult.error) throw feeResult.error;
     if (homeworkResult.error) throw homeworkResult.error;
     if (resultResult.error) throw resultResult.error;
+    if (receiptResult.error) throw receiptResult.error;
 
     const attendance = attendanceResult.data || [];
     const fees = feeResult.data || [];
     const homework = homeworkResult.data || [];
     const results = resultResult.data || [];
+    const receipts = receiptResult.data || [];
 
     let payments = [];
 
@@ -1998,6 +2006,26 @@ async function showCompleteStudentProfile(
               </table>
             </div>
           ` : "<p class='muted'>Payment history abhi available nahi hai.</p>"}
+          <h4>Receipt History (Full Amount Received)</h4>
+          \${receipts.length ? \`
+            <div class="profile-table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Received</th><th>Applied</th><th>Advance Added</th><th>Method</th><th>Receipt</th></tr></thead>
+                <tbody>
+                  \${receipts.map(receipt => \`
+                    <tr>
+                      <td>\${formatDate(receipt.payment_date)}</td>
+                      <td>\${formatAmount(receipt.amount_received)}</td>
+                      <td>\${formatAmount(receipt.amount_applied)}</td>
+                      <td>\${formatAmount(receipt.amount_credited)}</td>
+                      <td>\${displayValue(receipt.payment_method)}</td>
+                      <td>\${displayValue(receipt.receipt_number)}</td>
+                    </tr>
+                  \`).join("")}
+                </tbody>
+              </table>
+            </div>
+          \` : "<p class='muted'>Receipt history abhi available nahi hai.</p>"}
         </div>
 
         <div class="profile-section">
