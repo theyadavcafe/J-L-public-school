@@ -438,7 +438,7 @@ const modules = [
   { name: "Homework Cleanup", icon: "🧹", roles: ["principal", "teacher"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher", "parent"] },
-  { name: "Fees", icon: "💳", roles: ["teacher"] },
+  { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Academic Years", icon: "📅", roles: ["principal"] },
   { name: "Parent Mobile Logins", icon: "📱", roles: ["principal"] },
