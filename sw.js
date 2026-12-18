@@ -1,8 +1,15 @@
 const CACHE_NAME = "jlps-pwa-v4";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./offline.js", "./config.js", "./manifest.json", "./icon.svg"];
+const CDN_ASSETS = [
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+  "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
+];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(async cache => {
+    await cache.addAll(APP_SHELL);
+    await Promise.allSettled(CDN_ASSETS.map(url => cache.add(url)));
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
