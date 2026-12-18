@@ -747,6 +747,7 @@ async function login() {
     });
 
     if (error) throw error;
+    window.JLPSOffline?.setUserId(data.user.id);
 
     const profile = await getProfile(data.user.id);
 
@@ -2892,7 +2893,7 @@ async function checkSession() {
   if (window.location.hash.includes("type=recovery")) return;
   try {
     const { data, error } = await sb.auth.getSession();
-    if (error) throw error;
+    if (error && navigator.onLine) throw error;
 
     if (!data.session) return;
     window.JLPSOffline?.setUserId(data.session.user.id);
