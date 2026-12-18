@@ -205,7 +205,12 @@
               const current=await client.from("attendance").select("student_id,status").in("student_id",ids).eq("attendance_date",group[0].attendance_date);
               if(current.error){result=current;break;}
               const currentMap=new Map((current.data||[]).map(x=>[x.student_id,x.status]));
-              if(group.some(x=>(currentMap.get(x.student_id)??null)!==(x.status??null))) { conflictFound=true;break; }
+              const desiredMap=new Map(item.rows.map(x=>[x.student_id,x.status]));
+              if(group.some(x=>{
+                const serverStatus=currentMap.get(x.student_id)??null;
+                const desiredStatus=desiredMap.get(x.student_id)??null;
+                return serverStatus!==(x.status??null) && serverStatus!==desiredStatus;
+              })) { conflictFound=true;break; }
             }
             if(conflictFound) {
               item.status="blocked";item.last_error="Conflict: attendance kisi doosre device par badal chuki hai. Sync ne purane data ko overwrite nahi kiya; Principal/Teacher online jaakar check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
