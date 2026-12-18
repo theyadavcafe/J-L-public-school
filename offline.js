@@ -74,7 +74,9 @@
     if (name !== "principal_upsert_teacher_assignment") throw new Error("Yeh Principal action offline queue ke liye approved nahi hai.");
     if (!userId) throw new Error("Offline action ke liye signed-in account chahiye.");
     if (!navigator.onLine) {
-      await put(OUTBOX,{id:crypto.randomUUID(),user_id:userId,kind:"rpc",rpc:name,args,status:"pending",created_at:new Date().toISOString()});
+      const assignments=await snapshot("teacherAssignments")||[];
+      const existing=assignments.find(x=>x.teacher_user_id===args.p_teacher_user_id&&x.class_id===args.p_class_id);
+      await put(OUTBOX,{id:crypto.randomUUID(),user_id:userId,kind:"rpc",rpc:name,args,baseline:existing?.assignment_type??null,status:"pending",created_at:new Date().toISOString()});
       await renderStatus();
       return {offline:true};
     }
