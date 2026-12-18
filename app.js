@@ -288,6 +288,8 @@ async function warmOfflineSchoolData() {
   try {
     const yr = await sb.from("academic_years").select("id,name").eq("is_active",true).limit(1).maybeSingle();
     if (!yr.error && yr.data) await window.JLPSOffline?.snapshot("activeAcademicYear",yr.data);
+    const teacherList = await sb.from("profiles").select("user_id,full_name,phone,can_publish_notices,is_active").eq("role","teacher").order("full_name");
+    if (!teacherList.error) await window.JLPSOffline?.snapshot("teacherProfiles",teacherList.data||[]);
     let classes = [];
     if (currentProfile.role === "principal") {
       const cr = await sb.from("classes").select("id,class_name,section,academic_year_id,is_active").eq("is_active",true).eq("academic_year_id",yr.data?.id);
@@ -296,6 +298,7 @@ async function warmOfflineSchoolData() {
       const ar = await sb.from("teacher_assignments").select("id,class_id,is_class_incharge,classes(id,class_name,section,academic_year_id,is_active)").eq("teacher_user_id",currentProfile.user_id);
       if (!ar.error) {
         const rows = ar.data || [];
+        await window.JLPSOffline?.snapshot("teacherAssignments",rows);
         classes = rows.map(x=>x.classes).filter(x=>x && x.is_active && x.academic_year_id===yr.data?.id);
         await window.JLPSOffline?.snapshot("teacherIsClassIncharge",rows.some(x=>x.is_class_incharge));
       }
