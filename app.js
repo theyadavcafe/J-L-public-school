@@ -2000,7 +2000,7 @@ async function showCompleteStudentProfile(
             <div class="profile-table-wrap">
               <table>
                 <thead>
-                  <tr><th>Month / Fee</th><th>Original Fee</th><th>Discount</th><th>Net Payable</th><th>Due Date</th></tr>
+                  <tr><th>Fee Type / Description</th><th>Original Fee</th><th>Discount</th><th>Net Payable</th><th>Due Date</th></tr>
                 </thead>
                 <tbody>
                   ${fees.map(fee => `
@@ -2904,7 +2904,7 @@ async function openDataModule(moduleName, content) {
       '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payment pehle purane outstanding dues mein lagega. Extra amount student ke Advance Balance mein save hoga aur agli monthly fee se automatically adjust hoga.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Student select karein.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
       '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
       (principal?'<div class="panel"><h3>Advance Balances</h3><div id="advanceBalances">Loading...</div></div>':'')+
-      '<div class="panel"><h3>Month-wise Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
+      '<div class="panel"><h3>Fee Ledger — Monthly & Annual</h3><div id="feeLedger">Loading...</div></div>';
     let feeRows=[],creditRows=[],students=[];
     if(principal){
       const [classResult,studentResult]=await Promise.all([
@@ -2924,7 +2924,7 @@ async function openDataModule(moduleName, content) {
       }
       document.getElementById("generateAnnualAdmissionFees").addEventListener("click",async()=>{
         const button=document.getElementById("generateAnnualAdmissionFees");button.disabled=true;
-        try{const {data,error}=await sb.rpc("principal_generate_annual_admission_fees");if(error)throw error;msg("annualAdmissionGenerateMessage","Annual admission fee generation complete. New records: "+(data?.fees_created??0)+". Skipped (rate missing / already generated): "+(data?.students_skipped??0)+".");await loadLedger();}catch(e){msg("annualAdmissionGenerateMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
+        try{const {data,error}=await sb.rpc("principal_generate_annual_admission_fees");if(error)throw error;msg("annualAdmissionGenerateMessage","Annual admission fee generation complete. New records: "+(data?.fees_created??0)+". Skipped (already generated, rate missing, or no active class/session): "+(data?.students_skipped??0)+".");await loadLedger();}catch(e){msg("annualAdmissionGenerateMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
       document.getElementById("saveAdmissionSchedule").addEventListener("click",async()=>{
         const class_id=document.getElementById("admissionScheduleClass").value,amount=Number(document.getElementById("admissionScheduleAmount").value),cls=classes.find(x=>x.id===class_id);
