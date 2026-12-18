@@ -3499,8 +3499,9 @@ async function openDataModule(moduleName, content) {
         const result=await window.JLPSOffline.rpc("principal_upsert_teacher_assignment",{p_teacher_user_id:teacher_user_id,p_class_id:class_id,p_assignment_type:assignment_type});
         if(result.offline) {
           const cached=await window.JLPSOffline.snapshot("teacherAssignments")||[];
-          cached.push({id:"offline-"+crypto.randomUUID(),teacher_user_id,class_id,is_class_incharge:assignment_type==="class_incharge",assignment_type,classes:(cr.data||[]).find(x=>x.id===class_id)||null});
-          await window.JLPSOffline.snapshot("teacherAssignments",cached);
+          const next=cached.filter(x=>!(x.teacher_user_id===teacher_user_id&&x.class_id===class_id));
+          next.push({id:"offline-"+crypto.randomUUID(),teacher_user_id,class_id,is_class_incharge:assignment_type==="class_incharge",assignment_type,classes:(cr.data||[]).find(x=>x.id===class_id)||null});
+          await window.JLPSOffline.snapshot("teacherAssignments",next);
           msg("assignmentMessage","Class assignment device par save hai. Internet aate hi Principal permission ke saath Sync hogi.");
         } else {
           if(!result.data?.success)throw new Error(result.data?.error||"Assignment save nahi hua.");
