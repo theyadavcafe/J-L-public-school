@@ -1622,6 +1622,13 @@ async function saveStudent(event) {
     return;
   }
 
+  const admissionOverrideInput = document.getElementById("studentAdmissionFeeOverride")?.value || "";
+  if (admissionOverrideInput.trim() !== "") {
+    const overrideAmount = Number(admissionOverrideInput);
+    if (!payload.class_id) { message.textContent = "Admission fee override ke liye pehle class select karein."; return; }
+    if (!Number.isFinite(overrideAmount) || overrideAmount < 0) { message.textContent = "Admission fee override valid amount hona chahiye."; return; }
+  }
+
   message.textContent = "Student save ho raha hai...";
 
   try {
@@ -1633,10 +1640,11 @@ async function saveStudent(event) {
       if (overrideRaw !== undefined && overrideRaw.trim() !== "") {
         const overrideAmount = Number(overrideRaw);
         if (!Number.isFinite(overrideAmount) || overrideAmount < 0) throw new Error("Admission fee override valid amount hona chahiye.");
-        const year = await getActiveAcademicYear();
-        if (!year) throw new Error("Active academic session nahi mili.");
+        const { data: admissionClass, error: classYearError } = await sb.from("classes").select("academic_year_id").eq("id", payload.class_id).single();
+        if (classYearError) throw classYearError;
+        if (!admissionClass?.academic_year_id) throw new Error("Selected class ka academic session nahi mila.");
         const { error: overrideError } = await sb.from("student_admission_fee_overrides").upsert({
-          student_id: created.id, academic_year_id: year.id, amount: overrideAmount,
+          student_id: created.id, academic_year_id: admissionClass.academic_year_id, amount: overrideAmount,
           reason: "Principal admission-time override", created_by: (await sb.auth.getUser()).data.user?.id
         }, { onConflict: "student_id,academic_year_id" });
         if (overrideError) throw overrideError;
