@@ -1901,14 +1901,14 @@ async function markStudentLeft(studentId) {
     "• Parent-student link bana rahega; Parent purani fees aur payments dekh sakega.\\n" +
     "• Purane fee records, receipts aur advance history safe rahegi.\\n" +
     "• Is student ki future monthly/admission fee generation ruk jayegi.\\n" +
-    "• Attendance aur Results records delete honge."
+    "• Attendance, Results, Fees aur Parent login/link history delete nahi hogi."
   )) return;
 
   try {
     const { data, error } = await sb.rpc("principal_mark_student_left", { p_student_id: studentId });
     if (error) throw error;
     if (!data?.success) throw new Error("Student status update nahi hua.");
-    alert("Student ko School Left mark kar diya. Parent login aur poora fee/payment history safe hai.");
+    alert("Student ko School Left mark kar diya. Attendance, Results, Fees aur Parent login/link history safe hai.");
     await loadStudents();
     await loadProfileStudents();
   } catch (error) {
@@ -3815,9 +3815,9 @@ async function openDataModule(moduleName, content) {
     async function loadPromotionStudents(){
       go.disabled=true;list.textContent="Loading previous session students...";
       if(!source.value||!target.value){list.textContent="Previous session aur new class dono select karein.";return;}
-      const q=await sb.from("students").select("id,full_name,admission_number,status,class_id,classes!inner(class_name,section,academic_year_id)").eq("classes.academic_year_id",source.value).order("full_name");
+      const q=await sb.from("student_enrollments").select("student_id,enrollment_status,students!inner(id,full_name,admission_number,status),classes!inner(class_name,section,academic_year_id)").eq("academic_year_id",source.value).eq("enrollment_status","active").order("created_at");
       if(q.error){list.textContent=getErrorMessage(q.error);return;}
-      const rows=(q.data||[]).filter(st=>!["left","inactive","transferred"].includes(String(st.status||"").toLowerCase()));
+      const rows=(q.data||[]).filter(enrollment=>!["left","inactive","transferred"].includes(String(enrollment.students?.status||"").toLowerCase())).map(enrollment=>({...enrollment.students,classes:enrollment.classes}));
       if(!rows.length){list.innerHTML="<p>Is session mein promote karne ke liye koi active student nahi mila.</p>";return;}
       list.innerHTML='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll"> Select all eligible students</label><b>'+rows.length+' eligible students</b></div>'+rows.map(st=>'<div class="class-row"><label><input type="checkbox" class="promotion-student" value="'+safe(st.id)+'"> <b>'+safe(st.full_name)+'</b> · '+safe(st.admission_number||"")+' · '+safe(st.classes?.class_name||"")+' '+safe(st.classes?.section||"")+'</label></div>').join("");
       document.getElementById("promotionSelectAll").addEventListener("change",e=>{list.querySelectorAll(".promotion-student").forEach(c=>c.checked=e.target.checked);go.disabled=!list.querySelector(".promotion-student:checked");});
