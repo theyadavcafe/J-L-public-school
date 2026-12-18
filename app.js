@@ -3008,7 +3008,7 @@ async function openDataModule(moduleName, content) {
     async function loadHistory(){
       const box=document.getElementById("attHistory");let data;
       try {
-        const result=await sb.from("attendance").select("attendance_date,status,students(full_name),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(150);
+        const result=await sb.from("attendance").select("student_id,class_id,attendance_date,status,students(full_name),classes(class_name,section)").order("attendance_date",{ascending:false}).limit(150);
         if(result.error)throw result.error;data=result.data||[];await window.JLPSOffline?.snapshot("attendanceHistory",data);
       } catch(fetchError) {
         if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
