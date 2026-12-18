@@ -3262,6 +3262,7 @@ async function openDataModule(moduleName, content) {
       '<label id="parentLoginStudentLabel">Select Child / Children</label><select id="parentLoginStudents" multiple size="8" style="min-height:170px"></select>'+
       '<p class="muted">Ek se zyada bachche select karne ke liye Ctrl (ya Chromebook par Ctrl) daba kar select karein.</p>'+
       '<button type="button" id="createParentLoginButton">Create / Update Parent Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
+      '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Mobile number daal kar Search karein. Is number se linked sabhi bachche ek saath dikhenge.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
       '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>'+
       '<div class="panel"><h3>Reset Parent Password</h3><p>Registered mobile number par naya temporary password banega. Purana password retrieve nahi kiya ja sakta.</p><label>Parent Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10 digit mobile number"><button id="resetFamilyButton">Generate New Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
     const studentSelect=document.getElementById("parentLoginStudents");
@@ -3327,6 +3328,45 @@ async function openDataModule(moduleName, content) {
     }
     document.getElementById("parentLoginPhone").addEventListener("blur",lookupParentLoginPhone);
     document.getElementById("parentLoginPhone").addEventListener("change",lookupParentLoginPhone);
+    document.getElementById("searchParentChildrenButton").addEventListener("click",async()=>{
+      const phone=document.getElementById("parentChildrenSearchPhone").value.trim();
+      const status=document.getElementById("searchParentChildrenStatus");
+      const results=document.getElementById("searchParentChildrenResults");
+      const button=document.getElementById("searchParentChildrenButton");
+      results.innerHTML="";
+      const normalized=normalizePhone(phone);
+      if(!normalized){status.textContent="Valid 10 digit mobile number daalein.";return;}
+      const key=normalized.slice(-10);
+      button.disabled=true;status.textContent="Search ho raha hai...";
+      try{
+        const {data,error}=await sb.from("parents").select("id,full_name,phone,parent_students(student_id,students(id,full_name,admission_number,classes(class_name,section)))");
+        if(error)throw error;
+        const parentMatches=(data||[]).filter(p=>normalizePhone(p.phone)?.slice(-10)===key);
+        const parentChildren=parentMatches.flatMap(p=>(p.parent_students||[]).map(link=>link.students).filter(Boolean));
+        const phoneChildren=allParentLoginStudents.filter(student=>
+          normalizePhone(student.father_phone)?.slice(-10)===key ||
+          normalizePhone(student.mother_phone)?.slice(-10)===key
+        );
+        const unique=new Map();
+        [...parentChildren,...phoneChildren].forEach(student=>unique.set(student.id,student));
+        const children=[...unique.values()].sort((a,b)=>String(a.full_name||"").localeCompare(String(b.full_name||"")));
+        const parentNames=parentMatches.map(p=>safe(p.full_name)).filter(Boolean);
+        if(!children.length){
+          status.textContent="Is number se koi linked bachcha nahi mila.";
+          results.innerHTML='<p class="muted">Parent login link aur Father/Mother mobile dono jagah search kiya gaya.</p>';
+          return;
+        }
+        status.textContent="Total "+children.length+" bachche mile.";
+        results.innerHTML=(parentNames.length?'<p><b>Parent account:</b> '+parentNames.join(", ")+'</p>':'')+
+          '<div class="class-row"><b>Mobile: '+safe(phone)+'</b><ol>'+
+          children.map(student=>'<li>'+safe(student.full_name)+' · Admission: '+safe(student.admission_number||"")+' · '+safe(student.classes?.class_name||"")+' '+safe(student.classes?.section||"")+'</li>').join("")+
+          '</ol></div>';
+      }catch(error){status.textContent="Search failed: "+getErrorMessage(error);}
+      finally{button.disabled=false;}
+    });
+    document.getElementById("parentChildrenSearchPhone").addEventListener("keydown",event=>{
+      if(event.key==="Enter")document.getElementById("searchParentChildrenButton").click();
+    });
     async function loadParentLoginDirectory(){
       const box=document.getElementById("parentLoginDirectory");
       const {data,error}=await sb.from("parents").select("id,full_name,phone,parent_students(id,student_id,students(full_name,admission_number,classes(class_name,section)))").order("full_name");
