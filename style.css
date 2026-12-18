@@ -951,3 +951,56 @@ footer {
     height: 14px;
   }
 }
+
+
+/* Sidebar account controls: language and logout stay together at the bottom. */
+.portal-sidebar-language {
+  padding: 0 12px 14px;
+}
+.portal-sidebar-language label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #c8d8ec;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+.portal-language-select {
+  width: 100%;
+  max-width: none;
+  padding: 10px 11px;
+  border: 1px solid #ffffff35;
+  border-radius: 8px;
+  background: #173f70;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.portal-language-select option {
+  background: #fff;
+  color: #173d6c;
+}
+.portal-sidebar-bottom .portal-sidebar-logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  color: #ffe4e1;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+}
+.portal-sidebar-bottom .portal-sidebar-logout:hover {
+  background: #7f2b35;
+  color: #fff;
+}
+@media (max-width: 600px) {
+  .portal-sidebar-language { padding-left: 10px; padding-right: 10px; }
+}
