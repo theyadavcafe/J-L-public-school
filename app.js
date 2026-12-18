@@ -5,13 +5,9 @@
 const sb = window.supabase.createClient(
   window.SUPABASE_URL,
   window.SUPABASE_PUBLISHABLE_KEY,
-  {
-    auth: {
-      autoRefreshToken: true,
-      persistSession: true
-    }
-  }
+  { auth: { autoRefreshToken: true, persistSession: true } }
 );
+window.JLPSOffline?.init(sb);
 
 
 /* English / Hindi / Hinglish portal language selector */
@@ -528,28 +524,32 @@ function changeLoginType() {
 }
 
 async function getProfile(userId) {
-  const { data, error } = await sb
-    .from("profiles")
-    .select("*")
-    .eq("user_id", userId)
-    .single();
-
-  if (error) throw error;
-  return data;
+  try {
+    const { data, error } = await sb.from("profiles").select("*").eq("user_id", userId).single();
+    if (error) throw error;
+    await window.JLPSOffline?.snapshot("profile", data);
+    return data;
+  } catch (error) {
+    if (!window.JLPSOffline?.isNetworkError(error)) throw error;
+    const cached = await window.JLPSOffline?.snapshot("profile");
+    if (cached) return cached;
+    throw new Error("Is device par pehle online login nahi hua. Pehli baar login ke liye internet zaroori hai.");
+  }
 }
 
 async function getActiveAcademicYear() {
-  const { data, error } = await sb
-    .from("academic_years")
-    .select("id,name")
-    .eq("is_active", true)
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw error;
-
-  activeAcademicYear = data || null;
-  return activeAcademicYear;
+  try {
+    const { data, error } = await sb.from("academic_years").select("id,name").eq("is_active", true).limit(1).maybeSingle();
+    if (error) throw error;
+    activeAcademicYear = data || null;
+    await window.JLPSOffline?.snapshot("activeAcademicYear", activeAcademicYear);
+    return activeAcademicYear;
+  } catch (error) {
+    if (!window.JLPSOffline?.isNetworkError(error)) throw error;
+    activeAcademicYear = await window.JLPSOffline?.snapshot("activeAcademicYear");
+    if (activeAcademicYear) return activeAcademicYear;
+    throw new Error("Academic session offline cache mein nahi mila. Internet par ek baar portal kholkar sync karein.");
+  }
 }
 
 function hasRole(...roles) {
@@ -738,6 +738,7 @@ currentProfile = profile;
 
 async function showDashboard(profile) {
   currentProfile = profile;
+  window.JLPSOffline?.setUser(profile);
 
   const role = profile.role;
   const isSuperAdmin = role === "super_admin";
@@ -746,11 +747,16 @@ async function showDashboard(profile) {
   // Class-in-charge-only tools should not appear for other teachers.
   let teacherIsClassIncharge = false;
   if (role === "teacher") {
-    const assignmentCheck = await sb.from("teacher_assignments")
-      .select("id").eq("teacher_user_id", profile.user_id)
-      .eq("is_class_incharge", true).limit(1);
-    if (assignmentCheck.error) throw assignmentCheck.error;
-    teacherIsClassIncharge = (assignmentCheck.data || []).length > 0;
+    try {
+      const assignmentCheck = await sb.from("teacher_assignments").select("id")
+        .eq("teacher_user_id", profile.user_id).eq("is_class_incharge", true).limit(1);
+      if (assignmentCheck.error) throw assignmentCheck.error;
+      teacherIsClassIncharge = (assignmentCheck.data || []).length > 0;
+      await window.JLPSOffline?.snapshot("teacherIsClassIncharge", teacherIsClassIncharge);
+    } catch (error) {
+      if (!window.JLPSOffline?.isNetworkError(error)) throw error;
+      teacherIsClassIncharge = !!(await window.JLPSOffline?.snapshot("teacherIsClassIncharge"));
+    }
   }
 
   // Super Admin gets a dedicated read-only oversight dashboard.
@@ -897,6 +903,7 @@ async function showDashboard(profile) {
   `;
 
   ensurePortalQuickActions();
+  window.JLPSOffline?.setUser(profile);
 
   try {
     await getActiveAcademicYear();
@@ -2871,18 +2878,30 @@ async function openDataModule(moduleName, content) {
     const year = await getActiveAcademicYear();
     if (!year) return [];
     if (principal) {
-      const r = await sb.from("classes").select("id,class_name,section")
-        .eq("academic_year_id", year.id).eq("is_active", true).order("class_name");
-      if (r.error) throw r.error;
-      return r.data || [];
+      try {
+        const r = await sb.from("classes").select("id,class_name,section")
+          .eq("academic_year_id", year.id).eq("is_active", true).order("class_name");
+        if (r.error) throw r.error;
+        await window.JLPSOffline?.snapshot("classes", r.data || []);
+        return r.data || [];
+      } catch (error) {
+        if (!window.JLPSOffline?.isNetworkError(error)) throw error;
+        return (await window.JLPSOffline?.snapshot("classes")) || [];
+      }
     }
     if (teacher) {
-      const r = await sb.from("teacher_assignments")
-        .select("class_id,classes(id,class_name,section,is_active,academic_year_id)")
-        .eq("teacher_user_id", currentProfile.user_id);
-      if (r.error) throw r.error;
-      return (r.data || []).map(x => x.classes)
-        .filter(x => x && x.is_active && x.academic_year_id === year.id);
+      try {
+        const r = await sb.from("teacher_assignments")
+          .select("class_id,classes(id,class_name,section,is_active,academic_year_id)")
+          .eq("teacher_user_id", currentProfile.user_id);
+        if (r.error) throw r.error;
+        const rows = (r.data || []).map(x => x.classes).filter(x => x && x.is_active && x.academic_year_id === year.id);
+        await window.JLPSOffline?.snapshot("classes", rows);
+        return rows;
+      } catch (error) {
+        if (!window.JLPSOffline?.isNetworkError(error)) throw error;
+        return (await window.JLPSOffline?.snapshot("classes")) || [];
+      }
     }
     return [];
   };
