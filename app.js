@@ -316,7 +316,16 @@ async function warmOfflineSchoolData() {
       sb.from("results").select("id,student_id,exam_name,subject,marks_obtained,max_marks,created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).limit(300),
       sb.from("timetable").select("id,class_id,day_of_week,subject,start_time,end_time,teacher_user_id,classes(class_name,section)").order("start_time").limit(300)
     ]);
-    if (!ar.error) await window.JLPSOffline?.snapshot("attendanceHistory",ar.data||[]);
+    if (!ar.error) {
+      await window.JLPSOffline?.snapshot("attendanceHistory",ar.data||[]);
+      const groupedAttendance = new Map();
+      (ar.data||[]).forEach(row=>{
+        const key=row.class_id+":"+row.attendance_date;
+        if(!groupedAttendance.has(key))groupedAttendance.set(key,[]);
+        groupedAttendance.get(key).push({student_id:row.student_id,status:row.status});
+      });
+      for(const [key,rows] of groupedAttendance) await window.JLPSOffline?.snapshot("attendance:"+key,rows);
+    }
     if (!hr.error) await window.JLPSOffline?.snapshot("homework",hr.data||[]);
     if (!rr.error) await window.JLPSOffline?.snapshot("results",rr.data||[]);
     if (!tr.error) await window.JLPSOffline?.snapshot("timetable",tr.data||[]);
