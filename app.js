@@ -1267,6 +1267,23 @@ async function openModule(moduleName) {
 
 async function openStudents(content) {
   const isPrincipal = hasRole("principal");
+  let teacherInchargeClasses = [];
+
+  if (hasRole("teacher")) {
+    const year = await getActiveAcademicYear();
+    if (year) {
+      const { data, error } = await sb.from("teacher_assignments")
+        .select("class_id,classes(id,class_name,section,is_active,academic_year_id)")
+        .eq("teacher_user_id", currentProfile.user_id)
+        .eq("is_class_incharge", true);
+      if (error) throw error;
+      teacherInchargeClasses = (data || [])
+        .map(x => x.classes)
+        .filter(c => c && c.is_active && c.academic_year_id === year.id);
+    }
+  }
+  const canTeacherAdd = hasRole("teacher") && teacherInchargeClasses.length > 0;
+  const canAddStudent = isPrincipal || canTeacherAdd;
 
   content.innerHTML = `
     <h2>Student Management</h2>
@@ -1321,12 +1338,14 @@ async function openStudents(content) {
           <input id="studentAdmissionDate" type="date">
 
           <label>Class / Section</label>
-          <select id="studentClass">
+          <select id="studentClass" ${canTeacherAdd ? "required" : ""}>
             <option value="">Select Class</option>
           </select>
-          <label>Admission Fee Override (₹) — optional</label>
-          <input id="studentAdmissionFeeOverride" type="number" min="0" step="0.01" placeholder="Blank chhodein to class-wise annual fee lagegi">
-          <small class="muted">Agar is student ki admission fee class rate se alag hai, yahan amount dein. Warna class-wise rate automatically lagegi.</small>
+          ${isPrincipal ? `
+            <label>Admission Fee Override (₹) — optional</label>
+            <input id="studentAdmissionFeeOverride" type="number" min="0" step="0.01" placeholder="Blank chhodein to class-wise annual fee lagegi">
+            <small class="muted">Agar is student ki admission fee class rate se alag hai, yahan amount dein. Warna class-wise rate automatically lagegi.</small>
+          ` : '<small class="muted">Aap sirf apni Class In-charge wali class mein student add kar sakte hain. Parent login Principal baad mein link karenge.</small>'}
 
           <h3>Father Details</h3>
           <label>Father Name</label>
@@ -1372,11 +1391,17 @@ async function openStudents(content) {
     </div>
   `;
 
-  if (isPrincipal) {
-    await loadAdmissionClasses();
-
-    document.getElementById("studentForm")
-      ?.addEventListener("submit", saveStudent);
+  if (canAddStudent) {
+    if (isPrincipal) {
+      await loadAdmissionClasses();
+      document.getElementById("studentForm")?.addEventListener("submit", saveStudent);
+    } else {
+      const classSelect = document.getElementById("studentClass");
+      classSelect.innerHTML = '<option value="">Select Your In-charge Class</option>' +
+        teacherInchargeClasses.map(c => '<option value="' + safe(c.id) + '">' +
+          safe(c.class_name) + ' - ' + safe(c.section) + '</option>').join("");
+      document.getElementById("studentForm")?.addEventListener("submit", saveTeacherStudent);
+    }
     document.getElementById("useGuardianDetails")?.addEventListener("change", event => {
       const fields = document.getElementById("guardianFields");
       if (fields) fields.style.display = event.target.checked ? "block" : "none";
@@ -1400,6 +1425,53 @@ async function openStudents(content) {
         );
       }
     });
+}
+
+// CLASS-IN-CHARGE TEACHER STUDENT ADMISSION
+
+async function saveTeacherStudent(event) {
+  event.preventDefault();
+  if (!hasRole("teacher")) return;
+
+  const message = document.getElementById("studentMessage");
+  const payload = {
+    admission_number: document.getElementById("admissionNumber").value.trim(),
+    full_name: document.getElementById("studentName").value.trim(),
+    date_of_birth: document.getElementById("studentDob").value || null,
+    gender: document.getElementById("studentGender").value || null,
+    admission_date: document.getElementById("studentAdmissionDate").value || null,
+    class_id: document.getElementById("studentClass").value || null,
+    father_name: document.getElementById("fatherName").value.trim() || null,
+    father_phone: document.getElementById("fatherPhone").value.trim() || null,
+    mother_name: document.getElementById("motherName").value.trim() || null,
+    mother_phone: document.getElementById("motherPhone").value.trim() || null,
+    guardian_name: document.getElementById("useGuardianDetails")?.checked ? (document.getElementById("guardianName").value.trim() || null) : null,
+    guardian_relation: document.getElementById("useGuardianDetails")?.checked ? (document.getElementById("guardianRelation").value.trim() || null) : null,
+    guardian_phone: document.getElementById("useGuardianDetails")?.checked ? (document.getElementById("guardianPhone").value.trim() || null) : null,
+    address: document.getElementById("studentAddress").value.trim() || null,
+    emergency_contact_name: document.getElementById("emergencyName").value.trim() || null,
+    emergency_contact_phone: document.getElementById("emergencyPhone").value.trim() || null
+  };
+
+  if (!payload.admission_number || !payload.full_name || !payload.class_id) {
+    message.textContent = "Admission number, student name aur aapki In-charge class zaroori hain.";
+    return;
+  }
+
+  message.textContent = "Student save ho raha hai...";
+  try {
+    const { data, error } = await sb.rpc("teacher_create_student_for_incharge", { p_student: payload });
+    if (error) throw error;
+    if (!data?.success) throw new Error("Student admission save nahi hua.");
+    message.textContent = "Student successfully add ho gaya. Parent login aur fee setup Principal link/configure karenge.";
+    document.getElementById("studentForm").reset();
+    const guardianFields = document.getElementById("guardianFields");
+    if (guardianFields) guardianFields.style.display = "none";
+    await loadStudents();
+    await loadProfileStudents();
+  } catch (error) {
+    message.textContent = "Student save error: " + getErrorMessage(error);
+  }
 }
 
 // LOAD CLASSES FOR ADMISSION
