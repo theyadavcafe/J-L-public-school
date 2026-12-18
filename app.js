@@ -238,12 +238,14 @@ function addPortalLanguageSelectors() {
     label.textContent="Language";
     label.appendChild(createLanguageSelect());
     wrap.appendChild(label);
-    sidebarBottom.insertBefore(wrap,sidebarBottom.querySelector(".portal-nav-title"));
+    const logoutButton=sidebarBottom.querySelector(".portal-sidebar-logout");
+    sidebarBottom.insertBefore(wrap,logoutButton||null);
   }
 }
 function initializePortalLanguages() {
   try{jlpsCurrentLanguage=localStorage.getItem("jlps_language")||"en";}catch(_){jlpsCurrentLanguage="en";}
   if(!["en","hi"].includes(jlpsCurrentLanguage)) jlpsCurrentLanguage="en";
+  document.documentElement.lang=jlpsCurrentLanguage;
   addPortalLanguageSelectors();jlpsTranslateElement(document.body);
   if(!window.__jlpsLanguageObserver) {
     window.__jlpsLanguageObserver=new MutationObserver(records=>{
