@@ -2871,14 +2871,14 @@ async function openDataModule(moduleName, content) {
       '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
       (principal?'<div class="panel"><h3>Advance Balances</h3><div id="advanceBalances">Loading...</div></div>':'')+
       '<div class="panel"><h3>Month-wise Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
-    let feeRows=[],creditRows=[];
+    let feeRows=[],creditRows=[],students=[];
     if(principal){
       const [classResult,studentResult]=await Promise.all([
         sb.from("classes").select("id,class_name,section,academic_year_id,is_active").eq("is_active",true).order("class_name"),
         sb.from("students").select("id,full_name,admission_number").eq("status","active").order("full_name")
       ]);
       if(classResult.error)throw classResult.error;if(studentResult.error)throw studentResult.error;
-      const classes=classResult.data||[],students=studentResult.data||[];
+      const classes=classResult.data||[];students=studentResult.data||[];
       const classOptions='<option value="">Select class</option>'+classes.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||'')+'</option>').join("");
       const studentOptions='<option value="">Select student</option>'+students.map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · '+safe(st.admission_number||'')+'</option>').join("");
       document.getElementById("feeScheduleClass").innerHTML=classOptions;
