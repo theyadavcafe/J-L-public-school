@@ -73,8 +73,8 @@ ON public.students
 FOR EACH ROW
 EXECUTE FUNCTION public.sync_student_enrollment_on_insert();
 
-REVOKE ALL ON FUNCTION public.principal_promote_students(uuid, uuid[]) FROM PUBLIC, anon, authenticated;
 DROP FUNCTION IF EXISTS public.principal_promote_students(uuid, uuid[]);
+DROP FUNCTION IF EXISTS public.principal_promote_students(uuid, uuid[], uuid[]);
 
 CREATE FUNCTION public.principal_promote_students(
   p_source_year_id uuid,
