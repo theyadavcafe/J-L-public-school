@@ -1517,7 +1517,7 @@ async function saveTeacherStudent(event) {
     emergency_contact_phone: document.getElementById("emergencyPhone").value.trim() || null
   };
 
-  if (!payload.admission_number || !payload.full_name || !payload.class_id || !/^\\d+$/.test(payload.roll_number) || Number(payload.roll_number) < 1) {
+  if (!payload.admission_number || !payload.full_name || !payload.class_id || !/^\d+$/.test(payload.roll_number) || Number(payload.roll_number) < 1) {
     message.textContent = "Admission number, student name, In-charge class aur valid roll number zaroori hain.";
     return;
   }
