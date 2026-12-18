@@ -3253,6 +3253,7 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Parent Mobile Logins"){
     if(!principal){content.textContent="Aapko permission nahi hai.";return;}
     content.innerHTML='<h2>Parent Mobile Login Management</h2>'+
+      '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Mobile number daal kar Search karein. Is number se linked sabhi bachche ek saath dikhenge.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
       '<div class="panel"><h3>Create Parent Login</h3><p>Mobile number hi Parent ki Login ID hogi. Naye number par password generate hoga; wahi number dobara dene par existing login mein bachche judenge aur password nahi badlega.</p>'+
       '<label>Parent Name</label><input id="parentLoginName" placeholder="Parent name">'+
       '<label>Parent Mobile Number (Login ID)</label><input id="parentLoginPhone" type="tel" placeholder="Father ya Mother ka 10 digit number">'+
@@ -3262,7 +3263,6 @@ async function openDataModule(moduleName, content) {
       '<label id="parentLoginStudentLabel">Select Child / Children</label><select id="parentLoginStudents" multiple size="8" style="min-height:170px"></select>'+
       '<p class="muted">Ek se zyada bachche select karne ke liye Ctrl (ya Chromebook par Ctrl) daba kar select karein.</p>'+
       '<button type="button" id="createParentLoginButton">Create / Update Parent Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
-      '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Mobile number daal kar Search karein. Is number se linked sabhi bachche ek saath dikhenge.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10 digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
       '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>'+
       '<div class="panel"><h3>Reset Parent Password</h3><p>Registered mobile number par naya temporary password banega. Purana password retrieve nahi kiya ja sakta.</p><label>Parent Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10 digit mobile number"><button id="resetFamilyButton">Generate New Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
     const studentSelect=document.getElementById("parentLoginStudents");
@@ -3339,10 +3339,19 @@ async function openDataModule(moduleName, content) {
       const key=normalized.slice(-10);
       button.disabled=true;status.textContent="Search ho raha hai...";
       try{
-        const {data,error}=await sb.from("parents").select("id,full_name,phone,parent_students(student_id,students(id,full_name,admission_number,classes(class_name,section)))");
-        if(error)throw error;
-        const parentMatches=(data||[]).filter(p=>normalizePhone(p.phone)?.slice(-10)===key);
-        const parentChildren=parentMatches.flatMap(p=>(p.parent_students||[]).map(link=>link.students).filter(Boolean));
+        // Keep parent lookup independent of nested PostgREST relationships.
+        // This avoids a relationship/schema-cache error from blocking the whole search.
+        const {data:parentRows,error:parentError}=await sb.from("parents").select("id,full_name,phone");
+        if(parentError)throw parentError;
+        const parentMatches=(parentRows||[]).filter(p=>normalizePhone(p.phone)?.slice(-10)===key);
+        let parentChildren=[];
+        if(parentMatches.length){
+          const parentIds=parentMatches.map(p=>p.id);
+          const {data:links,error:linksError}=await sb.from("parent_students").select("parent_id,student_id").in("parent_id",parentIds);
+          if(linksError)throw linksError;
+          const studentsById=new Map(allParentLoginStudents.map(student=>[student.id,student]));
+          parentChildren=(links||[]).map(link=>studentsById.get(link.student_id)).filter(Boolean);
+        }
         const phoneChildren=allParentLoginStudents.filter(student=>
           normalizePhone(student.father_phone)?.slice(-10)===key ||
           normalizePhone(student.mother_phone)?.slice(-10)===key
