@@ -1924,15 +1924,7 @@ async function showCompleteStudentProfile(
               <p data-fee-message></p>
               <hr>
               <h4>Record Payment</h4>
-              <label>Which fee is being paid?</label>
-              <select data-payment-fee>
-                <option value="">Select fee</option>
-                ${fees.map(fee => {
-                  const paid = payments.filter(p => p.fee_record_id === fee.id).reduce((sum,p) => sum + Number(p.amount_paid || 0),0);
-                  const remaining = Math.max(0,Number(fee.amount)-paid);
-                  return remaining > 0 ? `<option value="${safe(fee.id)}">${safe(fee.fee_title)} — Remaining ${formatAmount(remaining)}</option>` : "";
-                }).join("")}
-              </select>
+              <p class="muted">Payment is student ke total outstanding balance mein adjust hogi. Pehle sabse purane pending month ki fee clear hogi; month select nahi karna hai.</p>
               <label>Amount Paid (₹)</label>
               <input data-payment-amount type="number" min="0.01" step="0.01">
               <label>Payment Date</label>
@@ -2054,21 +2046,16 @@ async function showCompleteStudentProfile(
       } catch (error) { message.textContent = getErrorMessage(error); }
     });
     feeEditor?.querySelector("[data-add-student-payment]")?.addEventListener("click", async () => {
-      const fee_record_id = feeEditor.querySelector("[data-payment-fee]").value;
       const amount_paid = Number(feeEditor.querySelector("[data-payment-amount]").value);
       const payment_date = feeEditor.querySelector("[data-payment-date]").value;
       const payment_method = feeEditor.querySelector("[data-payment-method]").value;
       const receipt_number = feeEditor.querySelector("[data-payment-receipt]").value.trim() || null;
       const message = feeEditor.querySelector("[data-payment-message]");
-      const fee = fees.find(item => item.id === fee_record_id);
-      if (!fee || !Number.isFinite(amount_paid) || amount_paid <= 0 || !payment_date) { message.textContent = "Fee, valid amount aur payment date bharein."; return; }
-      const alreadyPaid = payments.filter(p => p.fee_record_id === fee_record_id).reduce((sum,p) => sum + Number(p.amount_paid || 0),0);
-      const remaining = Math.max(0,Number(fee.amount)-alreadyPaid);
-      if (amount_paid > remaining + 0.00001) { message.textContent = "Payment remaining se zyada hai: " + formatAmount(remaining); return; }
+      if (!Number.isFinite(amount_paid) || amount_paid <= 0 || !payment_date) { message.textContent = "Valid amount aur payment date bharein."; return; }
       try {
-        const { error } = await sb.from("fee_payments").insert({
-          fee_record_id, amount_paid, payment_date, payment_method, receipt_number,
-          recorded_by: currentProfile.user_id
+        const { error } = await sb.rpc("record_student_fee_payment", {
+          p_student_id: studentId, p_amount: amount_paid, p_payment_date: payment_date,
+          p_payment_method: payment_method, p_receipt_number: receipt_number
         });
         if (error) throw error;
         await showCompleteStudentProfile(studentId, targetId);
@@ -2852,7 +2839,7 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Fees"){
     const currentMonth = today.slice(0,7);
     content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Monthly Fee Management')+'</h2>'+(teacher?'<div class="panel"><p class="muted">Aap sirf unhi classes ke students ki fee aur payment details dekh sakte hain jo Principal ne aapko assign ki hain. Aap fee add, edit ya payment record nahi kar sakte.</p></div>':'')+
-      (principal?'<div class="panel"><h3>Add Monthly Fee</h3><p class="muted">Har student ke liye har mahine ki regular fee alag record karein. Koi extra charge field nahi hai.</p><label>Student</label><select id="feeStudent"></select><label>Fee Month</label><input id="feeMonth" type="month" value="'+currentMonth+'"><label>Monthly Fee Amount (₹)</label><input id="feeAmount" type="number" min="0.01" step="0.01" placeholder="e.g. 1000"><label>Due Date</label><input id="feeDue" type="date"><button id="createFee">Add This Month Fee</button><p id="feeMessage"></p></div><div class="panel"><h3>Record Fee Payment</h3><label>Student · Month · Remaining Fee</label><select id="paymentFee"></select><label>Amount Paid (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
+      (principal?'<div class="panel"><h3>Add Monthly Fee</h3><p class="muted">Har student ke liye har mahine ki regular fee alag record karein. Koi extra charge field nahi hai.</p><label>Student</label><select id="feeStudent"></select><label>Fee Month</label><input id="feeMonth" type="month" value="'+currentMonth+'"><label>Monthly Fee Amount (₹)</label><input id="feeAmount" type="number" min="0.01" step="0.01" placeholder="e.g. 1000"><label>Due Date</label><input id="feeDue" type="date"><button id="createFee">Add This Month Fee</button><p id="feeMessage"></p></div><div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payment student ke total outstanding balance se automatically sabse purane pending month se adjust hogi. Kisi ek month ko select karne ki zaroorat nahi.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Student select karein; total pending balance yahan dikhega.</div><label>Amount Paid (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
       '<div class="panel"><h3>'+(teacher?'Assigned Classes Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
       '<div class="panel"><h3>Month-wise Fee Ledger</h3><div id="feeLedger">Loading...</div></div>';
     let feeRows=[];
@@ -2874,34 +2861,42 @@ async function openDataModule(moduleName, content) {
         }catch(e){msg("feeMessage",getErrorMessage(e),true);}
       });
       document.getElementById("recordPayment").addEventListener("click",async()=>{
-        const fee_record_id=document.getElementById("paymentFee").value,amount_paid=Number(document.getElementById("paymentAmount").value);
+        const student_id=document.getElementById("paymentStudent").value,amount_paid=Number(document.getElementById("paymentAmount").value);
         const payment_date=document.getElementById("paymentDate").value,payment_method=document.getElementById("paymentMethod").value;
         const receipt_number=document.getElementById("receiptNumber").value.trim()||null;
-        if(!fee_record_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Fee month, valid amount aur payment date zaroori hain.",true);return;}
+        if(!student_id||!Number.isFinite(amount_paid)||amount_paid<=0||!payment_date){msg("paymentMessage","Student, valid amount aur payment date zaroori hain.",true);return;}
         try{
-          const fee=feeRows.find(item=>item.id===fee_record_id);if(!fee)throw new Error("Fee record dobara load karke select karein.");
-          const alreadyPaid=(fee.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0),remaining=Math.max(0,Number(fee.amount)-alreadyPaid);
-          if(amount_paid>remaining+0.00001)throw new Error("Payment remaining fee se zyada hai. Remaining: "+formatAmount(remaining));
-          const {error}=await sb.from("fee_payments").insert({fee_record_id,amount_paid,payment_date,payment_method,receipt_number,recorded_by:currentProfile.user_id});
+          const {data,error}=await sb.rpc("record_student_fee_payment",{p_student_id:student_id,p_amount:amount_paid,p_payment_date:payment_date,p_payment_method:payment_method,p_receipt_number:receipt_number});
           if(error)throw error;
-          msg("paymentMessage","Payment save ho gayi. Remaining balance update kar diya gaya hai.");
+          msg("paymentMessage","Payment save ho gayi. Total balance mein se "+formatAmount(amount_paid)+" adjust ho gaya.");
           document.getElementById("paymentAmount").value="";document.getElementById("receiptNumber").value="";await loadLedger();
         }catch(e){msg("paymentMessage",getErrorMessage(e),true);}
       });
+      document.getElementById("paymentStudent").addEventListener("change",()=>{
+        const id=document.getElementById("paymentStudent").value;
+        const row=feeRows.filter(item=>item.students?.id===id);
+        const due=row.reduce((sum,item)=>sum+Math.max(0,Number(item.amount)-(item.fee_payments||[]).reduce((p,x)=>p+Number(x.amount_paid||0),0)),0);
+        document.getElementById("studentFeeBalance").textContent=id?"Total outstanding balance: "+formatAmount(due):"Student select karein; total pending balance yahan dikhega.";
+      });
     }
     async function loadLedger(){
-      const {data,error}=await sb.from("fee_records").select("id,fee_title,amount,due_date,fee_month,academic_year_id,students(full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
+      const {data,error}=await sb.from("fee_records").select("id,fee_title,amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).limit(2000);
       if(error)throw error;feeRows=data||[];
       let totalFee=0,totalPaid=0;
       feeRows.forEach(item=>{totalFee+=Number(item.amount||0);totalPaid+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);});
       const balance=Math.max(0,totalFee-totalPaid);
       document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Total Fee Added</b><p>'+formatAmount(totalFee)+'</p></div><div><b>Total Paid</b><p>'+formatAmount(totalPaid)+'</p></div><div><b>Total Remaining Till Date</b><p><strong>'+formatAmount(balance)+'</strong></p></div></div><p class="muted">'+(teacher?'Summary includes only students in your currently assigned classes.':'Total monthly fees added minus all payments received.')+'</p>';
       if(principal){
-        const outstanding=feeRows.map(item=>{const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);return {...item,remaining:Math.max(0,Number(item.amount)-paid)};}).filter(item=>item.remaining>0);
-        document.getElementById("paymentFee").innerHTML='<option value="">Select outstanding month</option>'+outstanding.map(item=>{
-          const month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"short",year:"numeric"}):item.fee_title;
-          return '<option value="'+safe(item.id)+'">'+safe(item.students?.full_name||"Student")+' · '+safe(month)+' · Remaining '+formatAmount(item.remaining)+'</option>';
-        }).join("");
+        const balances=new Map();
+        feeRows.forEach(item=>{
+          const student=item.students;if(!student?.id)return;
+          const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+          const remaining=Math.max(0,Number(item.amount)-paid);
+          const entry=balances.get(student.id)||{student,remaining:0};
+          entry.remaining+=remaining;balances.set(student.id,entry);
+        });
+        document.getElementById("paymentStudent").innerHTML='<option value="">Select student</option>'+[...balances.values()].filter(x=>x.remaining>0).sort((a,b)=>String(a.student.full_name).localeCompare(String(b.student.full_name))).map(x=>'<option value="'+safe(x.student.id)+'">'+safe(x.student.full_name)+' · Total pending '+formatAmount(x.remaining)+'</option>').join("");
+        document.getElementById("studentFeeBalance").textContent="Student select karein; total pending balance yahan dikhega.";
       }
       document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{
         const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid);
