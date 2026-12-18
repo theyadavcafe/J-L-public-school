@@ -59,7 +59,7 @@
     return row ? row.data : null;
   }
   async function queue(table, rows, conflict, baseline) {
-    if (!userId) throw new Error("Offline save ke liye signed-in account chahiye.");
+    if (!userId) throw new Error("A signed-in account is required for offline saving.");
     const item = {
       id: crypto.randomUUID(), user_id: userId, kind: table === "results" ? "insert" : "upsert", table,
       rows: rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() })),
@@ -71,8 +71,8 @@
     return item;
   }
   async function rpc(name, args) {
-    if (name !== "principal_upsert_teacher_assignment") throw new Error("Yeh Principal action offline queue ke liye approved nahi hai.");
-    if (!userId) throw new Error("Offline action ke liye signed-in account chahiye.");
+    if (name !== "principal_upsert_teacher_assignment") throw new Error("This Principal action is not approved for offline queuing.");
+    if (!userId) throw new Error("A signed-in account is required for this offline action.");
     if (!navigator.onLine) {
       const assignments=await snapshot("teacherAssignments")||[];
       const existing=assignments.find(x=>x.teacher_user_id===args.p_teacher_user_id&&x.class_id===args.p_class_id);
@@ -153,7 +153,7 @@
     return baseline;
   }
   async function save(table, rows, conflict) {
-    if (!["attendance", "homework", "results"].includes(table)) throw new Error("Is module ka offline save abhi enabled nahi hai.");
+    if (!["attendance", "homework", "results"].includes(table)) throw new Error("Offline saving is not enabled for this module.");
     const payload = rows.map(row => ({ ...row, id: row.id || crypto.randomUUID() }));
     const baseline = table==="attendance" ? await attendanceBaseline(payload) : null;
     if (!navigator.onLine) {
@@ -189,7 +189,7 @@
               const currentType=check.data?.assignment_type??null;
               if(currentType===item.args.p_assignment_type) { await del(OUTBOX,item.id); continue; }
               if(currentType!==(item.baseline??null)) {
-                item.status="blocked";item.last_error="Conflict: is teacher/class ka assignment kisi doosre device par badal chuka hai. Principal online jaakar current assignment check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
+                item.status="blocked";item.last_error="Conflict: this teacher's class assignment changed on another device. The Principal must review the current assignment online.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
               }
             }
           }
@@ -228,7 +228,7 @@
               })) { conflictFound=true;break; }
             }
             if(conflictFound) {
-              item.status="blocked";item.last_error="Conflict: attendance kisi doosre device par badal chuki hai. Sync ne purane data ko overwrite nahi kiya; Principal/Teacher online jaakar check karein.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
+              item.status="blocked";item.last_error="Conflict: attendance changed on another device. Sync did not overwrite the newer data. The Principal or Teacher must review it online.";item.failed_at=new Date().toISOString();await put(OUTBOX,item);continue;
             }
           }
           if(!result && item.kind!=="insert") {
@@ -262,8 +262,8 @@
     const c = await counts();
     const label = document.getElementById("jlpsOfflineStatusText");
     if (label) label.textContent = (navigator.onLine ? "🟢 Online" : "🔴 Offline") + " · " +
-      (c.pending ? c.pending + " बदलाव Sync बाकी" : "सभी बदलाव Sync हैं") +
-      (c.blocked ? " · " + c.blocked + " बदलाव में जाँच चाहिए" : "");
+      (c.pending ? c.pending + " changes waiting to sync" : "All changes are synced") +
+      (c.blocked ? " · " + c.blocked + " changes need review" : "");
     const btn = document.getElementById("jlpsSyncNow");
     if (btn) {
       btn.disabled = !navigator.onLine || running;
