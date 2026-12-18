@@ -83,7 +83,9 @@
     const result=await client.rpc(name,args);
     if(!result.error) return {offline:false,data:result.data};
     if(!networkError(result.error)) throw result.error;
-    await put(OUTBOX,{id:crypto.randomUUID(),user_id:userId,kind:"rpc",rpc:name,args,status:"pending",created_at:new Date().toISOString()});
+    const assignments=await snapshot("teacherAssignments")||[];
+    const existing=assignments.find(x=>x.teacher_user_id===args.p_teacher_user_id&&x.class_id===args.p_class_id);
+    await put(OUTBOX,{id:crypto.randomUUID(),user_id:userId,kind:"rpc",rpc:name,args,baseline:existing?.assignment_type??null,status:"pending",created_at:new Date().toISOString()});
     await renderStatus();
     return {offline:true};
   }
