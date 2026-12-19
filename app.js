@@ -4334,7 +4334,7 @@ async function exportSchoolBackup() {
   if (!confirm("Download a full school backup in Excel format? It includes student and parent details, family links, attendance, homework, fees, receipts, results, timetable, notices, and session records. Keep the file secure.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
-  const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","timetable_settings","timetable_notifications","notices","activity_logs","school_backup_logs"];
+  const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","timetable_settings","timetable_notifications","teacher_absences","notices","activity_logs","school_backup_logs"];
   try {
     const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
