@@ -3635,6 +3635,7 @@ async function openDataModule(moduleName, content) {
         }));
         document.querySelectorAll("[data-cover-select]").forEach(select=>select.addEventListener("change",async()=>{
           const x=timetableRows.find(row=>row.id===select.dataset.coverSelect),newTeacher=select.value;if(!x||!newTeacher)return;
+          if(newTeacher===x.substitute_for_teacher_user_id){msg("ttMessage","Absent teacher cannot be selected as their own substitute.",true);select.value="";return;}
           const free=timetableRows.some(other=>other.day_of_week===x.day_of_week&&(other.teacher_user_id===newTeacher||other.substitute_for_teacher_user_id===newTeacher)&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5));
           if(free){msg("ttMessage","This teacher already has a duty during this period. Please choose another.",true);select.value="";return;}
           try{const {error}=await sb.from("timetable").update({teacher_user_id:newTeacher,period_type:"substitution",updated_at:new Date().toISOString()}).eq("id",x.id);if(error)throw error;await notifyTeacher(newTeacher,"You have been assigned substitute duty for "+(teacherNameMap.get(x.substitute_for_teacher_user_id)||"an absent teacher")+" · "+x.day_of_week+" · "+x.start_time+"–"+x.end_time+".",x.id);msg("ttMessage","Substitute teacher assigned and notified.");await refreshList();}catch(e){msg("ttMessage",getErrorMessage(e),true);select.value="";}
@@ -3700,7 +3701,7 @@ async function openDataModule(moduleName, content) {
             const absent=draft?draft.absent:(old?.substitute_for_teacher_user_id||null);
             const clear=draft?draft.clear:false;
             if(clear&&old){deletions.push(old);continue;}
-            if(!subject&&!teacher&&!old)continue;
+            if(!subject&&!teacher&&!old&&type==="regular"&&!absent)continue;
             if(type!=="free"&&!teacher){conflicts.push(cls.class_name+" P"+p.number+": teacher missing");continue;}
             if(type==="substitution"&&!absent){conflicts.push(cls.class_name+" P"+p.number+": absent teacher missing");continue;}
             if(type==="substitution"&&absent===teacher){conflicts.push(cls.class_name+" P"+p.number+": absent teacher cannot cover their own class");continue;}
