@@ -3623,7 +3623,7 @@ async function openDataModule(moduleName, content) {
           }).join("");
           return '<tr><th class="timetable-class-name">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+cells+'</tr>';
         }).join("");
-        const availabilityRow=principal?'<tr class="tt-availability-row"><th>🟢 Available Teachers</th>'+periods.map(p=>{const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p)||timetablePeriods.find(q=>q.number===Number(p));if(!sample||!sample.start_time||!sample.end_time)return '<td>Set period time</td>';const free=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&String(other.start_time||"").slice(0,5)<String(sample.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(sample.start_time||"").slice(0,5)));return '<td><div class="tt-available-list">'+(free.length?free.map(t=>'<span>'+safe(t.full_name)+'</span>').join(""):'<small>No free teacher</small>')+'</div></td>';}).join("")+'</tr>':"";
+        const availabilityRow=principal?'<tr class="tt-availability-row"><th>🟢 Available Teachers</th>'+periods.map(p=>{const sample=timetablePeriods.find(q=>q.number===Number(p))||rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);if(!sample||!sample.start_time||!sample.end_time)return '<td>Set period time</td>';const free=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&String(other.start_time||"").slice(0,5)<String(sample.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(sample.start_time||"").slice(0,5)));return '<td><div class="tt-available-list">'+(free.length?free.map(t=>'<span>'+safe(t.full_name)+'</span>').join(""):'<small>No free teacher</small>')+'</div></td>';}).join("")+'</tr>':"";
         return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+availabilityRow+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
       if(principal)renderTimetableMatrix();
@@ -3684,6 +3684,9 @@ async function openDataModule(moduleName, content) {
           if(!Number.isInteger(Number(p.number))||p.number<1||p.number>20||numbers.has(Number(p.number))||!p.start_time||!p.end_time||p.end_time<=p.start_time){msg("ttMatrixMessage","Har period ka unique number aur valid start/end time bharein.",true);return;}
           numbers.add(Number(p.number));
         }
+        for(let i=0;i<periods.length;i++)for(let j=i+1;j<periods.length;j++){
+          if(periods[i].start_time<periods[j].end_time&&periods[i].end_time>periods[j].start_time){msg("ttMatrixMessage","Period "+periods[i].number+" aur "+periods[j].number+" ke time overlap ho rahe hain.",true);return;}
+        }
         const payloads=[],deletions=[],conflicts=[];
         for(const day of dayOrder){
           for(const cls of classes){
@@ -3700,6 +3703,7 @@ async function openDataModule(moduleName, content) {
             if(!subject&&!teacher&&!old)continue;
             if(type!=="free"&&!teacher){conflicts.push(cls.class_name+" P"+p.number+": teacher missing");continue;}
             if(type==="substitution"&&!absent){conflicts.push(cls.class_name+" P"+p.number+": absent teacher missing");continue;}
+            if(type==="substitution"&&absent===teacher){conflicts.push(cls.class_name+" P"+p.number+": absent teacher cannot cover their own class");continue;}
             if(type!=="substitution"&&absent){conflicts.push(cls.class_name+" P"+p.number+": absent teacher only allowed for substitution");continue;}
             const finalSubject=subject||(type==="free"?"Free Period":type==="extra"?"Extra Period":type==="substitution"?"Substitution":"");
             if(!finalSubject){conflicts.push(cls.class_name+" P"+p.number+": subject missing");continue;}
