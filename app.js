@@ -3488,6 +3488,20 @@ async function openDataModule(moduleName, content) {
       (principal?'<div class="profile-grid"><div><label>Filter Class</label><select id="ttFilterClass"><option value="">All Classes</option>'+classOptions+'</select></div><div><label>Filter Day</label><select id="ttFilterDay"><option value="">All Days</option>'+dayOrder.map(d=>'<option>'+d+'</option>').join("")+'</select></div></div>':'')+
       '<div id="ttList">Loading timetable...</div></div>';
     let timetableRows=[];
+    let timetablePeriods=[];
+    let matrixDay="Monday";
+    let settingsLoaded=false;
+    if(principal){
+      const settingsResult=await sb.from("timetable_settings").select("periods").eq("academic_year_id",activeYear.id).maybeSingle();
+      if(settingsResult.error)throw settingsResult.error;
+      if(settingsResult.data?.periods?.length)timetablePeriods=settingsResult.data.periods.map(p=>({number:Number(p.number),start_time:p.start_time||"",end_time:p.end_time||""})).sort((a,b)=>a.number-b.number);
+      settingsLoaded=!!settingsResult.data;
+      document.querySelectorAll(".panel")[0]?.style.setProperty("display","none");
+      document.getElementById("ttList").insertAdjacentHTML("beforebegin",
+        '<section class="tt-matrix-panel"><div class="homework-batch-heading"><div><h3>Weekly Timetable — Bulk Editor</h3><p class="muted">Choose a day, fill all classes and periods, then save the complete day together.</p></div><span class="badge">Principal only</span></div>'+
+        '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save This Day</button></div>'+
+        '<div id="ttMatrixGrid" class="tt-matrix-scroll"><p class="muted">Loading timetable editor…</p></div><p id="ttMatrixMessage" role="status"></p></section>');
+    }
     const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));
     const notifyTeacher=async(userId,message,rowId)=>{
       if(!userId)return;
@@ -3520,6 +3534,11 @@ async function openDataModule(moduleName, content) {
       const r=await query;
       if(r.error)throw r.error;
       timetableRows=(r.data||[]).sort((a,b)=>(dayOrder.indexOf(a.day_of_week)-dayOrder.indexOf(b.day_of_week))||String(a.start_time||"").localeCompare(String(b.start_time||""))||Number(a.period_number||99)-Number(b.period_number||99));
+      if(principal&&!timetablePeriods.length){
+        const derived=[...new Map(timetableRows.map(x=>[Number(x.period_number),{number:Number(x.period_number),start_time:String(x.start_time||"").slice(0,5),end_time:String(x.end_time||"").slice(0,5)}])).values()].filter(p=>p.number>0).sort((a,b)=>a.number-b.number);
+        timetablePeriods=derived;
+        if(!timetablePeriods.length)timetablePeriods=[{number:1,start_time:"",end_time:""}];
+      }
       let shown=timetableRows;
       if(principal){
         const classFilter=document.getElementById("ttFilterClass")?.value||"";
@@ -3529,12 +3548,13 @@ async function openDataModule(moduleName, content) {
       }
       document.getElementById("ttList").innerHTML=dayOrder.map(day=>{
         const rows=shown.filter(x=>x.day_of_week===day);
-        if(!rows.length)return "";
-        const periodNumbers=[...new Set(rows.map(x=>Number(x.period_number||0)).filter(n=>n>0))].sort((a,b)=>a-b);
+        if(!rows.length&&!principal)return "";
+        const periodNumbers=principal&&timetablePeriods.length?timetablePeriods.map(p=>p.number):[...new Set(rows.map(x=>Number(x.period_number||0)).filter(n=>n>0))].sort((a,b)=>a-b);
         const periods=periodNumbers.length?periodNumbers:[...new Set(rows.map(x=>String(x.start_time||"").slice(0,5)))].sort();
         const header=periods.map(p=>{
           const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);
-          return '<th><b>Period '+safe(periodNumbers.length?p:periods.indexOf(p)+1)+'</b><small>'+safe(sample?.start_time||"")+' – '+safe(sample?.end_time||"")+'</small></th>';
+          const configured=principal?timetablePeriods.find(q=>q.number===Number(p)):null;
+          return '<th><b>Period '+safe(periodNumbers.length?p:periods.indexOf(p)+1)+'</b><small>'+safe(configured?.start_time||sample?.start_time||"")+' – '+safe(configured?.end_time||sample?.end_time||"")+'</small></th>';
         }).join("");
         const displayClasses=principal?classes:[...new Map(rows.map(x=>[x.class_id,{id:x.class_id,class_name:x.classes?.class_name||"Class",section:x.classes?.section||""}])).values()];
         const classRows=displayClasses.filter(c=>rows.some(x=>x.class_id===c.id)).map(cls=>{
@@ -3554,7 +3574,7 @@ async function openDataModule(moduleName, content) {
           }).join("");
           return '<tr><th class="timetable-class-name">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+cells+'</tr>';
         }).join("");
-        const availabilityRow=principal?'<tr class="tt-availability-row"><th>🟢 Available Teachers</th>'+periods.map(p=>{const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);if(!sample)return '<td>—</td>';const free=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&String(other.start_time||"").slice(0,5)<String(sample.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(sample.start_time||"").slice(0,5)));return '<td><div class="tt-available-list">'+(free.length?free.map(t=>'<span>'+safe(t.full_name)+'</span>').join(""):'<small>No free teacher</small>')+'</div></td>';}).join("")+'</tr>':"";
+        const availabilityRow=principal?'<tr class="tt-availability-row"><th>🟢 Available Teachers</th>'+periods.map(p=>{const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p)||timetablePeriods.find(q=>q.number===Number(p));if(!sample||!sample.start_time||!sample.end_time)return '<td>Set period time</td>';const free=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&String(other.start_time||"").slice(0,5)<String(sample.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(sample.start_time||"").slice(0,5)));return '<td><div class="tt-available-list">'+(free.length?free.map(t=>'<span>'+safe(t.full_name)+'</span>').join(""):'<small>No free teacher</small>')+'</div></td>';}).join("")+'</tr>':"";
         return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+availabilityRow+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
       if(principal){
