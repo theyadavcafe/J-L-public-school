@@ -1015,3 +1015,15 @@ footer {
 .timetable-actions button{padding:7px 10px;border-radius:7px}
 .timetable-actions .danger{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
 @media(max-width:640px){.timetable-period{align-items:flex-start;flex-direction:column}.timetable-actions{width:100%}.timetable-actions button{flex:1}}
+
+/* Timetable matrix: classes vertical, periods horizontal */
+.timetable-grid-wrap{width:100%;overflow-x:auto;border:1px solid #dbe4ee;border-radius:10px;background:#fff}
+.timetable-grid{width:100%;min-width:760px;border-collapse:collapse}
+.timetable-grid th,.timetable-grid td{border:1px solid #e2e8f0;padding:9px;vertical-align:top;text-align:left}
+.timetable-grid thead th{background:#f1f5f9;white-space:nowrap}
+.timetable-grid thead small,.timetable-cell small{display:block;color:#64748b;font-size:11px;margin-top:4px}
+.timetable-class-name{min-width:120px;background:#f8fafc;white-space:nowrap}
+.timetable-grid td{min-width:145px}
+.timetable-cell{display:flex;flex-direction:column;gap:3px;min-height:75px}
+.timetable-empty{color:#94a3b8;text-align:center!important;vertical-align:middle!important}
+@media(max-width:640px){.timetable-grid{min-width:720px}.timetable-grid th,.timetable-grid td{padding:7px}}
