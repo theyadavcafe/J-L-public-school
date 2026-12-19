@@ -3572,9 +3572,9 @@ async function openDataModule(moduleName, content) {
       if(r.error)throw r.error;
       timetableRows=(r.data||[]).sort((a,b)=>(dayOrder.indexOf(a.day_of_week)-dayOrder.indexOf(b.day_of_week))||Number(a.period_number||99)-Number(b.period_number||99));
       if(principal&&!timetablePeriods.length){
-        const derived=[...new Map(timetableRows.map(x=>[Number(x.period_number),{number:Number(x.period_number),start_time:String(x.start_time||"").slice(0,5),end_time:String(x.end_time||"").slice(0,5)}])).values()].filter(p=>p.number>0).sort((a,b)=>a.number-b.number);
+        const derived=[...new Map(timetableRows.map(x=>[Number(x.period_number),{number:Number(x.period_number)}])).values()].filter(p=>p.number>0).sort((a,b)=>a.number-b.number);
         timetablePeriods=derived;
-        if(!timetablePeriods.length)timetablePeriods=[{number:1,start_time:"",end_time:""}];
+        if(!timetablePeriods.length)timetablePeriods=[{number:1}];
       }
       let shown=timetableRows;
       if(principal){
@@ -3606,12 +3606,11 @@ async function openDataModule(moduleName, content) {
             return '<td><div class="timetable-cell"><b>'+safe(teacherName)+'</b><small>'+safe(x.subject||"")+'</small>'+
               (absentName?'<small>Absent: '+safe(absentName)+'</small>':'')+
               (x.duty_note?'<small>'+safe(x.duty_note)+'</small>':'')+
-              (principal?'<div class="timetable-actions"><button type="button" data-edit-period="'+safe(x.id)+'">Edit</button><button type="button" class="danger" data-delete-period="'+safe(x.id)+'">Delete</button></div>'+
-                (x.period_type==="substitution"&&!x.teacher_user_id?'<select class="tt-quick-cover" data-cover-select="'+safe(x.id)+'">'+coverOptions+'</select>':(x.teacher_user_id?'<button type="button" class="tt-absent-button" data-mark-absent="'+safe(x.id)+'">Mark absent / Replace</button>':'')):'')+'</div></td>';
+              ""+'</div></td>';
           }).join("");
           return '<tr><th class="timetable-class-name">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+cells+'</tr>';
         }).join("");
-        const availabilityRow=principal?'<tr class="tt-availability-row"><th>🟢 Available Teachers</th>'+periods.map(p=>{const sample=timetablePeriods.find(q=>q.number===Number(p))||rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);if(!sample||!sample.start_time||!sample.end_time)return '<td>Set period time</td>';const free=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&String(other.start_time||"").slice(0,5)<String(sample.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(sample.start_time||"").slice(0,5)));return '<td><div class="tt-available-list">'+(free.length?free.map(t=>'<span>'+safe(t.full_name)+'</span>').join(""):'<small>No free teacher</small>')+'</div></td>';}).join("")+'</tr>':"";
+        const availabilityRow="";
         return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+availabilityRow+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
       if(principal)renderTimetableMatrix();
