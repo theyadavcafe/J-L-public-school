@@ -1044,3 +1044,26 @@ footer {
 }
 .tt-quick-cover { width:100%; min-width:145px; margin-top:7px; padding:7px; border:1px solid #86efac; border-radius:7px; background:#f0fdf4; }
 .tt-absent-button { margin-top:7px; padding:6px 8px; font-size:12px; background:#fff7ed; color:#9a3412; border:1px solid #fdba74; border-radius:7px; }
+
+
+/* Principal timetable bulk editor */
+.tt-matrix-panel{margin:18px 0;padding:18px;background:var(--panel,#fff);border:1px solid var(--border,#dbe3ee);border-radius:14px}
+.tt-matrix-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0}
+.tt-matrix-toolbar label{min-width:160px}
+.tt-matrix-toolbar select,.tt-matrix-toolbar button{min-height:40px}
+.tt-matrix-scroll,.tt-matrix-table-wrap{width:100%;overflow:auto}
+.tt-matrix-table{border-collapse:separate;border-spacing:0;min-width:100%;width:max-content}
+.tt-matrix-table th,.tt-matrix-table td{border:1px solid var(--border,#dbe3ee);padding:7px;vertical-align:top;background:var(--surface,#fff)}
+.tt-matrix-table thead th{position:sticky;top:0;z-index:2;background:#eff6ff}
+.tt-matrix-class-head{position:sticky;left:0;z-index:3;min-width:145px;max-width:165px;background:#f8fafc!important}
+.tt-period-config{display:flex;flex-direction:column;gap:5px;min-width:150px}
+.tt-period-config label{font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:5px}
+.tt-period-config input{width:104px;min-width:0;padding:5px}
+.tt-period-config button{font-size:11px;padding:4px 7px;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;border-radius:6px}
+.tt-period-config button:disabled{opacity:.45;cursor:not-allowed}
+.tt-matrix-cell{display:flex;flex-direction:column;gap:6px;min-width:165px}
+.tt-matrix-cell input,.tt-matrix-cell select{width:100%;min-width:0;padding:7px;border:1px solid var(--border,#cbd5e1);border-radius:7px;background:var(--input-bg,#fff);font-size:12px}
+.tt-mx-clear{display:flex;align-items:center;gap:5px;font-size:11px;color:#b91c1c}
+.tt-mx-clear input{width:auto}
+#ttMatrixMessage{margin-top:10px;font-weight:600}
+@media(max-width:700px){.tt-matrix-panel{padding:10px}.tt-matrix-toolbar{align-items:stretch}.tt-matrix-toolbar button{flex:1}.tt-matrix-table th,.tt-matrix-table td{padding:5px}}
