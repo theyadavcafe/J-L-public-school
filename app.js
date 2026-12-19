@@ -3703,7 +3703,7 @@ async function openDataModule(moduleName, content) {
             if(type!=="substitution"&&absent){conflicts.push(cls.class_name+" P"+p.number+": absent teacher only allowed for substitution");continue;}
             const finalSubject=subject||(type==="free"?"Free Period":type==="extra"?"Extra Period":type==="substitution"?"Substitution":"");
             if(!finalSubject){conflicts.push(cls.class_name+" P"+p.number+": subject missing");continue;}
-            if(teacher){
+            if(teacher&&type!=="free"){
               const clash=timetableRows.find(other=>other.day_of_week===day&&!classes.some(c=>c.id===other.class_id)&&(other.teacher_user_id===teacher||other.substitute_for_teacher_user_id===teacher)&&String(other.start_time||"").slice(0,5)<p.end_time&&String(other.end_time||"").slice(0,5)>p.start_time);
               if(clash){conflicts.push(cls.class_name+" P"+p.number+": "+(teacherNameMap.get(teacher)||"Teacher")+" already has "+(clash.subject||"a duty"));continue;}
               const sameBatch=payloads.find(other=>other.day_of_week===day&&other.teacher_user_id===teacher&&other.start_time<p.end_time&&other.end_time>p.start_time);
@@ -3720,7 +3720,7 @@ async function openDataModule(moduleName, content) {
           if(settingSave.error)throw settingSave.error;
           for(const x of deletions){
             const del=await sb.from("timetable").delete().eq("id",x.id);if(del.error)throw del.error;
-            if(x.teacher_user_id)await notifyTeacher(x.teacher_user_id,"Your timetable duty was removed: "+x.subject+" · "+day+".",null);
+            if(x.teacher_user_id)await notifyTeacher(x.teacher_user_id,"Your timetable duty was removed: "+x.subject+" · "+x.day_of_week+".",null);
           }
           let savedRows=[];
           if(payloads.length){
@@ -3729,7 +3729,7 @@ async function openDataModule(moduleName, content) {
           }
           for(const saved of savedRows){
             const old=timetableRows.find(x=>x.class_id===saved.class_id&&x.day_of_week===saved.day_of_week&&Number(x.period_number)===Number(saved.period_number));
-            const detail=saved.subject+" · "+day+" · "+saved.start_time+"–"+saved.end_time+" · "+(classes.find(c=>c.id===saved.class_id)?.class_name||"Class");
+            const detail=saved.subject+" · "+saved.day_of_week+" · "+saved.start_time+"–"+saved.end_time+" · "+(classes.find(c=>c.id===saved.class_id)?.class_name||"Class");
             if(old?.teacher_user_id&&old.teacher_user_id!==saved.teacher_user_id)await notifyTeacher(old.teacher_user_id,"Your previous duty was reassigned: "+detail+".",null);
             if(saved.teacher_user_id&&old?.teacher_user_id!==saved.teacher_user_id)await notifyTeacher(saved.teacher_user_id,"A timetable duty has been assigned to you: "+detail+".",saved.id);
           }
