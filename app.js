@@ -3502,7 +3502,7 @@ async function openDataModule(moduleName, content) {
         '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save This Day</button></div>'+
         '<div id="ttMatrixGrid" class="tt-matrix-scroll"><p class="muted">Loading timetable editor…</p></div><p id="ttMatrixMessage" role="status"></p></section>');
     }
-    const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));
+    const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));if(!principal&&currentProfile?.user_id)teacherNameMap.set(currentProfile.user_id,currentProfile.full_name||"You");
     const notifyTeacher=async(userId,message,rowId)=>{
       if(!userId)return;
       const {data:note,error}=await sb.from("timetable_notifications").insert({recipient_user_id:userId,timetable_id:rowId||null,message}).select("id").single();
@@ -3618,7 +3618,7 @@ async function openDataModule(moduleName, content) {
         }));
         document.querySelectorAll("[data-cover-select]").forEach(select=>select.addEventListener("change",async()=>{
           const x=timetableRows.find(row=>row.id===select.dataset.coverSelect),newTeacher=select.value;if(!x||!newTeacher)return;
-          const free=timetableRows.some(other=>other.day_of_week===x.day_of_week&&other.teacher_user_id===newTeacher&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5));
+          const free=timetableRows.some(other=>other.day_of_week===x.day_of_week&&(other.teacher_user_id===newTeacher||other.substitute_for_teacher_user_id===newTeacher)&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5));
           if(free){msg("ttMessage","This teacher already has a duty during this period. Please choose another.",true);select.value="";return;}
           try{const {error}=await sb.from("timetable").update({teacher_user_id:newTeacher,period_type:"substitution",updated_at:new Date().toISOString()}).eq("id",x.id);if(error)throw error;await notifyTeacher(newTeacher,"You have been assigned substitute duty for "+(teacherNameMap.get(x.substitute_for_teacher_user_id)||"an absent teacher")+" · "+x.day_of_week+" · "+x.start_time+"–"+x.end_time+".",x.id);msg("ttMessage","Substitute teacher assigned and notified.");await refreshList();}catch(e){msg("ttMessage",getErrorMessage(e),true);select.value="";}
         }));
@@ -3686,7 +3686,7 @@ async function openDataModule(moduleName, content) {
             const finalSubject=subject||(type==="free"?"Free Period":type==="extra"?"Extra Period":type==="substitution"?"Substitution":"");
             if(!finalSubject){conflicts.push(cls.class_name+" P"+p.number+": subject missing");continue;}
             if(teacher){
-              const clash=timetableRows.find(other=>other.day_of_week===day&&other.id!==old?.id&&(other.teacher_user_id===teacher||other.substitute_for_teacher_user_id===teacher)&&String(other.start_time||"").slice(0,5)<p.end_time&&String(other.end_time||"").slice(0,5)>p.start_time);
+              const clash=timetableRows.find(other=>other.day_of_week===day&&!classes.some(c=>c.id===other.class_id)&&(other.teacher_user_id===teacher||other.substitute_for_teacher_user_id===teacher)&&String(other.start_time||"").slice(0,5)<p.end_time&&String(other.end_time||"").slice(0,5)>p.start_time);
               if(clash){conflicts.push(cls.class_name+" P"+p.number+": "+(teacherNameMap.get(teacher)||"Teacher")+" already has "+(clash.subject||"a duty"));continue;}
               const sameBatch=payloads.find(other=>other.teacher_user_id===teacher&&other.start_time<p.end_time&&other.end_time>p.start_time);
               if(sameBatch){conflicts.push(cls.class_name+" P"+p.number+": teacher already selected in another class");continue;}
@@ -4359,7 +4359,7 @@ async function exportSchoolBackup() {
   if (!confirm("Download a full school backup in Excel format? It includes student and parent details, family links, attendance, homework, fees, receipts, results, timetable, notices, and session records. Keep the file secure.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
-  const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","timetable_notifications","notices","activity_logs","school_backup_logs"];
+  const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","student_fee_discounts","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","timetable_settings","timetable_notifications","notices","activity_logs","school_backup_logs"];
   try {
     const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
