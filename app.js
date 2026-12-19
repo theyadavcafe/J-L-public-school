@@ -3536,7 +3536,8 @@ async function openDataModule(moduleName, content) {
           const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);
           return '<th><b>Period '+safe(periodNumbers.length?p:periods.indexOf(p)+1)+'</b><small>'+safe(sample?.start_time||"")+' – '+safe(sample?.end_time||"")+'</small></th>';
         }).join("");
-        const classRows=(principal?classes:classes.filter(c=>rows.some(x=>x.class_id===c.id))).map(cls=>{
+        const displayClasses=principal?classes:[...new Map(rows.map(x=>[x.class_id,{id:x.class_id,class_name:x.classes?.class_name||"Class",section:x.classes?.section||""}])).values()];
+        const classRows=displayClasses.filter(c=>rows.some(x=>x.class_id===c.id)).map(cls=>{
           const cells=periods.map(p=>{
             const x=rows.find(item=>item.class_id===cls.id&&(periodNumbers.length?Number(item.period_number)===p:String(item.start_time||"").slice(0,5)===p));
             if(!x)return '<td class="timetable-empty">—</td>';
