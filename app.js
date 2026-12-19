@@ -3530,17 +3530,27 @@ async function openDataModule(moduleName, content) {
       document.getElementById("ttList").innerHTML=dayOrder.map(day=>{
         const rows=shown.filter(x=>x.day_of_week===day);
         if(!rows.length)return "";
-        return '<section class="timetable-day"><h4>'+safe(day)+'</h4>'+rows.map(x=>{
-          const cls=x.classes||{};
-          const teacherName=teacherNameMap.get(x.teacher_user_id)||"Assigned teacher";
-          const absentName=teacherNameMap.get(x.substitute_for_teacher_user_id)||"";
-          const typeLabel={regular:"Regular",free:"Free Period",extra:"Extra Period",substitution:"Substitution"}[x.period_type]||"Regular";
-          return '<article class="timetable-period"><div><b>'+safe(x.period_number?'Period '+x.period_number+' · ':'')+safe(x.start_time||'')+' – '+safe(x.end_time||'')+' · '+safe(x.subject||typeLabel)+'</b>'+
-            '<p>'+safe(cls.class_name||'')+' '+safe(cls.section||'')+' · '+safe(typeLabel)+(x.teacher_user_id?' · '+safe(teacherName):' · Unassigned')+
-            (absentName?' · Covering for '+safe(absentName):'')+(x.duty_note?' · '+safe(x.duty_note):'')+'</p></div>'+
-            (principal?'<div class="timetable-actions"><button type="button" data-edit-period="'+safe(x.id)+'">Edit</button><button type="button" class="danger" data-delete-period="'+safe(x.id)+'">Delete</button></div>':'')+
-            '</article>';
-        }).join("")+'</section>';
+        const periodNumbers=[...new Set(rows.map(x=>Number(x.period_number||0)).filter(n=>n>0))].sort((a,b)=>a-b);
+        const periods=periodNumbers.length?periodNumbers:[...new Set(rows.map(x=>String(x.start_time||"").slice(0,5)))].sort();
+        const header=periods.map(p=>{
+          const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);
+          return '<th><b>Period '+safe(periodNumbers.length?p:periods.indexOf(p)+1)+'</b><small>'+safe(sample?.start_time||"")+' – '+safe(sample?.end_time||"")+'</small></th>';
+        }).join("");
+        const classRows=(principal?classes:classes.filter(c=>rows.some(x=>x.class_id===c.id))).map(cls=>{
+          const cells=periods.map(p=>{
+            const x=rows.find(item=>item.class_id===cls.id&&(periodNumbers.length?Number(item.period_number)===p:String(item.start_time||"").slice(0,5)===p));
+            if(!x)return '<td class="timetable-empty">—</td>';
+            const teacherName=teacherNameMap.get(x.teacher_user_id)||"Unassigned";
+            const absentName=teacherNameMap.get(x.substitute_for_teacher_user_id)||"";
+            const typeLabel={regular:"Regular",free:"Free Period",extra:"Extra Period",substitution:"Substitution"}[x.period_type]||"Regular";
+            return '<td><div class="timetable-cell"><b>'+safe(x.subject||typeLabel)+'</b><small>'+safe(teacherName)+'</small><small>'+safe(x.start_time||"")+'–'+safe(x.end_time||"")+'</small>'+
+              (absentName?'<small>Covering: '+safe(absentName)+'</small>':'')+
+              (x.duty_note?'<small>'+safe(x.duty_note)+'</small>':'')+
+              (principal?'<div class="timetable-actions"><button type="button" data-edit-period="'+safe(x.id)+'">Edit</button><button type="button" class="danger" data-delete-period="'+safe(x.id)+'">Delete</button></div>':'')+'</div></td>';
+          }).join("");
+          return '<tr><th class="timetable-class-name">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+cells+'</tr>';
+        }).join("");
+        return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
       if(principal){
         document.querySelectorAll("[data-edit-period]").forEach(button=>button.addEventListener("click",()=>{
