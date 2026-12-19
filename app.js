@@ -267,6 +267,7 @@ let profileClasses = [];
 
 let pwaInstallPrompt = null;
 let noticeRealtimeChannel = null;
+let timetableRealtimeChannel = null;
 let portalServiceWorkerRegistration = null;
 
 async function initializePWA() {
@@ -352,9 +353,9 @@ function ensurePortalQuickActions() {
     install.addEventListener("click", installSchoolApp);
     user.insertBefore(install, user.querySelector(".portal-logout"));
   }
-  if (currentProfile?.role === "parent" && !document.getElementById("enableParentNotifications")) {
+  if (["parent","teacher","principal"].includes(currentProfile?.role) && !document.getElementById("enableAccountNotifications")) {
     const notify = document.createElement("button");
-    notify.id = "enableParentNotifications";
+    notify.id = "enableAccountNotifications";
     notify.type = "button";
     notify.textContent = "🔔 Enable Alerts";
     notify.style.cssText = "background:#fff7e6;color:#8a4b08;border:1px solid #f5d59a;border-radius:8px;padding:9px 11px;font-weight:700;cursor:pointer";
@@ -386,8 +387,8 @@ async function installSchoolApp() {
 }
 
 async function enableParentNotifications() {
-  if (currentProfile?.role !== "parent") return;
-  const button = document.getElementById("enableParentNotifications");
+  if (!["parent","teacher","principal"].includes(currentProfile?.role)) return;
+  const button = document.getElementById("enableAccountNotifications");
   if (button) { button.disabled = true; button.textContent = "Please wait…"; }
   try {
     if (!("Notification" in window)) {
@@ -404,12 +405,15 @@ async function enableParentNotifications() {
 
     // Background Push registration must not depend on Realtime being available.
     const subscription = await registerParentPushSubscription();
-    try { await subscribeToParentNoticeUpdates(); }
-    catch (realtimeError) { console.warn("Realtime alerts unavailable; Push remains enabled:", realtimeError); }
+    if (currentProfile?.role === "parent") {
+      try { await subscribeToParentNoticeUpdates(); }
+      catch (realtimeError) { console.warn("Realtime notice alerts unavailable; Push remains enabled:", realtimeError); }
+    }
+    if (["teacher","principal"].includes(currentProfile?.role)) subscribeToTimetableDutyUpdates();
 
     if (!subscription?.endpoint) throw new Error("The push subscription endpoint was not saved.");
     if (button) { button.textContent = "✓ Background Alerts Enabled"; button.disabled = false; }
-    alert("Background push is registered on this phone and the server key is configured securely. Notices can be delivered while the app is closed, provided the phone has an internet connection and notifications are enabled.");
+    alert("Background alerts are enabled on this device. Timetable duty updates (and parent school notices where applicable) can arrive while the app is closed when the device has internet and notifications are allowed.");
   } catch (error) {
     console.error("Background push setup:", error);
     if (button) { button.disabled = false; button.textContent = "🔔 Enable / Repair Alerts"; }
@@ -423,7 +427,7 @@ function urlBase64ToUint8Array(value) {
   return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
 }
 async function registerParentPushSubscription() {
-  if (currentProfile?.role !== "parent") throw new Error("Only a Parent account can enable alerts.");
+  if (!["parent","teacher","principal"].includes(currentProfile?.role)) throw new Error("This account cannot enable school alerts.");
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Background push is not supported in this browser. Open the installed app in Android Chrome.");
   const registration = portalServiceWorkerRegistration || await navigator.serviceWorker.ready;
   const { data: vapidConfig, error: vapidError } = await sb.functions.invoke("web-push-vapid-config", { body: {} });
@@ -444,7 +448,7 @@ async function registerParentPushSubscription() {
   const { data: sessionData, error: sessionError } = await sb.auth.getSession();
   if (sessionError) throw sessionError;
   const userId = sessionData?.session?.user?.id;
-  if (!userId) throw new Error("Parent login session not found.");
+  if (!userId) throw new Error("Login session not found.");
   const payload = subscription.toJSON();
   const { error } = await sb.from("push_subscriptions").upsert({ user_id: userId, endpoint: payload.endpoint, subscription: payload }, { onConflict: "endpoint" });
   if (error) throw error;
@@ -457,7 +461,28 @@ async function sendNoticeBackgroundPush(noticeId) {
   return data;
 }
 
-async function subscribeToParentNoticeUpdates() {
+async function subscribeToTimetableDutyUpdates() {
+  if (!["teacher","principal"].includes(currentProfile?.role) || timetableRealtimeChannel) return;
+  const userId=currentProfile.user_id;
+  timetableRealtimeChannel=sb.channel("timetable-duty-"+userId)
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"timetable_notifications",filter:"recipient_user_id=eq."+userId},async payload=>{
+      const note=payload.new||{};
+      try{
+        if("Notification" in window && Notification.permission==="granted"){
+          const registration=portalServiceWorkerRegistration||await navigator.serviceWorker.ready;
+          await registration.showNotification("J L PUBLIC SCHOOL · Duty Update",{body:String(note.message||"Your timetable duty has changed.").slice(0,220),icon:"./icon.svg",badge:"./icon.svg",tag:"timetable-duty-"+(note.id||Date.now()),data:{url:"./",timetableNotificationId:note.id}});
+        }else{
+          let toast=document.getElementById("jlpsDutyToast");
+          if(!toast){toast=document.createElement("div");toast.id="jlpsDutyToast";toast.style.cssText="position:fixed;right:18px;bottom:18px;z-index:99999;max-width:360px;background:#123b70;color:white;padding:14px 18px;border-radius:12px;box-shadow:0 8px 28px #0003;font-weight:600";document.body.appendChild(toast);}
+          toast.textContent="🔔 "+String(note.message||"Your timetable duty has changed.");
+          setTimeout(()=>toast?.remove(),9000);
+        }
+      }catch(error){console.warn("Timetable realtime alert:",error);}
+    })
+    .subscribe(status=>console.log("Timetable duty alerts:",status));
+}
+
+function subscribeToParentNoticeUpdates() {
   if (currentProfile?.role !== "parent" || noticeRealtimeChannel) return;
   noticeRealtimeChannel = sb.channel("parent-school-notices-" + currentProfile.user_id)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "notices" }, async payload => {
@@ -958,6 +983,7 @@ async function showDashboard(profile) {
   `;
 
   ensurePortalQuickActions();
+  if (["teacher","principal"].includes(role)) subscribeToTimetableDutyUpdates();
   window.JLPSOffline?.setUser(profile);
   if (navigator.onLine) warmOfflineSchoolData();
 
@@ -2961,6 +2987,7 @@ async function logout() {
     await sb.removeChannel(noticeRealtimeChannel);
     noticeRealtimeChannel = null;
   }
+  if (timetableRealtimeChannel) { await sb.removeChannel(timetableRealtimeChannel); timetableRealtimeChannel=null; }
   await window.JLPSOffline?.clearUserSnapshots().catch(()=>{});
   currentProfile = null;
   resetProfileState();
@@ -3464,8 +3491,14 @@ async function openDataModule(moduleName, content) {
     const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));
     const notifyTeacher=async(userId,message,rowId)=>{
       if(!userId)return;
-      const {error}=await sb.from("timetable_notifications").insert({recipient_user_id:userId,timetable_id:rowId||null,message});
-      if(error)console.warn("Timetable notification could not be saved:",error.message);
+      const {data:note,error}=await sb.from("timetable_notifications").insert({recipient_user_id:userId,timetable_id:rowId||null,message}).select("id").single();
+      if(error){console.warn("Timetable notification could not be saved:",error.message);return;}
+      try{
+        const {data:push,error:pushError}=await sb.functions.invoke("send-timetable-push",{body:{notification_id:note.id}});
+        if(pushError)throw pushError;
+        if(!push?.success)throw new Error(push?.error||"Push delivery did not complete.");
+        console.log("Timetable push delivery:",push);
+      }catch(pushError){console.warn("Background duty push was not delivered. In-app alert remains saved:",pushError);}
     };
     const clearForm=()=>{
       document.getElementById("ttEditId").value="";
