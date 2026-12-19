@@ -3659,6 +3659,24 @@ async function openDataModule(moduleName, content) {
       }
     };
     if(principal){
+      const absenceDate=document.getElementById("ttAbsenceDate");
+      if(absenceDate)absenceDate.value=new Date().toLocaleDateString("en-CA");
+      const refreshAbsences=async()=>{
+        const list=document.getElementById("ttAbsenceList");if(!list)return;
+        const {data,error}=await sb.from("teacher_absences").select("id,absence_date,teacher_user_id,teacher_name,note").eq("academic_year_id",activeYear.id).order("absence_date",{ascending:false});
+        if(error){list.textContent=getErrorMessage(error);return;}
+        list.innerHTML=(data||[]).length?'<div class="tt-absence-list">'+data.map(a=>'<div class="tt-absence-item"><b>'+safe(a.teacher_name||teacherNameMap.get(a.teacher_user_id)||"Teacher")+'</b><span>'+safe(a.absence_date)+'</span><small>'+safe(a.note||"")+'</small><button type="button" data-remove-absence="'+safe(a.id)+'">Remove</button></div>').join("")+'</div>':'<p class="muted">No absences recorded.</p>';
+        list.querySelectorAll("[data-remove-absence]").forEach(btn=>btn.addEventListener("click",async()=>{if(!confirm("Remove this absence record?"))return;const del=await sb.from("teacher_absences").delete().eq("id",btn.dataset.removeAbsence);if(del.error){msg("ttAbsenceMessage",getErrorMessage(del.error),true);return;}await refreshAbsences();}));
+      };
+      document.getElementById("ttAddAbsence").addEventListener("click",async()=>{
+        const date=document.getElementById("ttAbsenceDate").value,teacherId=document.getElementById("ttAbsenceTeacher").value,teacher=teachers.find(t=>t.user_id===teacherId),note=document.getElementById("ttAbsenceNote").value.trim();
+        if(!date||!teacherId){msg("ttAbsenceMessage","Date aur teacher select karein.",true);return;}
+        const {error}=await sb.from("teacher_absences").upsert({academic_year_id:activeYear.id,absence_date:date,teacher_user_id:teacherId,teacher_name:teacher?.full_name||"",note:note||null,created_by:currentProfile.user_id},{onConflict:"academic_year_id,absence_date,teacher_user_id"});
+        if(error){msg("ttAbsenceMessage",getErrorMessage(error),true);return;}
+        document.getElementById("ttAbsenceTeacher").value="";document.getElementById("ttAbsenceNote").value="";
+        msg("ttAbsenceMessage","Absent teacher record saved.");await refreshAbsences();
+      });
+      await refreshAbsences();
       document.getElementById("ttMatrixDay").addEventListener("change",()=>{matrixDay=document.getElementById("ttMatrixDay").value;renderTimetableMatrix();});
       document.getElementById("ttAddPeriod").addEventListener("click",()=>{
         const n=Math.max(0,...timetablePeriods.map(p=>Number(p.number)||0))+1;
