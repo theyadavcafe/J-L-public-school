@@ -3491,6 +3491,7 @@ async function openDataModule(moduleName, content) {
     let timetableRows=[];
     let timetablePeriods=[];
     let matrixDay="Monday";
+    const matrixDraft={};
     let settingsLoaded=false;
     if(principal){
       const settingsResult=await sb.from("timetable_settings").select("periods").eq("academic_year_id",activeYear.id).maybeSingle();
@@ -3500,7 +3501,7 @@ async function openDataModule(moduleName, content) {
       document.querySelectorAll(".panel")[0]?.style.setProperty("display","none");
       document.getElementById("ttList").insertAdjacentHTML("beforebegin",
         '<section class="tt-matrix-panel"><div class="homework-batch-heading"><div><h3>Weekly Timetable — Bulk Editor</h3><p class="muted">Choose a day, fill all classes and periods, then save the complete day together.</p></div><span class="badge">Principal only</span></div>'+
-        '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save This Day</button></div>'+
+        '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save Entire Timetable</button></div>'+
         '<div id="ttMatrixGrid" class="tt-matrix-scroll"><p class="muted">Loading timetable editor…</p></div><p id="ttMatrixMessage" role="status"></p></section>');
     }
     const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));if(!principal&&currentProfile?.user_id)teacherNameMap.set(currentProfile.user_id,currentProfile.full_name||"You");
@@ -3540,13 +3541,17 @@ async function openDataModule(moduleName, content) {
       const absentOptionsFor=(selected)=>'<option value="">— Select absent teacher —</option>'+teachers.map(t=>'<option value="'+safe(t.user_id)+'" '+(selected===t.user_id?'selected':'')+'>'+safe(t.full_name)+'</option>').join("");
       const header='<tr><th class="tt-matrix-class-head">Class / Section</th>'+periods.map(p=>'<th><div class="tt-period-config"><b>Period '+safe(p.number)+'</b><label>Start <input type="time" data-period-start="'+p.number+'" value="'+safe(p.start_time||"")+'"></label><label>End <input type="time" data-period-end="'+p.number+'" value="'+safe(p.end_time||"")+'"></label><button type="button" data-remove-period="'+p.number+'" '+(timetableRows.some(x=>Number(x.period_number)===Number(p.number))?'disabled title="Remove duties from this period first"':'')+'>Remove</button></div></th>').join("")+'</tr>';
       const body=classes.map(cls=>'<tr><th class="tt-matrix-class-head">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+periods.map(p=>{
-        const x=existing(cls,p);const type=x?.period_type||"regular";
+        const x=existing(cls,p),draft=matrixDraft[day+"|"+cls.id+"|"+p.number],type=draft?.type||x?.period_type||"regular";
+        const subjectValue=draft?draft.subject:(x?.subject||"");
+        const teacherValue=draft?draft.teacher:(x?.teacher_user_id||"");
+        const absentValue=draft?draft.absent:(x?.substitute_for_teacher_user_id||"");
+        const clearValue=draft?draft.clear:false;
         return '<td><div class="tt-matrix-cell">'+
-          '<input class="tt-mx-subject" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" placeholder="Subject" value="'+safe(x?.subject||"")+'">'+
+          '<input class="tt-mx-subject" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" placeholder="Subject" value="'+safe(subjectValue)+'">'+
           '<select class="tt-mx-type" data-class="'+safe(cls.id)+'" data-period="'+p.number+'"><option value="regular" '+(type==="regular"?'selected':'')+'>Regular</option><option value="free" '+(type==="free"?'selected':'')+'>Free</option><option value="extra" '+(type==="extra"?'selected':'')+'>Extra</option><option value="substitution" '+(type==="substitution"?'selected':'')+'>Substitution</option></select>'+
-          '<select class="tt-mx-teacher" data-class="'+safe(cls.id)+'" data-period="'+p.number+'">'+teacherOptionsFor(x?.teacher_user_id||"")+'</select>'+
-          '<select class="tt-mx-absent" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" title="Absent teacher">'+absentOptionsFor(x?.substitute_for_teacher_user_id||"")+'</select>'+
-          (x?'<label class="tt-mx-clear"><input type="checkbox" data-clear-class="'+safe(cls.id)+'" data-clear-period="'+p.number+'"> Remove this period</label>':'')+
+          '<select class="tt-mx-teacher" data-class="'+safe(cls.id)+'" data-period="'+p.number+'">'+teacherOptionsFor(teacherValue)+'</select>'+
+          '<select class="tt-mx-absent" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" title="Absent teacher">'+absentOptionsFor(absentValue)+'</select>'+
+          (x?'<label class="tt-mx-clear"><input type="checkbox" data-clear-class="'+safe(cls.id)+'" data-clear-period="'+p.number+'" '+(clearValue?'checked':'')+'> Remove this period</label>':'')+
           '</div></td>';
       }).join("")+'</tr>').join("");
       grid.innerHTML='<div class="tt-matrix-table-wrap"><table class="tt-matrix-table"><thead>'+header+'</thead><tbody>'+body+'</tbody></table></div>';
@@ -3554,10 +3559,21 @@ async function openDataModule(moduleName, content) {
         const n=Number(input.dataset.periodStart||input.dataset.periodEnd),p=timetablePeriods.find(q=>q.number===n);if(!p)return;
         if(input.dataset.periodStart)p.start_time=input.value;else p.end_time=input.value;
       }));
+      const captureCell=element=>{
+        const cls=element.dataset.class||element.dataset.clearClass,period=element.dataset.period||element.dataset.clearPeriod;
+        if(!cls||!period)return;
+        const key=day+"|"+cls+"|"+period;
+        const find=(selector)=>grid.querySelector(selector+'[data-class="'+cls+'"][data-period="'+period+'"]');
+        matrixDraft[key]={subject:find(".tt-mx-subject")?.value.trim()||"",type:find(".tt-mx-type")?.value||"regular",teacher:find(".tt-mx-teacher")?.value||null,absent:find(".tt-mx-absent")?.value||null,clear:!!grid.querySelector('[data-clear-class="'+cls+'"][data-clear-period="'+period+'"]')?.checked};
+      };
+      grid.querySelectorAll("[data-class][data-period],[data-clear-class]").forEach(element=>{
+        element.addEventListener("input",()=>captureCell(element));
+        element.addEventListener("change",()=>captureCell(element));
+      });
       grid.querySelectorAll("[data-remove-period]").forEach(button=>button.addEventListener("click",()=>{
         const n=Number(button.dataset.removePeriod);
         if(timetableRows.some(x=>Number(x.period_number)===n)){msg("ttMatrixMessage","Is period ki purani duties pehle remove karein.",true);return;}
-        timetablePeriods=timetablePeriods.filter(p=>p.number!==n);renderTimetableMatrix();
+        timetablePeriods=timetablePeriods.filter(p=>p.number!==n);Object.keys(matrixDraft).filter(k=>k.endsWith("|"+n)).forEach(k=>delete matrixDraft[k]);renderTimetableMatrix();
       }));
     };
     const refreshList=async()=>{
@@ -3661,7 +3677,6 @@ async function openDataModule(moduleName, content) {
         timetablePeriods.push({number:n,start_time:"",end_time:""});renderTimetableMatrix();
       });
       document.getElementById("ttSaveMatrix").addEventListener("click",async()=>{
-        const day=document.getElementById("ttMatrixDay").value;
         const periods=[...timetablePeriods].sort((a,b)=>a.number-b.number);
         if(!periods.length){msg("ttMatrixMessage","Add at least one period.",true);return;}
         const numbers=new Set();
@@ -3670,15 +3685,17 @@ async function openDataModule(moduleName, content) {
           numbers.add(Number(p.number));
         }
         const payloads=[],deletions=[],conflicts=[];
-        for(const cls of classes){
-          for(const p of periods){
-            const key='[data-class="'+cls.id+'"][data-period="'+p.number+'"]';
-            const subject=document.querySelector(".tt-mx-subject"+key)?.value.trim()||"";
-            const type=document.querySelector(".tt-mx-type"+key)?.value||"regular";
-            const teacher=document.querySelector(".tt-mx-teacher"+key)?.value||null;
-            const absent=document.querySelector(".tt-mx-absent"+key)?.value||null;
-            const clear=document.querySelector('[data-clear-class="'+cls.id+'"][data-clear-period="'+p.number+'"]')?.checked||false;
+        for(const day of dayOrder){
+          for(const cls of classes){
+            for(const p of periods){
+            const key=day+"|"+cls.id+"|"+p.number;
+            const draft=matrixDraft[key];
             const old=timetableRows.find(x=>x.class_id===cls.id&&x.day_of_week===day&&Number(x.period_number)===Number(p.number));
+            const subject=draft?draft.subject:(old?.subject||"");
+            const type=draft?draft.type:(old?.period_type||"regular");
+            const teacher=draft?draft.teacher:(old?.teacher_user_id||null);
+            const absent=draft?draft.absent:(old?.substitute_for_teacher_user_id||null);
+            const clear=draft?draft.clear:false;
             if(clear&&old){deletions.push(old);continue;}
             if(!subject&&!teacher&&!old)continue;
             if(type!=="free"&&!teacher){conflicts.push(cls.class_name+" P"+p.number+": teacher missing");continue;}
@@ -3689,10 +3706,11 @@ async function openDataModule(moduleName, content) {
             if(teacher){
               const clash=timetableRows.find(other=>other.day_of_week===day&&!classes.some(c=>c.id===other.class_id)&&(other.teacher_user_id===teacher||other.substitute_for_teacher_user_id===teacher)&&String(other.start_time||"").slice(0,5)<p.end_time&&String(other.end_time||"").slice(0,5)>p.start_time);
               if(clash){conflicts.push(cls.class_name+" P"+p.number+": "+(teacherNameMap.get(teacher)||"Teacher")+" already has "+(clash.subject||"a duty"));continue;}
-              const sameBatch=payloads.find(other=>other.teacher_user_id===teacher&&other.start_time<p.end_time&&other.end_time>p.start_time);
+              const sameBatch=payloads.find(other=>other.day_of_week===day&&other.teacher_user_id===teacher&&other.start_time<p.end_time&&other.end_time>p.start_time);
               if(sameBatch){conflicts.push(cls.class_name+" P"+p.number+": teacher already selected in another class");continue;}
             }
             payloads.push({class_id:cls.id,day_of_week:day,period_number:Number(p.number),period_type:type,subject:finalSubject,start_time:p.start_time,end_time:p.end_time,teacher_user_id:type==="free"?null:teacher,substitute_for_teacher_user_id:type==="substitution"?absent:null,duty_note:null,assigned_by:currentProfile.user_id,updated_at:new Date().toISOString()});
+            }
           }
         }
         if(conflicts.length){msg("ttMatrixMessage","Save roka gaya. Pehle ye issues theek karein: "+conflicts.slice(0,5).join(" | "),true);return;}
@@ -3715,7 +3733,7 @@ async function openDataModule(moduleName, content) {
             if(old?.teacher_user_id&&old.teacher_user_id!==saved.teacher_user_id)await notifyTeacher(old.teacher_user_id,"Your previous duty was reassigned: "+detail+".",null);
             if(saved.teacher_user_id&&old?.teacher_user_id!==saved.teacher_user_id)await notifyTeacher(saved.teacher_user_id,"A timetable duty has been assigned to you: "+detail+".",saved.id);
           }
-          msg("ttMatrixMessage","Saved "+savedRows.length+" periods for "+day+". Teacher assignments and notifications updated.");
+          Object.keys(matrixDraft).forEach(k=>delete matrixDraft[k]);msg("ttMatrixMessage","Saved "+savedRows.length+" timetable periods for the full week. Teacher assignments and notifications updated.");
           await refreshList();
         }catch(e){msg("ttMatrixMessage",getErrorMessage(e),true);}
         finally{button.disabled=false;}
