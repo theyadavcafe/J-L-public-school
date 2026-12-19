@@ -3428,10 +3428,12 @@ async function openDataModule(moduleName, content) {
     const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const activeYear=await getActiveAcademicYear();
     if(!activeYear)throw new Error("No active academic session was found.");
-    const classResult=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name");
+    const classResult=principal
+      ? await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")
+      : {data:[],error:null};
     if(classResult.error)throw classResult.error;
     const classes=classResult.data||[];
-    if(!classes.length){content.innerHTML='<h2>Class-wise Period Table</h2><div class="panel">No active classes found in this academic session.</div>';return;}
+    if(principal&&!classes.length){content.innerHTML='<h2>Class-wise Period Table</h2><div class="panel">No active classes found in this academic session.</div>';return;}
     const teacherResult=principal
       ? await sb.from("profiles").select("user_id,full_name").eq("role","teacher").eq("is_active",true).order("full_name")
       : {data:[],error:null};
