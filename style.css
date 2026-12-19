@@ -1004,3 +1004,14 @@ footer {
 @media (max-width: 600px) {
   .portal-sidebar-language { padding-left: 10px; padding-right: 10px; }
 }
+
+
+/* Class-wise period timetable */
+.timetable-day{margin:18px 0;padding:14px;border:1px solid #dbe5f0;border-radius:12px;background:#f8fbff}
+.timetable-day h4{margin:0 0 12px;color:#123b70;font-size:17px}
+.timetable-period{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;margin:8px 0;background:#fff;border:1px solid #e4ebf3;border-radius:10px}
+.timetable-period p{margin:5px 0 0;color:#64748b;font-size:13px;line-height:1.5}
+.timetable-actions{display:flex;gap:7px;flex-wrap:wrap}
+.timetable-actions button{padding:7px 10px;border-radius:7px}
+.timetable-actions .danger{background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
+@media(max-width:640px){.timetable-period{align-items:flex-start;flex-direction:column}.timetable-actions{width:100%}.timetable-actions button{flex:1}}
