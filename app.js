@@ -3668,27 +3668,6 @@ async function openDataModule(moduleName, content) {
       document.getElementById("ttSaveMatrix").addEventListener("click",async()=>{
         const periods=[...timetablePeriods].sort((a,b)=>a.number-b.number);
         if(!periods.length){msg("ttMatrixMessage","Add at least one period.",true);return;}
-        const numbers=new Set();
-        for(const p of periods){
-          if(!Number.isInteger(Number(p.number))||p.number<1||p.number>20||numbers.has(Number(p.number))||!p.start_time||!p.end_time||p.end_time<=p.start_time){msg("ttMatrixMessage","Har period ka unique number aur valid start/end time bharein.",true);return;}
-          numbers.add(Number(p.number));
-        }
-        for(let i=0;i<periods.length;i++)for(let j=i+1;j<periods.length;j++){
-          if(periods[i].start_time<periods[j].end_time&&periods[i].end_time>periods[j].start_time){msg("ttMatrixMessage","Period "+periods[i].number+" aur "+periods[j].number+" ke time overlap ho rahe hain.",true);return;}
-        }
-        const payloads=[],deletions=[],conflicts=[];
-        for(const day of dayOrder){
-          for(const cls of classes){
-            for(const p of periods){
-            const key=day+"|"+cls.id+"|"+p.number;
-            const draft=matrixDraft[key];
-            const old=timetableRows.find(x=>x.class_id===cls.id&&x.day_of_week===day&&Number(x.period_number)===Number(p.number));
-            const subject=draft?draft.subject:(old?.subject||"");
-            const type=draft?draft.type:(old?.period_type||"regular");
-            const teacher=draft?draft.teacher:(old?.teacher_user_id||null);
-            const absent=draft?draft.absent:(old?.substitute_for_teacher_user_id      document.getElementById("ttSaveMatrix").addEventListener("click",async()=>{
-        const periods=[...timetablePeriods].sort((a,b)=>a.number-b.number);
-        if(!periods.length){msg("ttMatrixMessage","Add at least one period.",true);return;}
         const numbers=new Set();for(const p of periods){if(!Number.isInteger(Number(p.number))||p.number<1||p.number>20||numbers.has(Number(p.number))){msg("ttMatrixMessage","Period number sahi aur unique rakhein.",true);return;}numbers.add(Number(p.number));}
         const payloads=[],deletions=[],conflicts=[];
         for(const day of dayOrder)for(const cls of classes)for(const p of periods){
