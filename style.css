@@ -1067,3 +1067,17 @@ footer {
 .tt-mx-clear input{width:auto}
 #ttMatrixMessage{margin-top:10px;font-weight:600}
 @media(max-width:700px){.tt-matrix-panel{padding:10px}.tt-matrix-toolbar{align-items:stretch}.tt-matrix-toolbar button{flex:1}.tt-matrix-table th,.tt-matrix-table td{padding:5px}}
+
+
+/* Annual timetable and separate daily absence register */
+.tt-matrix-cell{display:flex;flex-direction:column;gap:8px;min-width:150px}
+.tt-mx-teacher-name,.tt-mx-subject{width:100%;min-width:130px;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172554;font:inherit}
+.tt-period-config{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.tt-period-config button{font-size:12px;padding:5px 8px}
+.tt-absence-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin:12px 0 18px}
+.tt-absence-form label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.tt-absence-form input,.tt-absence-form select{width:100%;min-width:0;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.tt-absence-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.tt-absence-item{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #dbe4f0;border-radius:10px;background:#f8fbff}
+.tt-absence-item span,.tt-absence-item small{color:#475569}
+.tt-absence-item button{align-self:flex-start;padding:6px 10px}
