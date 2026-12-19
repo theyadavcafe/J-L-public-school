@@ -3710,8 +3710,6 @@ async function openDataModule(moduleName, content) {
           Object.keys(matrixDraft).forEach(k=>delete matrixDraft[k]);msg("ttMatrixMessage","Poore saal ka weekly timetable save ho gaya. Ab daily absence alag section se manage karein.");await refreshList();
         }catch(e){msg("ttMatrixMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
-imetableRows.find(x=>x.id!==id&&x.day_of_week===day_of_week&&start_time<String(x.end_time||"").slice(0,5)&&end_time>String(x.start_time||"").slice(0,5)&&(x.class_id===class_id||(teacher_user_id&&x.teacher_user_id===teacher_user_id)));
-        if(clash){msg("ttMessage","Time conflict: "+clash.subject+" is already scheduled for this class or teacher.",true);return;}
         const payload={class_id,day_of_week,period_number,period_type,subject,start_time,end_time,teacher_user_id,substitute_for_teacher_user_id,duty_note,assigned_by:currentProfile.user_id,updated_at:new Date().toISOString()};
         const button=document.getElementById("saveTimetable");button.disabled=true;
         try{
