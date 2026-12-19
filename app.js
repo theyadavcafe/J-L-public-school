@@ -3710,22 +3710,6 @@ async function openDataModule(moduleName, content) {
           Object.keys(matrixDraft).forEach(k=>delete matrixDraft[k]);msg("ttMatrixMessage","Poore saal ka weekly timetable save ho gaya. Ab daily absence alag section se manage karein.");await refreshList();
         }catch(e){msg("ttMatrixMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
-        const payload={class_id,day_of_week,period_number,period_type,subject,start_time,end_time,teacher_user_id,substitute_for_teacher_user_id,duty_note,assigned_by:currentProfile.user_id,updated_at:new Date().toISOString()};
-        const button=document.getElementById("saveTimetable");button.disabled=true;
-        try{
-          let result;
-          if(id)result=await sb.from("timetable").update(payload).eq("id",id).select("id").single();
-          else result=await sb.from("timetable").insert(payload).select("id").single();
-          if(result.error)throw result.error;
-          const old=timetableRows.find(x=>x.id===id);
-          const detail=subject+" · "+day_of_week+" · "+start_time+"–"+end_time+" · "+(classes.find(c=>c.id===class_id)?.class_name||"Class");
-          if(old?.teacher_user_id&&old.teacher_user_id!==teacher_user_id)await notifyTeacher(old.teacher_user_id,"Your previous duty has been reassigned: "+detail+".",null);
-          if(teacher_user_id)await notifyTeacher(teacher_user_id,(id?"Your timetable duty has been updated: ":"A new timetable duty has been assigned to you: ")+detail+".",result.data.id);
-          msg("ttMessage",id?"Period and teacher duty updated successfully.":"New period added and assigned successfully.");
-          clearForm();await refreshList();
-        }catch(e){msg("ttMessage",getErrorMessage(e),true);}
-        finally{button.disabled=false;}
-      });
       document.getElementById("cancelTimetableEdit").addEventListener("click",clearForm);
       document.getElementById("ttFilterClass").addEventListener("change",()=>refreshList().catch(e=>msg("ttMessage",getErrorMessage(e),true)));
       document.getElementById("ttFilterDay").addEventListener("change",()=>refreshList().catch(e=>msg("ttMessage",getErrorMessage(e),true)));
