@@ -1027,3 +1027,20 @@ footer {
 .timetable-cell{display:flex;flex-direction:column;gap:3px;min-height:75px}
 .timetable-empty{color:#94a3b8;text-align:center!important;vertical-align:middle!important}
 @media(max-width:640px){.timetable-grid{min-width:720px}.timetable-grid th,.timetable-grid td{padding:7px}}
+
+
+/* Period-wise teacher availability and quick substitution controls */
+.tt-availability-row th,
+.tt-availability-row td {
+  background: #ecfdf5;
+  border-top: 2px solid #86efac;
+  vertical-align: top;
+}
+.tt-availability-row th { color: #166534; min-width: 150px; }
+.tt-available-list { display:flex; flex-wrap:wrap; gap:6px; min-width:150px; }
+.tt-available-list span {
+  display:inline-flex; align-items:center; padding:4px 8px; border-radius:999px;
+  background:#dcfce7; color:#166534; font-size:12px; font-weight:600;
+}
+.tt-quick-cover { width:100%; min-width:145px; margin-top:7px; padding:7px; border:1px solid #86efac; border-radius:7px; background:#f0fdf4; }
+.tt-absent-button { margin-top:7px; padding:6px 8px; font-size:12px; background:#fff7ed; color:#9a3412; border:1px solid #fdba74; border-radius:7px; }
