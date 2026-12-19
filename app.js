@@ -3544,16 +3544,31 @@ async function openDataModule(moduleName, content) {
             const teacherName=teacherNameMap.get(x.teacher_user_id)||"Unassigned";
             const absentName=teacherNameMap.get(x.substitute_for_teacher_user_id)||"";
             const typeLabel={regular:"Regular",free:"Free Period",extra:"Extra Period",substitution:"Substitution"}[x.period_type]||"Regular";
+            const availableForCell=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&other.teacher_user_id===t.user_id&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5)));
+            const coverOptions='<option value="">Select free teacher…</option>'+availableForCell.map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
             return '<td><div class="timetable-cell"><b>'+safe(x.subject||typeLabel)+'</b><small>'+safe(teacherName)+'</small><small>'+safe(x.start_time||"")+'–'+safe(x.end_time||"")+'</small>'+
-              (absentName?'<small>Covering: '+safe(absentName)+'</small>':'')+
+              (absentName?'<small>Absent: '+safe(absentName)+'</small>':'')+
               (x.duty_note?'<small>'+safe(x.duty_note)+'</small>':'')+
-              (principal?'<div class="timetable-actions"><button type="button" data-edit-period="'+safe(x.id)+'">Edit</button><button type="button" class="danger" data-delete-period="'+safe(x.id)+'">Delete</button></div>':'')+'</div></td>';
+              (principal?'<div class="timetable-actions"><button type="button" data-edit-period="'+safe(x.id)+'">Edit</button><button type="button" class="danger" data-delete-period="'+safe(x.id)+'">Delete</button></div>'+
+                (x.period_type==="substitution"&&!x.teacher_user_id?'<select class="tt-quick-cover" data-cover-select="'+safe(x.id)+'">'+coverOptions+'</select>':'<button type="button" class="tt-absent-button" data-mark-absent="'+safe(x.id)+'">Mark absent / Replace</button>'):'')+'</div></td>';
           }).join("");
           return '<tr><th class="timetable-class-name">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+cells+'</tr>';
         }).join("");
-        return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+'</tbody></table></div></section>';
+        const availabilityRow='<tr class="tt-availability-row"><th>🟢 Available Teachers</th>'+periods.map(p=>{const sample=rows.find(x=>periodNumbers.length?Number(x.period_number)===p:String(x.start_time||"").slice(0,5)===p);if(!sample)return '<td>—</td>';const free=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&other.teacher_user_id===t.user_id&&String(other.start_time||"").slice(0,5)<String(sample.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(sample.start_time||"").slice(0,5)));return '<td><div class="tt-available-list">'+(free.length?free.map(t=>'<span>'+safe(t.full_name)+'</span>').join(""):'<small>No free teacher</small>')+'</div></td>';}).join("")+'</tr>';
+        return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+availabilityRow+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
       if(principal){
+        document.querySelectorAll("[data-mark-absent]").forEach(button=>button.addEventListener("click",async()=>{
+          const x=timetableRows.find(row=>row.id===button.dataset.markAbsent);if(!x||!x.teacher_user_id)return;
+          if(!confirm("Mark "+(teacherNameMap.get(x.teacher_user_id)||"this teacher")+" absent for this period and open free-teacher choices?"))return;
+          try{const {error}=await sb.from("timetable").update({period_type:"substitution",substitute_for_teacher_user_id:x.teacher_user_id,teacher_user_id:null,duty_note:((x.duty_note||"")+" Teacher marked absent").trim(),updated_at:new Date().toISOString()}).eq("id",x.id);if(error)throw error;msg("ttMessage","Teacher marked absent. Choose a free teacher from this period cell.");await refreshList();}catch(e){msg("ttMessage",getErrorMessage(e),true);}
+        }));
+        document.querySelectorAll("[data-cover-select]").forEach(select=>select.addEventListener("change",async()=>{
+          const x=timetableRows.find(row=>row.id===select.dataset.coverSelect),newTeacher=select.value;if(!x||!newTeacher)return;
+          const free=timetableRows.some(other=>other.day_of_week===x.day_of_week&&other.teacher_user_id===newTeacher&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5));
+          if(free){msg("ttMessage","This teacher already has a duty during this period. Please choose another.",true);select.value="";return;}
+          try{const {error}=await sb.from("timetable").update({teacher_user_id:newTeacher,period_type:"substitution",updated_at:new Date().toISOString()}).eq("id",x.id);if(error)throw error;await notifyTeacher(newTeacher,"You have been assigned substitute duty for "+(teacherNameMap.get(x.substitute_for_teacher_user_id)||"an absent teacher")+" · "+x.day_of_week+" · "+x.start_time+"–"+x.end_time+".",x.id);msg("ttMessage","Substitute teacher assigned and notified.");await refreshList();}catch(e){msg("ttMessage",getErrorMessage(e),true);select.value="";}
+        }));
         document.querySelectorAll("[data-edit-period]").forEach(button=>button.addEventListener("click",()=>{
           const x=timetableRows.find(row=>row.id===button.dataset.editPeriod);if(!x)return;
           document.getElementById("ttEditId").value=x.id;
