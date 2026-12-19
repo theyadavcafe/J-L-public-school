@@ -3460,6 +3460,7 @@ async function openDataModule(moduleName, content) {
       : {data:[],error:null};
     if(classResult.error)throw classResult.error;
     const classes=classResult.data||[];
+    classes.sort((a,b)=>String(a.class_name||"").localeCompare(String(b.class_name||""),undefined,{numeric:true,sensitivity:"base"})||String(a.section||"").localeCompare(String(b.section||"")));
     if(principal&&!classes.length){content.innerHTML='<h2>Class-wise Period Table</h2><div class="panel">No active classes found in this academic session.</div>';return;}
     const teacherResult=principal
       ? await sb.from("profiles").select("user_id,full_name").eq("role","teacher").eq("is_active",true).order("full_name")
@@ -3589,14 +3590,14 @@ async function openDataModule(moduleName, content) {
           return '<th><b>Period '+safe(periodNumbers.length?p:periods.indexOf(p)+1)+'</b><small>'+safe(configured?.start_time||sample?.start_time||"")+' – '+safe(configured?.end_time||sample?.end_time||"")+'</small></th>';
         }).join("");
         const displayClasses=principal?classes:[...new Map(rows.map(x=>[x.class_id,{id:x.class_id,class_name:x.classes?.class_name||"Class",section:x.classes?.section||""}])).values()];
-        const classRows=displayClasses.filter(c=>rows.some(x=>x.class_id===c.id)).map(cls=>{
+        const classRows=displayClasses.filter(c=>principal||rows.some(x=>x.class_id===c.id)).map(cls=>{
           const cells=periods.map(p=>{
             const x=rows.find(item=>item.class_id===cls.id&&(periodNumbers.length?Number(item.period_number)===p:String(item.start_time||"").slice(0,5)===p));
             if(!x)return '<td class="timetable-empty">—</td>';
             const teacherName=teacherNameMap.get(x.teacher_user_id)||"Unassigned";
             const absentName=teacherNameMap.get(x.substitute_for_teacher_user_id)||"";
             const typeLabel={regular:"Regular",free:"Free Period",extra:"Extra Period",substitution:"Substitution"}[x.period_type]||"Regular";
-            const availableForCell=teachers.filter(t=>!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5)));
+            const availableForCell=teachers.filter(t=>t.user_id!==x.substitute_for_teacher_user_id&&!timetableRows.some(other=>other.day_of_week===day&&(other.teacher_user_id===t.user_id||other.substitute_for_teacher_user_id===t.user_id)&&other.id!==x.id&&String(other.start_time||"").slice(0,5)<String(x.end_time||"").slice(0,5)&&String(other.end_time||"").slice(0,5)>String(x.start_time||"").slice(0,5)));
             const coverOptions='<option value="">Select free teacher…</option>'+availableForCell.map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
             return '<td><div class="timetable-cell"><b>'+safe(x.subject||typeLabel)+'</b><small>'+safe(teacherName)+'</small><small>'+safe(x.start_time||"")+'–'+safe(x.end_time||"")+'</small>'+
               (absentName?'<small>Absent: '+safe(absentName)+'</small>':'')+
