@@ -1778,9 +1778,14 @@ async function updateNextAdmissionNumber() {
   input.value = ""; input.disabled = true;
   if (hint) hint.textContent = "Checking the next school-wide admission number…";
   try {
-    const { data, error } = await sb.from("students").select("admission_number").not("admission_number", "is", null).limit(10000);
-    if (error) throw error;
-    const maxExisting = (data || []).reduce((max, row) => {
+    const allRows = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await sb.from("students").select("admission_number").not("admission_number", "is", null).range(offset, offset + 999);
+      if (error) throw error;
+      allRows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    const maxExisting = allRows.reduce((max, row) => {
       const value = String(row.admission_number ?? "").trim();
       if (!/^\\d+$/.test(value)) return max;
       const number = Number(value);
