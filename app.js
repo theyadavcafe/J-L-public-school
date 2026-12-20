@@ -4269,43 +4269,79 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Student Promotion"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Promote students from the previous session to a class in the new active session. Only selected students will be promoted. Students who have left, are inactive, transferred, or graduated will be excluded automatically. Previous session class-history records will be preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Loading sessions...</option></select><label>New Session Class</label><select id="promotionTargetClass"><option value="">Loading active session classes...</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Select the previous session and target class first.</div><button id="promoteSelectedStudents" disabled>Promote Selected Students</button><p id="promotionStatus"></p></div>';
-    const [yr,active]=await Promise.all([
+    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Choose the previous session. Students are grouped by their previous class. Mark each child as continuing or not continuing. Continuing students will be added to the selected class in the new session; other records remain preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Select previous session</option></select><label>New Session Class for continuing students</label><select id="promotionTargetClass"><option value="">Select new session class</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Select a previous session to load its students.</div><button id="promoteSelectedStudents" disabled>Save Student Decisions</button><p id="promotionStatus" role="status"></p></div>';
+    const pair=await Promise.all([
       sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
       getActiveAcademicYear()
     ]);
-    if(yr.error)throw yr.error;
-    if(!active)throw new Error("Create and activate the new academic session first.");
-    const years=(yr.data||[]).filter(y=>!y.is_active);
-    document.getElementById("promotionSourceYear").innerHTML='<option value="">Select previous session</option>'+years.map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
-    const cls=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",active.id).eq("is_active",true).order("class_name");
-    if(cls.error)throw cls.error;
-    document.getElementById("promotionTargetClass").innerHTML='<option value="">Select new session class</option>'+(cls.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
-    const source=document.getElementById("promotionSourceYear"),target=document.getElementById("promotionTargetClass"),list=document.getElementById("promotionStudentList"),go=document.getElementById("promoteSelectedStudents");
+    if(pair[0].error)throw pair[0].error;
+    if(!pair[1])throw new Error("Create and activate the new academic session first.");
+    const years=(pair[0].data||[]).filter(y=>!y.is_active);
+    const source=document.getElementById("promotionSourceYear");
+    const target=document.getElementById("promotionTargetClass");
+    const list=document.getElementById("promotionStudentList");
+    const go=document.getElementById("promoteSelectedStudents");
+    source.innerHTML='<option value="">Select previous session</option>'+years.map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
+    const classes=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",pair[1].id).eq("is_active",true).order("class_name");
+    if(classes.error)throw classes.error;
+    target.innerHTML='<option value="">Select new session class</option>'+(classes.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
     async function loadPromotionStudents(){
-      go.disabled=true;list.textContent="Loading previous session students...";
-      if(!source.value||!target.value){list.textContent="Select both the previous session and the new class.";return;}
-      const q=await sb.from("student_enrollments").select("student_id,enrollment_status,students!inner(id,full_name,admission_number,status),classes!inner(class_name,section,academic_year_id)").eq("academic_year_id",source.value).eq("enrollment_status","active").order("created_at");
+      go.disabled=true;
+      if(!source.value){list.textContent="Select a previous session first.";return;}
+      list.textContent="Loading students from the previous session...";
+      const q=await sb.from("student_enrollments")
+        .select("student_id,enrollment_status,students!inner(id,full_name,admission_number,status),classes!inner(class_name,section)")
+        .eq("academic_year_id",source.value)
+        .eq("enrollment_status","active")
+        .order("created_at");
       if(q.error){list.textContent=getErrorMessage(q.error);return;}
-      const rows=(q.data||[]).filter(enrollment=>!["left","inactive","transferred","graduated"].includes(String(enrollment.students?.status||"").toLowerCase())).map(enrollment=>({...enrollment.students,classes:enrollment.classes}));
-      if(!rows.length){list.innerHTML="<p>No active students are available to promote from this session.</p>";return;}
-      list.innerHTML='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll"> Select all eligible students</label><b>'+rows.length+' eligible students</b></div>'+rows.map(st=>'<div class="class-row"><label><input type="checkbox" class="promotion-student" value="'+safe(st.id)+'"> <b>'+safe(st.full_name)+'</b> · '+safe(st.admission_number||"")+' · '+safe(st.classes?.class_name||"")+' '+safe(st.classes?.section||"")+'</label></div>').join("");
-      document.getElementById("promotionSelectAll").addEventListener("change",e=>{list.querySelectorAll(".promotion-student").forEach(c=>c.checked=e.target.checked);go.disabled=!list.querySelector(".promotion-student:checked");});
-      list.querySelectorAll(".promotion-student").forEach(c=>c.addEventListener("change",()=>{go.disabled=!list.querySelector(".promotion-student:checked");}));
-      document.getElementById("promotionInfo").textContent="Target: "+(cls.data||[]).find(c=>c.id===target.value)?.class_name+" "+((cls.data||[]).find(c=>c.id===target.value)?.section||"")+" · Active session: "+active.name;
+      const rows=(q.data||[]).filter(x=>String(x.students?.status||"").toLowerCase()==="active")
+        .map(x=>({...x.students,previousClass:(x.classes?.class_name||"Class")+" "+(x.classes?.section||"")}));
+      if(!rows.length){list.innerHTML="<p>No eligible students remain in this previous session.</p>";return;}
+      const groups=new Map();
+      rows.forEach(st=>{if(!groups.has(st.previousClass))groups.set(st.previousClass,[]);groups.get(st.previousClass).push(st);});
+      let html='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll" style="width:auto"> Select All as Continuing</label><b>'+rows.length+' students</b></div>';
+      for(const [className,students] of groups.entries()){
+        html+='<h3>'+safe(className)+'</h3>';
+        html+=students.map(st=>'<div class="class-row" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>'+safe(st.full_name)+'</b><span class="muted">Admission No. '+safe(st.admission_number||"")+'</span><label>Decision <select class="promotion-decision" data-student-id="'+safe(st.id)+'"><option value="">Choose</option><option value="continue">इस स्कूल में आगे पढ़ रहा है</option><option value="left">इस स्कूल में आगे नहीं पढ़ रहा है</option></select></label></div>').join("");
+      }
+      list.innerHTML=html;
+      list.querySelector("#promotionSelectAll").addEventListener("change",event=>{
+        list.querySelectorAll(".promotion-decision").forEach(sel=>sel.value=event.target.checked?"continue":"");
+        go.disabled=!list.querySelector(".promotion-decision[value='continue'],.promotion-decision[value='left']");
+      });
+      list.querySelectorAll(".promotion-decision").forEach(sel=>sel.addEventListener("change",()=>{
+        go.disabled=!list.querySelector(".promotion-decision[value='continue'],.promotion-decision[value='left']");
+      }));
+      document.getElementById("promotionInfo").textContent="Previous session: "+years.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
     }
-    source.addEventListener("change",loadPromotionStudents);target.addEventListener("change",loadPromotionStudents);
+    source.addEventListener("change",loadPromotionStudents);
     go.addEventListener("click",async()=>{
-      const ids=[...list.querySelectorAll(".promotion-student:checked")].map(c=>c.value);
-      if(!ids.length)return;
-      if(!confirm(ids.length+" selected students to the selected class in the new session? Attendance, results, and fee records from the previous session will be preserved."))return;
-      go.disabled=true;document.getElementById("promotionStatus").textContent="Promoting students...";
+      const decisions=[...list.querySelectorAll(".promotion-decision")].filter(sel=>sel.value);
+      const continueIds=decisions.filter(sel=>sel.value==="continue").map(sel=>sel.dataset.studentId);
+      const leftIds=decisions.filter(sel=>sel.value==="left").map(sel=>sel.dataset.studentId);
+      if(!continueIds.length&&!leftIds.length)return;
+      if(continueIds.length&&!target.value){alert("Select the new session class for continuing students.");return;}
+      if(!confirm("Save decisions? Continuing: "+continueIds.length+". Not continuing: "+leftIds.length+". Old fees, payments, results, attendance and parent login records will not be deleted."))return;
+      go.disabled=true;
+      const status=document.getElementById("promotionStatus");
+      status.textContent="Saving student decisions...";
       try{
-        const result=await sb.rpc("principal_promote_students",{p_source_year_id:source.value,p_target_class_id:target.value,p_student_ids:ids});
-        if(result.error)throw result.error;
-        document.getElementById("promotionStatus").textContent="Complete. Promoted: "+(result.data?.promoted??0)+", skipped: "+(result.data?.skipped??0)+".";
+        let promoted=0,markedLeft=0;
+        if(continueIds.length){
+          const promotedResult=await sb.rpc("principal_promote_students",{p_source_year_id:source.value,p_target_class_id:target.value,p_student_ids:continueIds});
+          if(promotedResult.error)throw promotedResult.error;
+          promoted=Number(promotedResult.data?.promoted||0);
+        }
+        if(leftIds.length){
+          const leftResult=await sb.rpc("principal_mark_students_not_continuing",{p_source_year_id:source.value,p_student_ids:leftIds});
+          if(leftResult.error)throw leftResult.error;
+          markedLeft=Number(leftResult.data?.marked_not_continuing||0);
+        }
+        status.textContent="Saved. Promoted: "+promoted+". Marked not continuing: "+markedLeft+". Old session records are preserved.";
         await loadPromotionStudents();
-      }catch(e){document.getElementById("promotionStatus").textContent="Promotion failed: "+getErrorMessage(e);go.disabled=false;}
+        await loadStudents();
+      }catch(error){status.textContent="Could not save decisions: "+getErrorMessage(error);go.disabled=false;}
     });
     return;
   }
