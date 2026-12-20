@@ -1574,9 +1574,15 @@ async function saveTeacherStudent(event) {
 
   message.textContent = "Saving student...";
   try {
-    payload.admission_number = String(await updateNextAdmissionNumber());
-    const { data, error } = await sb.rpc("teacher_create_student_for_incharge", { p_student: payload });
-    if (error) throw error;
+    let data = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      payload.admission_number = String(await updateNextAdmissionNumber());
+      const result = await sb.rpc("teacher_create_student_for_incharge", { p_student: payload });
+      if (!result.error) { data = result.data; break; }
+      const duplicateAdmission = result.error.code === "23505" &&
+        /students_admission_number_key|admission_number/i.test(result.error.message || "");
+      if (!duplicateAdmission || attempt === 2) throw result.error;
+    }
     if (!data?.success) throw new Error("Could not save the student admission.");
     message.textContent = "Student added successfully. The Principal will link the parent login and configure the fee settings.";
     document.getElementById("studentForm").reset();
@@ -1792,13 +1798,17 @@ async function updateNextAdmissionNumber() {
       allRows.push(...(data || []));
       if (!data || data.length < 1000) break;
     }
-    const maxExisting = allRows.reduce((max, row) => {
+    // Use the first free positive number school-wide, reusing gaps.
+    const usedNumbers = new Set();
+    for (const row of allRows) {
       const value = String(row.admission_number ?? "").trim();
-      if (!/^\\d+$/.test(value)) return max;
+      if (!/^\d+$/.test(value)) continue;
       const number = Number(value);
-      return Number.isSafeInteger(number) ? Math.max(max, number) : max;
-    }, 0);
-    const next = maxExisting + 1; input.value = String(next);
+      if (Number.isSafeInteger(number) && number > 0) usedNumbers.add(number);
+    }
+    let next = 1;
+    while (usedNumbers.has(next)) next++;
+    input.value = String(next);
     if (hint) hint.textContent = "Next school-wide admission number: " + next + " (same sequence for all classes).";
     return next;
   } catch (error) {
