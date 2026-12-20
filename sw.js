@@ -55,7 +55,9 @@ self.addEventListener("notificationclick", event => {
   event.waitUntil(self.clients.matchAll({ type:"window", includeUncontrolled:true }).then(list => {
     for (const client of list) {
       if ("focus" in client) {
-        client.postMessage({ type:"OPEN_NOTICES" });
+        client.postMessage({
+          type: event.notification.data?.timetableNotificationId ? "OPEN_TIMETABLE" : "OPEN_NOTICES"
+        });
         return client.focus();
       }
     }
