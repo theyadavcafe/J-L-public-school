@@ -3172,11 +3172,11 @@ async function openDataModule(moduleName, content) {
   const today = new Date().toLocaleDateString("en-CA");
 
   if(moduleName==="Attendance"){
-    content.innerHTML='<h2>Attendance Management</h2>'+
-      (!parent?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Select a class.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
-      '<div class="panel"><h3>Attendance History</h3>'+
+    content.innerHTML='<h2>Daily Attendance</h2>'+
+      (!parent?'<div class="panel"><h3>1. Create / Open One-Day Attendance Sheet</h3><p class="muted">Choose a class and the exact date, then press “Load Students”. Mark each student Present or Absent and save that day. You can open the same date later to correct it.</p><label>Class / Section</label><select id="attClass"></select><label>Attendance Date (one day only)</label><input id="attDate" type="date" value="'+today+'"><button type="button" id="loadAttendanceDay">Load Students for This Day</button><div id="attRoster">First select a class and date, then load the students.</div><button type="button" id="saveAttendance" disabled>Save This Day’s Attendance</button><p id="attMessage" role="status"></p></div>':'')+
+      '<div class="panel"><h3>2. Saved Daily Attendance History</h3>'+
       (!parent?'<label>History Class</label><select id="attHistoryClass"></select>':'')+
-      '<div id="attHistory">Loading...</div><div id="attHistoryDetails"></div></div>';
+      '<div id="attHistory">Loading saved dates...</div><div id="attHistoryDetails"></div></div>';
     if(!parent){
       const classes=await classesForUser(), sel=document.getElementById("attClass");sel.innerHTML=optionClasses(classes);
       const loadRoster=async()=>{
@@ -3212,14 +3212,18 @@ async function openDataModule(moduleName, content) {
           save.disabled=!(sr.data||[]).length;
         }catch(e){box.textContent=getErrorMessage(e);save.disabled=true;}
       };
-      sel.addEventListener("change",loadRoster);document.getElementById("attDate").addEventListener("change",loadRoster);
+      const loadDayButton=document.getElementById("loadAttendanceDay");
+      const resetDaySheet=()=>{document.getElementById("attRoster").textContent="Press “Load Students for This Day” to open the selected date.";document.getElementById("saveAttendance").disabled=true;};
+      sel.addEventListener("change",resetDaySheet);
+      document.getElementById("attDate").addEventListener("change",resetDaySheet);
+      loadDayButton.addEventListener("click",loadRoster);
       document.getElementById("saveAttendance").addEventListener("click",async()=>{
         const rows=[...document.querySelectorAll(".attendance-row")],button=document.getElementById("saveAttendance");
         if(!rows.length)return;button.disabled=true;msg("attMessage","Saving attendance...");
         try{
           const records=rows.map(r=>({student_id:r.dataset.id,class_id:sel.value,attendance_date:document.getElementById("attDate").value,status:r.querySelector(".att-status:checked")?.value||"present",marked_by:currentProfile.user_id}));
           const saved=await window.JLPSOffline.save("attendance",records,"student_id,attendance_date");
-          msg("attMessage",records.length+" attendance for "+(saved.offline?"was saved on this device and will sync when internet is available.":"was saved successfully."));
+          msg("attMessage",records.length+" students’ attendance for "+formatDate(document.getElementById("attDate").value)+" "+(saved.offline?"was saved on this device and will sync when internet is available.":"was saved successfully."));
           await loadHistory();
         }catch(e){msg("attMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
