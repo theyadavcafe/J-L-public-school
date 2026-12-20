@@ -758,6 +758,15 @@ async function login() {
   const selectedRole = document.getElementById("role")?.value;
   const button = document.getElementById("loginButton");
 
+  // Ask for notification permission directly from the Login button gesture.
+  // Browsers do not allow a server/account-creation process to grant this permission.
+  let notificationPermissionPromise = null;
+  if (["parent", "teacher", "principal"].includes(selectedRole) &&
+      "Notification" in window && Notification.permission === "default") {
+    try { notificationPermissionPromise = Notification.requestPermission(); }
+    catch (permissionError) { console.warn("Notification permission prompt:", permissionError); }
+  }
+
   if (!loginId || !password) {
     showMessage("Enter both your mobile number or email address and password.");
     return;
@@ -815,6 +824,14 @@ currentProfile = profile;
     await showDashboard(profile);
     await openRequestedPortalModule(profile);
 
+    // If permission was granted now (or on an earlier visit), register this device.
+    // Push setup errors never block a successful school login.
+    try {
+      await finishNotificationSetupAfterLogin(notificationPermissionPromise);
+    } catch (pushError) {
+      console.warn("Automatic notification setup after login:", pushError);
+    }
+
   } catch (error) {
     if (selectedRole === "super_admin") {
       await sb.auth.signOut();
@@ -826,6 +843,43 @@ currentProfile = profile;
       button.disabled = false;
       button.textContent = "Login";
     }
+  }
+}
+
+async function finishNotificationSetupAfterLogin(permissionPromise = null) {
+  if (!["parent", "teacher", "principal"].includes(currentProfile?.role)) return;
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+
+  let permission = Notification.permission;
+  if (permissionPromise) {
+    try { permission = await permissionPromise; }
+    catch (error) { console.warn("Notification permission result:", error); }
+  }
+  if (permission !== "granted") {
+    const button = document.getElementById("enableAccountNotifications");
+    if (button && permission === "denied") {
+      button.textContent = "🔔 Allow Alerts in Chrome Settings";
+      button.title = "Notifications are blocked in browser settings. Allow them for this site, then log in again.";
+    }
+    return;
+  }
+
+  const subscription = await registerParentPushSubscription();
+  if (!subscription?.endpoint) throw new Error("Push subscription was not saved for this device.");
+
+  if (currentProfile.role === "parent") {
+    try { await subscribeToParentNoticeUpdates(); }
+    catch (error) { console.warn("Parent notice realtime fallback:", error); }
+  } else {
+    subscribeToTimetableDutyUpdates();
+  }
+
+  const button = document.getElementById("enableAccountNotifications");
+  if (button) {
+    button.textContent = currentProfile.role === "teacher"
+      ? "✓ Teacher Notifications Enabled"
+      : "✓ Background Alerts Enabled";
+    button.title = "Notifications are enabled on this device.";
   }
 }
 
