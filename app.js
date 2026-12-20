@@ -3630,7 +3630,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("ttList").style.display="none";
       document.getElementById("ttList").insertAdjacentHTML("beforebegin",
         '<section class="tt-matrix-panel"><div class="homework-batch-heading"><div><h3>Annual Master Timetable</h3><p class="muted">Set the weekly timetable once for the academic year. Later, update only teacher absences below.</p></div><span class="badge">Principal only</span></div>'+
-        '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save Entire Timetable</button></div>'+
+        '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay"><option value="All Days">All Days (same timetable every day)</option>'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save Entire Timetable</button></div>'+
         '<div id="ttMatrixGrid" class="tt-matrix-scroll"><p class="muted">Loading timetable editor…</p></div><p id="ttMatrixMessage" role="status"></p></section><section class="tt-matrix-panel" id="ttAbsencePanel"><div class="homework-batch-heading"><div><h3>Absent Teachers — Daily Update</h3><p class="muted">Add an absence by date here. The annual master timetable stays unchanged.</p></div></div><div class="tt-absence-form"><label>Date <input type="date" id="ttAbsenceDate"></label><label>Absent Teacher <select id="ttAbsenceTeacher"><option value="">Select teacher</option>'+teachers.map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join('')+'</select></label><label>Note (optional) <input id="ttAbsenceNote" placeholder="Reason / note"></label><button type="button" id="ttAddAbsence">Add Absence</button></div><div id="ttAbsenceList">Loading absences…</div><h3>Substitute Duty Planner</h3><p class="muted">Select the absent teacher and date. The planner will show their periods and teachers free in each period. Substitutions apply only to that date; the weekly master timetable remains unchanged.</p><div id="ttSubstitutionPlanner">Select an absence to plan substitute duties.</div><p id="ttAbsenceMessage" role="status"></p></section>');
     }
     const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));if(!principal&&currentProfile?.user_id)teacherNameMap.set(currentProfile.user_id,currentProfile.full_name||"You");
@@ -3661,7 +3661,7 @@ async function openDataModule(moduleName, content) {
     const renderTimetableMatrix=()=>{
       if(!principal)return;
       const grid=document.getElementById("ttMatrixGrid");if(!grid)return;
-      const day=document.getElementById("ttMatrixDay")?.value||matrixDay;matrixDay=day;
+      const selectedDay=document.getElementById("ttMatrixDay")?.value||matrixDay;const day=selectedDay==="All Days"?"Monday":selectedDay;matrixDay=selectedDay;
       const periods=[...timetablePeriods].sort((a,b)=>a.number-b.number);
       if(!periods.length){grid.innerHTML='<p class="muted">Add at least one period to begin.</p>';return;}
       const existing=(cls,p)=>timetableRows.find(x=>x.class_id===cls.id&&x.day_of_week===day&&Number(x.period_number)===Number(p.number));
@@ -3880,7 +3880,7 @@ async function openDataModule(moduleName, content) {
         const numbers=new Set();for(const p of periods){if(!Number.isInteger(Number(p.number))||p.number<1||p.number>20||numbers.has(Number(p.number))){msg("ttMatrixMessage","Period number sahi aur unique rakhein.",true);return;}numbers.add(Number(p.number));}
         const payloads=[],deletions=[],conflicts=[];
         for(const day of dayOrder)for(const cls of classes)for(const p of periods){
-          const key=day+"|"+cls.id+"|"+p.number,draft=matrixDraft[key];
+          const draftDay=matrixDay==="All Days"?"Monday":day;const key=draftDay+"|"+cls.id+"|"+p.number,draft=matrixDraft[key];
           const old=timetableRows.find(x=>x.class_id===cls.id&&x.day_of_week===day&&Number(x.period_number)===Number(p.number));
           const teacherName=draft?draft.teacher:(old?.teacher_name||teacherNameMap.get(old?.teacher_user_id)||"");
           if(draft?.clear&&old){deletions.push(old);continue;}
@@ -3898,7 +3898,7 @@ async function openDataModule(moduleName, content) {
           let savedRows=[];
           if(payloads.length){const saved=await sb.from("timetable").upsert(payloads,{onConflict:"class_id,day_of_week,period_number"}).select("id,class_id,day_of_week,period_number,subject,teacher_user_id,teacher_name");if(saved.error)throw saved.error;savedRows=saved.data||[];}
           for(const row of savedRows){const old=timetableRows.find(x=>x.class_id===row.class_id&&x.day_of_week===row.day_of_week&&Number(x.period_number)===Number(row.period_number));if(old?.teacher_user_id&&old.teacher_user_id!==row.teacher_user_id)await notifyTeacher(old.teacher_user_id,"Your previous duty was reassigned: "+row.subject+" · "+row.day_of_week+".",null);if(row.teacher_user_id&&old?.teacher_user_id!==row.teacher_user_id)await notifyTeacher(row.teacher_user_id,"A timetable duty has been assigned to you: "+row.subject+" · "+row.day_of_week+".",row.id);}
-          Object.keys(matrixDraft).forEach(k=>delete matrixDraft[k]);msg("ttMatrixMessage","Poore saal ka weekly timetable save ho gaya. Ab daily absence alag section se manage karein.");await refreshList();
+          Object.keys(matrixDraft).forEach(k=>delete matrixDraft[k]);msg("ttMatrixMessage",matrixDay==="All Days"?"All Days ka same timetable Monday–Saturday ke liye save ho gaya. Kisi ek din ka difference karne ke liye Day dropdown se woh din chun kar edit karein.":"Selected day ka timetable save ho gaya.");await refreshList();
         }catch(e){msg("ttMatrixMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
       document.getElementById("cancelTimetableEdit").addEventListener("click",clearForm);
