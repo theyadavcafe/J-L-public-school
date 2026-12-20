@@ -3954,7 +3954,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Teachers"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10-digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Only selected teachers will have permission to publish school notices.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Select the teacher role for this class.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Only the Class In-charge can add student admissions to their assigned class. Other roles will have standard teacher permissions.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
+    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10-digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Reset Teacher Password</h3><p class="muted">Select a teacher and generate a new temporary password. The old password cannot be viewed.</p><label>Teacher</label><select id="resetTeacherSelect"><option value="">Select teacher</option></select><button type="button" id="resetTeacherPasswordButton">Generate New Password</button><p id="resetTeacherPasswordStatus"></p><div id="resetTeacherPasswordResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Only selected teachers will have permission to publish school notices.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Select the teacher role for this class.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Only the Class In-charge can add student admissions to their assigned class. Other roles will have standard teacher permissions.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
     const activeYear = await getActiveAcademicYear();
     if (!activeYear) throw new Error("No active academic session was found.");
     let tr,cr;
@@ -4002,6 +4002,25 @@ async function openDataModule(moduleName, content) {
         document.getElementById("newTeacherName").value="";
         document.getElementById("newTeacherPhone").value="";
       }catch(e){status.textContent="Create failed: "+getErrorMessage(e);}
+      finally{button.disabled=false;}
+    });
+    const resetTeacherSelect=document.getElementById("resetTeacherSelect");
+    resetTeacherSelect.innerHTML='<option value="">Select teacher</option>'+(tr.data||[]).filter(t=>t.is_active!==false).map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+' · '+safe(t.phone||"")+'</option>').join("");
+    if(!navigator.onLine)document.getElementById("resetTeacherPasswordButton").disabled=true;
+    document.getElementById("resetTeacherPasswordButton").addEventListener("click",async()=>{
+      const teacherId=resetTeacherSelect.value,button=document.getElementById("resetTeacherPasswordButton"),status=document.getElementById("resetTeacherPasswordStatus"),out=document.getElementById("resetTeacherPasswordResult");
+      if(!teacherId){status.textContent="Select a teacher first.";return;}
+      const teacher=(tr.data||[]).find(t=>t.user_id===teacherId);
+      if(!teacher||teacher.is_active===false){status.textContent="Only active teacher accounts can be reset.";return;}
+      if(!confirm("Generate a new password for "+teacher.full_name+"? Their current password will stop working."))return;
+      button.disabled=true;out.innerHTML="";status.textContent="Generating a secure new password...";
+      try{
+        const {data,error}=await sb.functions.invoke("reset-teacher-password",{body:{teacher_user_id:teacherId}});
+        if(error)throw error;if(!data?.success)throw new Error(data?.error||"Password reset failed.");
+        out.innerHTML='<div class="panel"><h3 class="success">New Teacher Password Ready</h3><p><b>Teacher:</b> '+safe(data.full_name)+'</p><p><b>Login Mobile:</b> '+safe(data.login_mobile||teacher.phone||"")+'</p><label>New Password — shown only now</label><input id="resetTeacherNewPassword" readonly value="'+safe(data.password)+'"><button type="button" id="copyResetTeacherPassword">Copy Password</button><p class="muted">Give this password securely to the teacher. It cannot be retrieved from the portal again. Ask the teacher to change it after signing in.</p></div>';
+        document.getElementById("copyResetTeacherPassword").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(data.password);status.textContent="Password copied. Share it securely."; }catch{status.textContent="Copy was blocked. Select and copy the password manually."; }});
+        status.textContent="Password reset successfully. Share the new password securely with the teacher.";
+      }catch(e){status.textContent="Password reset failed: "+getErrorMessage(e);}
       finally{button.disabled=false;}
     });
     function renderTeacherPermissions() {
