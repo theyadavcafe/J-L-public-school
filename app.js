@@ -3391,7 +3391,6 @@ async function openDataModule(moduleName, content) {
       const classes=classResult.data||[];students=studentResult.data||[];
       const classOptions='<option value="">Select class</option>'+classes.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||'')+'</option>').join("");
       const studentOptions='<option value="">Select student</option>'+students.map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · '+safe(st.admission_number||'')+'</option>').join("");
-      document.getElementById("feeScheduleClass").innerHTML=classOptions;
       document.getElementById("admissionScheduleClass").innerHTML=classOptions;
       async function loadAdmissionFeeSettings(){
         const {data,error}=await sb.from("class_admission_fee_schedules").select("id,amount,classes(class_name,section),academic_years(name)").order("created_at",{ascending:false});
