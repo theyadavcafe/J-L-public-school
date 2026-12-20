@@ -2331,7 +2331,6 @@ async function showCompleteStudentProfile(
           </p>
 
           ${hasRole("principal") ? `
-          ${hasRole("principal") ? `
             <div class="class-row" data-student-discount-editor style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
               <b>Discount</b>
               <label for="profileStudentDiscount">Value (₹)</label>
@@ -2339,7 +2338,6 @@ async function showCompleteStudentProfile(
               <button type="button" data-save-student-discount>Save</button>
               <span data-student-discount-message class="muted"></span>
             </div>
-          ` : ""}
             <div class="panel" data-student-fee-editor>
               <h4>Record Fee Payment</h4>
               <p class="muted">Previous outstanding dues will be adjusted first. Any extra amount will be saved as an advance balance and automatically applied to the next month's fee.</p>
