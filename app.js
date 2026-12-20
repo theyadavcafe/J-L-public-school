@@ -1993,7 +1993,7 @@ async function loadStudents() {
                 <td>
                   ${String(s.status).toLowerCase() === "active"
                     ? '<button type="button" class="secondary" data-mark-student-left="' + safe(s.id) + '">Mark as Left</button>'
-                    : '<span class="muted">No action</span>'}
+                    : (String(s.status).toLowerCase() === "left" ? '<button type="button" data-readmit-student="' + safe(s.id) + '">Re-Add Student</button>' : '<span class="muted">No action</span>')}
                 </td>
                 <td>
                   <input type="checkbox" class="family-student"
@@ -2010,6 +2010,9 @@ async function loadStudents() {
     if (hasRole("principal")) {
       list.querySelectorAll("[data-mark-student-left]").forEach(button => {
         button.addEventListener("click", () => markStudentLeft(button.dataset.markStudentLeft));
+      });
+      list.querySelectorAll("[data-readmit-student]").forEach(button => {
+        button.addEventListener("click", () => showReAdmitStudentPanel(button.dataset.readmitStudent));
       });
     }
 
@@ -2047,6 +2050,36 @@ async function markStudentLeft(studentId) {
   }
 }
 
+async function showReAdmitStudentPanel(studentId) {
+  if (!hasRole("principal") || !studentId) return;
+  const list = document.getElementById("studentList");
+  if (!list) return;
+  let panel = document.getElementById("studentReAdmitPanel");
+  if (panel) panel.remove();
+  panel = document.createElement("div"); panel.id = "studentReAdmitPanel"; panel.className = "panel"; panel.textContent = "Loading active session classes..."; list.prepend(panel);
+  try {
+    const pair = await Promise.all([sb.from("students").select("id,full_name,status").eq("id", studentId).single(), getActiveAcademicYear()]);
+    if (pair[0].error) throw pair[0].error;
+    if (String(pair[0].data.status).toLowerCase() !== "left") throw new Error("This student is not marked as School Left.");
+    if (!pair[1]) throw new Error("Create and activate the new academic session before re-admitting a student.");
+    const classes = await sb.from("classes").select("id,class_name,section").eq("academic_year_id", pair[1].id).eq("is_active", true).order("class_name");
+    if (classes.error) throw classes.error;
+    if (!classes.data?.length) throw new Error("Create classes for the active session before re-admitting a student.");
+    panel.innerHTML = "<h3>Re-Add Student: " + safe(pair[0].data.full_name) + "</h3><p class=muted>Old admission number, parent login, family link, fees, payments, attendance and results will be preserved.</p><label>Select current class / section</label><select id=reAdmitTargetClass>" + classes.data.map(c => "<option value=" + safe(c.id) + ">" + safe(c.class_name) + " " + safe(c.section || "") + "</option>").join("") + "</select><button type=button id=confirmReAdmitStudent>Re-Add to School</button> <button type=button id=cancelReAdmitStudent>Cancel</button><p id=reAdmitStudentMessage></p>";
+    panel.querySelector("#cancelReAdmitStudent").addEventListener("click", () => panel.remove());
+    panel.querySelector("#confirmReAdmitStudent").addEventListener("click", async event => {
+      const button = event.currentTarget; button.disabled = true;
+      const message = panel.querySelector("#reAdmitStudentMessage");
+      try {
+        const result = await sb.rpc("principal_reactivate_student", { p_student_id: studentId, p_target_class_id: panel.querySelector("#reAdmitTargetClass").value });
+        if (result.error) throw result.error;
+        if (!result.data?.success) throw new Error("The student could not be re-admitted.");
+        message.textContent = "Student re-admitted successfully. Previous records and parent access are preserved.";
+        await loadStudents(); await loadProfileStudents();
+      } catch (error) { message.textContent = getErrorMessage(error); button.disabled = false; }
+    });
+  } catch (error) { panel.textContent = getErrorMessage(error); }
+}
 // COMPLETE STUDENT PROFILE
 
 async function showCompleteStudentProfile(
