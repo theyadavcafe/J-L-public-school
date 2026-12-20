@@ -4759,20 +4759,22 @@ async function exportSchoolBackup() {
       dataByTable[table] = all;
       recordCounts[table] = all.length;
 
+      // Raw table tabs deliberately keep the original database column names and every stored value.
+      // Arrays / JSON objects are represented as JSON text because XLSX cells cannot store nested objects.
       const keys = all.length ? Object.keys(all[0]) : ["info"];
-      const orderedKeys = [...keys.filter(k=>!isTechnicalKey(k)), ...keys.filter(isTechnicalKey)];
-      const readableRows = all.length
-        ? all.map(row => Object.fromEntries(orderedKeys.map(key => [
-            humanHeader(key),
-            Array.isArray(row[key]) ? row[key].join(", ") :
-              row[key] && typeof row[key] === "object" ? JSON.stringify(row[key]) : row[key]
+      const rawRows = all.length
+        ? all.map(row => Object.fromEntries(keys.map(key => [
+            key,
+            Array.isArray(row[key]) || (row[key] && typeof row[key] === "object")
+              ? JSON.stringify(row[key])
+              : row[key]
           ])))
-        : [{ "Information": "No records are currently saved in this sheet." }];
-      const sheet = XLSX.utils.json_to_sheet(readableRows);
-      sheet["!cols"] = orderedKeys.map(key => ({ wch: Math.min(36, Math.max(14, humanHeader(key).length + 3)) }));
-      if (readableRows.length && orderedKeys.length) {
+        : [{ "info": "No records are currently saved in this table." }];
+      const sheet = XLSX.utils.json_to_sheet(rawRows);
+      sheet["!cols"] = keys.map(key => ({ wch: Math.min(36, Math.max(14, key.length + 3)) }));
+      if (rawRows.length && keys.length) {
         sheet["!autofilter"] = { ref: XLSX.utils.encode_range({
-          s:{r:0,c:0}, e:{r:readableRows.length-1,c:Math.max(0,orderedKeys.length-1)}
+          s:{r:0,c:0}, e:{r:rawRows.length-1,c:Math.max(0,keys.length-1)}
         }) };
       }
       XLSX.utils.book_append_sheet(workbook, sheet, sheetNames[table] || table);
