@@ -4677,16 +4677,78 @@ async function exportSchoolBackup() {
     renderPendingSchoolBackupConfirmation();
     return;
   }
-  if (!confirm("Download a full school backup in Excel format? It includes student and parent details, family links, attendance, homework, fees, receipts, results, timetable, notices, and session records. Keep the file secure.")) return;
+  if (!confirm("Download a readable full school Excel backup? It includes student and parent details, family links, attendance, homework, fees, receipts, results, timetable, notices, and session records. Keep the file secure.")) return;
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
   const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","timetable_settings","timetable_notifications","timetable_substitutions","teacher_absences","notices","activity_logs","school_backup_logs"];
+  const sheetNames = {
+    academic_years:"Academic Sessions", classes:"Classes", students:"Students",
+    student_enrollments:"Student Enrolments", profiles:"Staff Profiles", parents:"Parents",
+    parent_students:"Parent Child Links", teacher_assignments:"Teacher Class Duties",
+    attendance:"Attendance", homework:"Homework", class_fee_schedules:"Monthly Fee Setup",
+    class_admission_fee_schedules:"Admission Fee Setup", student_admission_fee_overrides:"Student Fee Overrides",
+    fee_records:"Fee Due Records", fee_payments:"Fee Payments", fee_receipts:"Fee Receipts",
+    student_fee_credits:"Advance Fee Credit", results:"Exam Results", timetable:"Timetable",
+    timetable_settings:"Timetable Settings", timetable_notifications:"Timetable Alerts",
+    timetable_substitutions:"Substitute Duties", teacher_absences:"Teacher Absences",
+    notices:"School Notices", activity_logs:"Activity History", school_backup_logs:"Backup History"
+  };
+  const fieldNames = {
+    id:"Technical Record ID (keep unchanged)", user_id:"Login Account ID (technical)",
+    student_id:"Student Link ID (technical)", parent_id:"Parent Link ID (technical)",
+    class_id:"Class Link ID (technical)", academic_year_id:"Session Link ID (technical)",
+    teacher_user_id:"Teacher Account ID (technical)", recipient_user_id:"Recipient Account ID (technical)",
+    created_by:"Created By Account ID (technical)", uploaded_by:"Uploaded By Account ID (technical)",
+    published_by:"Published By Account ID (technical)", marked_by:"Marked By Account ID (technical)",
+    recorded_by:"Recorded By Account ID (technical)", assigned_by:"Assigned By Account ID (technical)",
+    updated_by:"Updated By Account ID (technical)", fee_record_id:"Fee Record Link ID (technical)",
+    fee_schedule_id:"Fee Schedule Link ID (technical)", receipt_id:"Receipt Link ID (technical)",
+    timetable_id:"Timetable Link ID (technical)", absent_teacher_user_id:"Absent Teacher Account ID (technical)",
+    substitute_teacher_user_id:"Substitute Teacher Account ID (technical)",
+    substitute_for_teacher_user_id:"Teacher Being Replaced Account ID (technical)",
+    full_name:"Full Name", name:"Name", role:"Role", phone:"Mobile Number",
+    admission_number:"Admission Number", date_of_birth:"Date of Birth", admission_date:"Admission Date",
+    father_name:"Father Name", father_phone:"Father Mobile", mother_name:"Mother Name",
+    mother_phone:"Mother Mobile", guardian_name:"Guardian Name", guardian_relation:"Guardian Relation",
+    guardian_phone:"Guardian Mobile", emergency_contact_name:"Emergency Contact Name",
+    emergency_contact_phone:"Emergency Contact Mobile", address:"Home Address", roll_number:"Roll Number",
+    class_name:"Class Name", section:"Section", is_active:"Active", status:"Status",
+    enrollment_status:"Enrolment Status", start_date:"Session Start Date", end_date:"Session End Date",
+    created_at:"Created On", updated_at:"Last Updated", attendance_date:"Attendance Date",
+    amount:"Amount (₹)", amount_paid:"Amount Paid (₹)", amount_received:"Amount Received (₹)",
+    amount_applied:"Amount Applied (₹)", amount_credited:"Advance Credit (₹)",
+    original_amount:"Original Amount (₹)", remaining_amount:"Remaining Credit (₹)",
+    monthly_amount:"Monthly Fee (₹)", gross_amount:"Gross Amount (₹)", discount_amount:"Discount Amount (₹)",
+    fee_title:"Fee Name", fee_type:"Fee Type", fee_month:"Fee Month", due_date:"Due Date",
+    payment_date:"Payment Date", payment_method:"Payment Method", receipt_number:"Receipt Number",
+    exam_name:"Exam Name", subject:"Subject", marks_obtained:"Marks Obtained", max_marks:"Maximum Marks",
+    title:"Title", message:"Message", description:"Description", target_audience:"Notice Audience",
+    target_class_ids:"Target Class IDs (technical)", attachment_url:"Attachment Link",
+    day_of_week:"Day", period_number:"Period Number", period_type:"Period Type",
+    start_time:"Start Time", end_time:"End Time", teacher_name:"Teacher Name", duty_note:"Duty Note",
+    absence_date:"Absence Date", substitution_date:"Substitution Date", is_class_incharge:"Class In-Charge",
+    assignment_type:"Teacher Duty Type", relation:"Parent Relation", can_publish_notices:"Can Publish Notices",
+    is_read:"Read", effective_month:"Fee Effective Month", reason:"Reason", periods:"Period Configuration",
+    file_name:"Backup File Name", target_class_ids:"Target Classes (technical)"
+  };
+  const humanHeader = key => fieldNames[key] || key.replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const technicalKeys = key => key === "id" || /_id$/.test(key) || key === "target_class_ids";
   try {
-    const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name").order("start_date", { ascending: false });
+    const { data: backupYears, error: yearsError } = await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date", { ascending: false });
     if (yearsError) throw yearsError;
     if (!backupYears?.length) throw new Error("No academic sessions were found.");
     const recordCounts = {};
     const workbook = XLSX.utils.book_new();
+    const guideRows = [
+      ["J L PUBLIC SCHOOL — FULL YEARLY BACKUP", ""],
+      ["Created On", new Date().toLocaleString()],
+      ["School Year(s) Included", backupYears.map(y=>y.name).join(", ")],
+      ["How to use this file", "Open the sheet tabs at the bottom. Each tab has readable column names. Do not edit or delete this original backup."],
+      ["Technical IDs", "Columns marked '(technical)' are internal links used by the portal. Keep them unchanged if this file is ever used for data restoration."],
+      ["Privacy", "This workbook contains confidential student, parent, staff, fee and academic information. Store it securely and share only with authorised people."],
+      ["", ""],
+      ["SHEET / विषय", "WHAT IT CONTAINS / इसमें क्या है"]
+    ];
     for (const table of tables) {
       let all = [], start = 0, pageSize = 1000;
       while (true) {
@@ -4698,20 +4760,34 @@ async function exportSchoolBackup() {
         start += pageSize;
       }
       recordCounts[table] = all.length;
-      const sheet = XLSX.utils.json_to_sheet(all.length ? all : [{ info: "No records" }]);
-      XLSX.utils.book_append_sheet(workbook, sheet, table.slice(0,31));
+      const keys = all.length ? Object.keys(all[0]) : ["info"];
+      const orderedKeys = [...keys.filter(k=>!technicalKeys(k)), ...keys.filter(technicalKeys)];
+      const readableRows = all.length
+        ? all.map(row => Object.fromEntries(orderedKeys.map(key => [humanHeader(key), Array.isArray(row[key]) ? row[key].join(", ") : row[key] && typeof row[key] === "object" ? JSON.stringify(row[key]) : row[key]])))
+        : [{ "जानकारी": "इस शीट में कोई रिकॉर्ड उपलब्ध नहीं है" }];
+      const sheet = XLSX.utils.json_to_sheet(readableRows);
+      sheet["!cols"] = orderedKeys.map(key => ({ wch: Math.min(34, Math.max(14, humanHeader(key).length + 3)) }));
+      if (readableRows.length && orderedKeys.length) sheet["!autofilter"] = { ref: XLSX.utils.encode_range({s:{r:0,c:0},e:{r:readableRows.length,c:Math.max(0,orderedKeys.length-1)}}) };
+      XLSX.utils.book_append_sheet(workbook, sheet, sheetNames[table] || table);
+      guideRows.push([sheetNames[table] || table, all.length + " records"]);
     }
-    const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     const summaryRows = [
-      { Item: "Backup File", Value: fileName },
-      { Item: "Created At (UTC)", Value: new Date().toISOString() },
-      { Item: "Academic Sessions", Value: backupYears.map(y=>y.name).join(", ") },
-      { Item: "Tables Included", Value: tables.length },
-      { Item: "Excluded Tables", Value: "push_subscriptions (device-specific push endpoints)" },
-      { Item: "Record Counts", Value: "" },
-      ...tables.map(table=>({ Item: table, Value: recordCounts[table] }))
+      ["Backup File", "JL_Public_School_Full_Backup"],
+      ["Created At", new Date().toLocaleString()],
+      ["Academic Sessions", backupYears.map(y=>y.name).join(", ")],
+      ["Data Sheets", tables.length],
+      ["Excluded", "Device-specific push notification subscriptions"],
+      ["", ""],
+      ["Sheet Name", "Records"]
     ];
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(summaryRows), "Backup Summary");
+    for (const table of tables) summaryRows.push([sheetNames[table] || table, recordCounts[table]]);
+    const guide = XLSX.utils.aoa_to_sheet(guideRows);
+    guide["!cols"] = [{wch:34},{wch:100}];
+    XLSX.utils.book_append_sheet(workbook, guide, "START HERE", true);
+    const summary = XLSX.utils.aoa_to_sheet(summaryRows);
+    summary["!cols"] = [{wch:34},{wch:70}];
+    XLSX.utils.book_append_sheet(workbook, summary, "Backup Summary", true);
+    const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     XLSX.writeFile(workbook, fileName);
     window.__jlpsPendingSchoolBackup={fileName,backupYears,recordCounts};
     renderPendingSchoolBackupConfirmation();
