@@ -1417,8 +1417,8 @@ async function openStudents(content) {
           <input id="studentName" required>
 
           <label>Class Roll Number *</label>
-          <input id="studentRollNumber" type="number" min="1" step="1" required placeholder="1, 2, 3...">
-          <small class="muted">Each student in this class must have a unique roll number.</small>
+          <input id="studentRollNumber" type="number" min="1" step="1" required ${isPrincipal ? "readonly" : ""} placeholder="${isPrincipal ? "Select class to auto-assign" : "1, 2, 3..."}">
+          <small id="studentRollHint" class="muted">${isPrincipal ? "Class select karte hi next roll number automatically fill hoga." : "Each student in this class must have a unique roll number."}</small>
 
           <div class="form-grid">
             <div>
@@ -1440,7 +1440,7 @@ async function openStudents(content) {
           <input id="studentAdmissionDate" type="date">
 
           <label>Class / Section</label>
-          <select id="studentClass" ${canTeacherAdd ? "required" : ""}>
+          <select id="studentClass" required>
             <option value="">Select Class</option>
           </select>
           ${isPrincipal ? `
@@ -1496,6 +1496,7 @@ async function openStudents(content) {
   if (canAddStudent) {
     if (isPrincipal) {
       await loadAdmissionClasses();
+      document.getElementById("studentClass")?.addEventListener("change", event => updateNextAdmissionRollNumber(event.target.value));
       document.getElementById("studentForm")?.addEventListener("submit", saveStudent);
     } else {
       const classSelect = document.getElementById("studentClass");
@@ -1765,6 +1766,35 @@ async function loadProfileStudents() {
 
 // SAVE NEW STUDENT
 
+async function updateNextAdmissionRollNumber(classId) {
+  const input = document.getElementById("studentRollNumber");
+  const hint = document.getElementById("studentRollHint");
+  if (!input) return;
+  input.value = "";
+  if (!classId) {
+    if (hint) hint.textContent = "Select a class to automatically assign the next roll number.";
+    return;
+  }
+  input.disabled = true;
+  if (hint) hint.textContent = "Finding the next available roll number…";
+  try {
+    const { data, error } = await sb.from("students")
+      .select("roll_number")
+      .eq("class_id", classId)
+      .not("roll_number", "is", null)
+      .order("roll_number", { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    const next = Number(data?.[0]?.roll_number || 0) + 1;
+    input.value = String(next);
+    if (hint) hint.textContent = "Next roll number for this class: " + next + ". It will be checked again when saving.";
+  } catch (error) {
+    if (hint) hint.textContent = "Roll number could not be loaded: " + getErrorMessage(error);
+  } finally {
+    input.disabled = false;
+  }
+}
+
 async function saveStudent(event) {
   event.preventDefault();
 
@@ -1775,7 +1805,7 @@ async function saveStudent(event) {
   const payload = {
     admission_number: document.getElementById("admissionNumber").value.trim(),
     full_name: document.getElementById("studentName").value.trim(),
-    roll_number: document.getElementById("studentRollNumber").value.trim(),
+    roll_number: Number(document.getElementById("studentRollNumber").value),
     date_of_birth: document.getElementById("studentDob").value || null,
     gender: document.getElementById("studentGender").value || null,
     admission_date: document.getElementById("studentAdmissionDate").value || null,
@@ -1797,8 +1827,8 @@ async function saveStudent(event) {
     status: "active"
   };
 
-  if (!payload.admission_number || !payload.full_name || !Number.isInteger(payload.roll_number) || payload.roll_number < 1) {
-    message.textContent = "Admission number, student name, and a valid positive class roll number are required.";
+  if (!payload.admission_number || !payload.full_name || !payload.class_id || !Number.isInteger(payload.roll_number) || payload.roll_number < 1) {
+    message.textContent = "Admission number, student name, class, and a valid positive class roll number are required.";
     return;
   }
 
@@ -1812,8 +1842,21 @@ async function saveStudent(event) {
   message.textContent = "Saving student...";
 
   try {
-    const { data: created, error } = await sb.from("students").insert(payload).select("id").single();
-    if (error) throw error;
+    // Recalculate immediately before insert so the class sequence stays current.
+    let created = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: latestRolls, error: rollError } = await sb.from("students")
+        .select("roll_number").eq("class_id", payload.class_id)
+        .not("roll_number", "is", null)
+        .order("roll_number", { ascending: false }).limit(1);
+      if (rollError) throw rollError;
+      payload.roll_number = Number(latestRolls?.[0]?.roll_number || 0) + 1;
+      document.getElementById("studentRollNumber").value = String(payload.roll_number);
+      const insertResult = await sb.from("students").insert(payload).select("id").single();
+      if (!insertResult.error) { created = insertResult.data; break; }
+      if (insertResult.error.code !== "23505" || attempt === 2) throw insertResult.error;
+    }
+    if (!created?.id) throw new Error("Student could not be saved. Please try again.");
     let admissionFeeNote = "";
     const overrideRaw = document.getElementById("studentAdmissionFeeOverride")?.value;
     try {
@@ -1837,8 +1880,11 @@ async function saveStudent(event) {
     } catch (feeSetupError) {
       admissionFeeNote = " Student saved, but there was a problem configuring the admission fee: " + getErrorMessage(feeSetupError);
     }
-    message.textContent = "Student admission saved successfully!" + admissionFeeNote;
+    message.textContent = "Student admission saved successfully! Roll No. " + payload.roll_number + "." + admissionFeeNote;
+    const keepClassId = payload.class_id;
     document.getElementById("studentForm").reset();
+    document.getElementById("studentClass").value = keepClassId;
+    await updateNextAdmissionRollNumber(keepClassId);
 
     await loadStudents();
     await loadProfileStudents();
