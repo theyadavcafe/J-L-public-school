@@ -2091,13 +2091,13 @@ async function showCompleteStudentProfile(
       homeworkResult,
       resultResult,
       receiptResult,
-      enrollmentResult
+      discountResult
     ] = await Promise.all([
       sb.from("attendance")
         .select("attendance_date,status")
         .eq("student_id", studentId)
         .order("attendance_date", { ascending: false })
-        .limit(500),
+        .range(0, 999),
 
       sb.from("fee_records")
         .select("id,fee_title,fee_type,amount,gross_amount,discount_amount,due_date,fee_month,academic_year_id,created_at")
@@ -2124,10 +2124,10 @@ async function showCompleteStudentProfile(
         .order("payment_date", { ascending: false }),
 
       hasRole("principal")
-        ? sb.from("student_enrollments")
-            .select("academic_year_id,enrollment_status,created_at,academic_years(name),classes(class_name,section)")
+        ? sb.from("student_fee_discounts")
+            .select("id,academic_year_id,discount_type,discount_value,effective_month,end_month")
             .eq("student_id", studentId)
-            .order("created_at", { ascending: false })
+            .order("effective_month", { ascending: false })
         : Promise.resolve({ data: [], error: null })
     ]);
 
@@ -2136,10 +2136,20 @@ async function showCompleteStudentProfile(
     if (homeworkResult.error) throw homeworkResult.error;
     if (resultResult.error) throw resultResult.error;
     if (receiptResult.error) throw receiptResult.error;
-    if (enrollmentResult.error) throw enrollmentResult.error;
+    if (discountResult.error) throw discountResult.error;
 
     const attendance = attendanceResult.data || [];
-    const enrollments = enrollmentResult.data || [];
+    let attendanceOffset = attendance.length;
+    while (attendance.length === 1000) {
+      const nextAttendance = await sb.from("attendance").select("attendance_date,status").eq("student_id", studentId).order("attendance_date", { ascending: false }).range(attendanceOffset, attendanceOffset + 999);
+      if (nextAttendance.error) throw nextAttendance.error;
+      attendance.push(...(nextAttendance.data || []));
+      if ((nextAttendance.data || []).length < 1000) break;
+      attendanceOffset += 1000;
+    }
+    const discountRows = discountResult.data || [];
+    const activeStudentYear = hasRole("principal") ? await getActiveAcademicYear() : null;
+    const currentStudentDiscount = discountRows.find(item => item.academic_year_id === activeStudentYear?.id) || null;
     const fees = feeResult.data || [];
     const homework = homeworkResult.data || [];
     const results = resultResult.data || [];
