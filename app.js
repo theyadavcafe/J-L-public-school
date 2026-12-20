@@ -2271,21 +2271,7 @@ async function showCompleteStudentProfile(
 
           ${attendanceNote}
 
-          ${attendance.length ? `
-            <div class="profile-table-wrap">
-              <table>
-                <thead><tr><th>Date</th><th>Status</th></tr></thead>
-                <tbody>
-                  ${attendance.map(item => `
-                    <tr>
-                      <td>${formatDate(item.attendance_date)}</td>
-                      <td>${displayValue(item.status)}</td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
-            </div>
-          ` : "<p class='muted'>Attendance records are not available yet.</p>"}
+          <div data-attendance-months></div>
         </div>
 
         <div class="profile-section">
@@ -2454,6 +2440,22 @@ async function showCompleteStudentProfile(
         await showCompleteStudentProfile(studentId, targetId);
       } catch (error) { message.textContent = getErrorMessage(error); }
     });
+
+    const attendanceMonthHost = target.querySelector("[data-attendance-months]");
+    if (attendanceMonthHost) {
+      const monthGroups = new Map();
+      attendance.forEach(item => {
+        const key = String(item.attendance_date || "").slice(0, 7);
+        if (!key) return;
+        if (!monthGroups.has(key)) monthGroups.set(key, []);
+        monthGroups.get(key).push(item);
+      });
+      attendanceMonthHost.innerHTML = [...monthGroups.entries()].sort((a,b) => b[0].localeCompare(a[0])).map(([month, rows], index) => {
+        const label = new Date(month + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+        const rowsHtml = rows.map(item => "<tr><td>" + safe(formatDate(item.attendance_date)) + "</td><td>" + safe(displayValue(item.status)) + "</td></tr>").join("");
+        return "<details class=class-row " + (index === 0 ? "open" : "") + "><summary><b>" + safe(label) + "</b> · " + rows.length + " entries</summary><div class=profile-table-wrap><table><thead><tr><th>Date</th><th>Status</th></tr></thead><tbody>" + rowsHtml + "</tbody></table></div></details>";
+      }).join("") || "<p class=muted>Attendance records are not available yet.</p>";
+    }
 
     const feeEditor = target.querySelector("[data-student-fee-editor]");
     feeEditor?.querySelector("[data-add-student-payment]")?.addEventListener("click", async () => {
