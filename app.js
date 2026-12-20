@@ -512,7 +512,6 @@ const modules = [
   { name: "Teachers", icon: "👩‍🏫", roles: ["principal"] },
   { name: "Classes", icon: "🏫", roles: ["principal"] },
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
-  { name: "Homework Cleanup", icon: "🧹", roles: ["principal", "teacher"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher"] },
   { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
@@ -3316,7 +3315,14 @@ async function openDataModule(moduleName, content) {
         if(!grouped.has(key))grouped.set(key,{batch_id:item.batch_id,created_at:item.created_at,due_date:item.due_date,class_id:item.class_id,classes:item.classes,items:[]});
         grouped.get(key).items.push(item);
       });
-      const batches=[...grouped.values()];
+      const batchList=[...grouped.values()].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+      const batchCounts=new Map();
+      const batches=batchList.filter(batch=>{
+        const count=batchCounts.get(batch.class_id)||0;
+        if(count>=5)return false;
+        batchCounts.set(batch.class_id,count+1);
+        return true;
+      });
       document.getElementById("hwList").innerHTML=batches.map(batch=>
         '<article class="homework-batch-card"><div class="homework-batch-heading"><b>'+safe((batch.classes?.class_name||"Class")+" "+(batch.classes?.section||""))+'</b><small>'+safe(formatDate(batch.created_at))+'</small></div>'+
         '<p class="muted">Due: '+safe(formatDate(batch.due_date))+'</p>'+
