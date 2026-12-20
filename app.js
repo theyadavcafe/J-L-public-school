@@ -3415,9 +3415,17 @@ async function openDataModule(moduleName, content) {
           sb.from("student_fee_discounts").select("id,discount_type,discount_value,effective_month,end_month,reason,students(full_name)").order("effective_month",{ascending:false})
         ]);
         if(schedules.error)throw schedules.error;if(discounts.error)throw discounts.error;
-        document.getElementById("feeScheduleList").innerHTML='<h4>Saved Class Rates</h4>'+(schedules.data||[]).map(x=>'<p class="class-row"><b>'+safe(x.classes?.class_name||'Class')+' '+safe(x.classes?.section||'')+'</b> · '+formatAmount(x.monthly_amount)+' / month · From '+safe(formatDate(x.effective_month))+'</p>').join("")||'<p class="muted">The class fee has not been configured yet.</p>';
+        document.getElementById("feeScheduleList").innerHTML='<h4>Saved Class Rates</h4>'+(schedules.data||[]).map(x=>'<p class="class-row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><b>'+safe(x.classes?.class_name||'Class')+' '+safe(x.classes?.section||'')+'</b> · '+formatAmount(x.monthly_amount)+' / month · From '+safe(formatDate(x.effective_month))+'</span><button type="button" class="secondary" data-delete-class-fee="'+safe(x.id)+'" style="padding:6px 12px">Delete</button></p>').join("")||'<p class="muted">The class fee has not been configured yet.</p>';
         document.getElementById("discountList").innerHTML='<h4>Saved Discounts</h4>'+(discounts.data||[]).map(x=>'<p class="class-row"><b>'+safe(x.students?.full_name||'Student')+'</b> · '+safe(x.discount_type==='percent'?x.discount_value+'%':formatAmount(x.discount_value))+' · From '+safe(formatDate(x.effective_month))+(x.end_month?' · Until '+safe(formatDate(x.end_month)):' · Ongoing')+(x.reason?' · '+safe(x.reason):'')+'</p>').join("")||'<p class="muted">No discounts found.</p>';
       }
+      document.getElementById("feeScheduleList").addEventListener("click",async(event)=>{
+        const button=event.target.closest("[data-delete-class-fee]");if(!button)return;
+        const scheduleId=button.getAttribute("data-delete-class-fee");
+        if(!confirm("Delete this saved class fee rate? Already generated student fees and payment receipts will remain unchanged."))return;
+        button.disabled=true;
+        try{const {error}=await sb.rpc("principal_delete_class_fee_schedule",{p_schedule_id:scheduleId});if(error)throw error;msg("feeScheduleMessage","Saved class fee rate deleted. Existing student fee records and receipts were kept.");await loadFeeSettings();}
+        catch(e){msg("feeScheduleMessage",getErrorMessage(e),true);button.disabled=false;}
+      });
       document.getElementById("saveFeeSchedule").addEventListener("click",async()=>{
         const class_id=document.getElementById("feeScheduleClass").value,monthly_amount=Number(document.getElementById("feeScheduleAmount").value),month=document.getElementById("feeScheduleMonth").value;
         const cls=classes.find(x=>x.id===class_id);
