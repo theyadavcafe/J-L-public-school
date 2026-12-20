@@ -3402,15 +3402,10 @@ async function openDataModule(moduleName, content) {
         for(const entry of entries){const amount=Number(entry.input.value);if(!Number.isFinite(amount)||amount<0){msg("feeScheduleMessage","Enter a valid non-negative fee for every filled class.",true);return;}}
         button.disabled=true;
         try{
-          const user=(await sb.auth.getUser()).data.user;
-          for(const entry of entries){
-            const year=await sb.from("academic_years").select("start_date").eq("id",entry.cls.academic_year_id).single();
-            if(year.error)throw year.error;
-            const startMonth=(year.data?.start_date||today).slice(0,7)+"-01";
-            const {error}=await sb.from("class_fee_schedules").upsert({class_id:entry.cls.id,academic_year_id:entry.cls.academic_year_id,monthly_amount:Number(entry.input.value),effective_month:startMonth,created_by:user?.id},{onConflict:"class_id,academic_year_id"});
-            if(error)throw error;
-          }
-          msg("feeScheduleMessage","All entered class monthly rates have been saved for this academic session. These rates will be reused for every selected month.");
+          const payload=entries.map(entry=>({class_id:entry.cls.id,monthly_amount:Number(entry.input.value)}));
+          const {data,error}=await sb.rpc("principal_save_class_fee_schedules",{p_schedules:payload});
+          if(error)throw error;
+          msg("feeScheduleMessage",(data?.saved_count||0)+" class monthly rates saved together for this academic session. Earlier generated fee records remain unchanged.");
           await loadFeeSettings();
         }catch(e){msg("feeScheduleMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
