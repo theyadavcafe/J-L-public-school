@@ -1134,3 +1134,64 @@ footer {
   .portal-module-content #noticeClassChoices {grid-template-columns:1fr;}
   .portal-module-content label.checkbox-row:has(#noticeSelectAll) {width:100%;}
 }
+
+/* Notice class picker: explicit input/label layout, isolated from global form rules */
+.portal-module-content .notice-select-all-row,
+.portal-module-content .notice-class-option {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:10px !important;
+  width:100% !important;
+  min-height:44px;
+  margin:0 !important;
+  padding:10px 12px !important;
+  border:1px solid #d7e2ef;
+  border-radius:9px;
+  background:#fff;
+  box-sizing:border-box;
+}
+.portal-module-content .notice-select-all-row {
+  width:max-content !important;
+  min-width:210px;
+  margin:10px 0 14px !important;
+  background:#edf4ff;
+}
+.portal-module-content .notice-select-all-row input.notice-class-choice,
+.portal-module-content .notice-select-all-row input#noticeSelectAll,
+.portal-module-content .notice-class-option input.notice-class-choice {
+  display:inline-block !important;
+  appearance:auto !important;
+  -webkit-appearance:checkbox !important;
+  flex:0 0 18px !important;
+  width:18px !important;
+  height:18px !important;
+  min-width:18px !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+.portal-module-content .notice-select-all-row label,
+.portal-module-content .notice-class-option label {
+  display:inline-block !important;
+  flex:1 1 auto;
+  margin:0 !important;
+  padding:0 !important;
+  color:#263b53;
+  font-size:14px;
+  font-weight:600;
+  cursor:pointer;
+}
+.portal-module-content #noticeClassChoices.notice-class-list {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:9px;
+  margin:8px 0 16px;
+}
+.portal-module-content .notice-class-option:has(input:checked) {
+  background:#eff6ff;
+  border-color:#75a6d8;
+}
+@media(max-width:600px) {
+ .portal-module-content .notice-select-all-row {width:100% !important;}
+ .portal-module-content #noticeClassChoices.notice-class-list {grid-template-columns:1fr;}
+}
