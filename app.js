@@ -511,7 +511,6 @@ const modules = [
   { name: "Students", icon: "🎓", roles: ["principal", "teacher"] },
   { name: "Teachers", icon: "👩‍🏫", roles: ["principal"] },
   { name: "Classes", icon: "🏫", roles: ["principal"] },
-  { name: "Attendance", icon: "📋", roles: ["principal", "teacher", "parent"] },
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
   { name: "Homework Cleanup", icon: "🧹", roles: ["principal", "teacher"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
@@ -3368,7 +3367,7 @@ async function openDataModule(moduleName, content) {
       async function loadFeeSettings(){
         const {data:schedules,error}=await sb.from("class_fee_schedules").select("id,class_id,academic_year_id,monthly_amount,effective_month,classes(class_name,section),academic_years(name)").order("effective_month",{ascending:false});
         if(error)throw error;
-        const scheduleRows=schedules.data||[];
+        const scheduleRows=schedules||[];
         const savedByClass=new Map();
         scheduleRows.forEach(x=>{if(!savedByClass.has(x.class_id))savedByClass.set(x.class_id,x);});
         document.getElementById("feeScheduleList").innerHTML='<h4>Monthly Fee by Class — '+safe((await getActiveAcademicYear())?.name||'Active Session')+'</h4><div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Class</th><th>Monthly Fee (₹)</th><th>Current Saved Rate</th></tr></thead><tbody>'+classes.map(cls=>{const saved=savedByClass.get(cls.id);return '<tr><td><b>'+safe(cls.class_name)+' '+safe(cls.section||'')+'</b></td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-class-fee-amount="'+safe(cls.id)+'" value="'+(saved?safe(saved.monthly_amount):'')+'" placeholder="Enter amount" style="max-width:150px"></td><td>'+(saved?formatAmount(saved.monthly_amount)+' / month':'<span class="muted">Not set</span>')+'</td></tr>';}).join('')+'</tbody></table></div>';
