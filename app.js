@@ -3614,7 +3614,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("ttList").insertAdjacentHTML("beforebegin",
         '<section class="tt-matrix-panel"><div class="homework-batch-heading"><div><h3>Annual Master Timetable</h3><p class="muted">Set the weekly timetable once for the academic year. Later, update only teacher absences below.</p></div><span class="badge">Principal only</span></div>'+
         '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save Entire Timetable</button></div>'+
-        '<div id="ttMatrixGrid" class="tt-matrix-scroll"><p class="muted">Loading timetable editor…</p></div><p id="ttMatrixMessage" role="status"></p></section><section class="tt-matrix-panel" id="ttAbsencePanel"><div class="homework-batch-heading"><div><h3>Absent Teachers — Daily Update</h3><p class="muted">Add an absence by date here. The annual master timetable stays unchanged.</p></div></div><div class="tt-absence-form"><label>Date <input type="date" id="ttAbsenceDate"></label><label>Absent Teacher <select id="ttAbsenceTeacher"><option value="">Select teacher</option>'+teachers.map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join('')+'</select></label><label>Note (optional) <input id="ttAbsenceNote" placeholder="Reason / note"></label><button type="button" id="ttAddAbsence">Add Absence</button></div><div id="ttAbsenceList">Loading absences…</div><p id="ttAbsenceMessage" role="status"></p></section>');
+        '<div id="ttMatrixGrid" class="tt-matrix-scroll"><p class="muted">Loading timetable editor…</p></div><p id="ttMatrixMessage" role="status"></p></section><section class="tt-matrix-panel" id="ttAbsencePanel"><div class="homework-batch-heading"><div><h3>Absent Teachers — Daily Update</h3><p class="muted">Add an absence by date here. The annual master timetable stays unchanged.</p></div></div><div class="tt-absence-form"><label>Date <input type="date" id="ttAbsenceDate"></label><label>Absent Teacher <select id="ttAbsenceTeacher"><option value="">Select teacher</option>'+teachers.map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join('')+'</select></label><label>Note (optional) <input id="ttAbsenceNote" placeholder="Reason / note"></label><button type="button" id="ttAddAbsence">Add Absence</button></div><div id="ttAbsenceList">Loading absences…</div><h3>Substitute Duty Planner</h3><p class="muted">Select the absent teacher and date. The planner will show their periods and teachers free in each period. Substitutions apply only to that date; the weekly master timetable remains unchanged.</p><div id="ttSubstitutionPlanner">Select an absence to plan substitute duties.</div><p id="ttAbsenceMessage" role="status"></p></section>');
     }
     const teacherNameMap=new Map(teachers.map(t=>[t.user_id,t.full_name]));if(!principal&&currentProfile?.user_id)teacherNameMap.set(currentProfile.user_id,currentProfile.full_name||"You");
     const notifyTeacher=async(userId,message,rowId)=>{
@@ -3649,19 +3649,27 @@ async function openDataModule(moduleName, content) {
       if(!periods.length){grid.innerHTML='<p class="muted">Add at least one period to begin.</p>';return;}
       const existing=(cls,p)=>timetableRows.find(x=>x.class_id===cls.id&&x.day_of_week===day&&Number(x.period_number)===Number(p.number));
       const teacherOptions=teachers.map(t=>'<option value="'+safe(t.full_name)+'"></option>').join("");
-      const header='<tr><th class="tt-matrix-class-head">Class / Section</th>'+periods.map(p=>'<th><div class="tt-period-config"><b>Period '+safe(p.number)+'</b><button type="button" data-remove-period="'+p.number+'" '+(timetableRows.some(x=>Number(x.period_number)===Number(p.number))?'disabled title="Remove old duties first"':'')+'>Remove</button></div></th>').join("")+'</tr>';
-      const body=classes.map(cls=>'<tr><th class="tt-matrix-class-head">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>'+periods.map(p=>{
-        const x=existing(cls,p),draft=matrixDraft[day+"|"+cls.id+"|"+p.number];
-        const oldName=x?.teacher_name||teacherNameMap.get(x?.teacher_user_id)||"";
-        const teacherValue=draft?draft.teacher:oldName;
-        const subjectValue=draft?draft.subject:(x?.subject||"");
-        const clearValue=draft?draft.clear:false;
-        return '<td><div class="tt-matrix-cell">'+
-          '<input class="tt-mx-teacher-name" list="ttTeacherNames" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" placeholder="Teacher name" value="'+safe(teacherValue)+'">'+
-          '<input class="tt-mx-subject" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" placeholder="Subject" value="'+safe(subjectValue)+'">'+
-          (x?'<label class="tt-mx-clear"><input type="checkbox" data-clear-class="'+safe(cls.id)+'" data-clear-period="'+p.number+'" '+(clearValue?'checked':'')+'> Remove period</label>':'')+
-          '</div></td>';
-      }).join("")+'</tr>').join("");
+      const header='<tr><th class="tt-matrix-class-head">Period</th>'+classes.map(cls=>'<th class="tt-matrix-class-head">'+safe(cls.class_name)+' '+safe(cls.section||"")+'</th>').join("")+'</tr>';
+      const body=periods.map(p=>{
+        const cells=classes.map(cls=>{
+          const x=existing(cls,p),draft=matrixDraft[day+"|"+cls.id+"|"+p.number];
+          const oldName=x?.teacher_name||teacherNameMap.get(x?.teacher_user_id)||"";
+          const teacherValue=draft?draft.teacher:oldName;
+          const subjectValue=draft?draft.subject:(x?.subject||"");
+          const clearValue=draft?draft.clear:false;
+          return '<td><div class="tt-matrix-cell">'+
+            '<input class="tt-mx-teacher-name" list="ttTeacherNames" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" placeholder="Teacher name" value="'+safe(teacherValue)+'">'+
+            '<input class="tt-mx-subject" data-class="'+safe(cls.id)+'" data-period="'+p.number+'" placeholder="Subject" value="'+safe(subjectValue)+'">'+
+            (x?'<label class="tt-mx-clear"><input type="checkbox" data-clear-class="'+safe(cls.id)+'" data-clear-period="'+p.number+'" '+(clearValue?'checked':'')+'> Remove period</label>':'')+
+            '</div></td>';
+        }).join("");
+        const hasSaved=timetableRows.some(x=>Number(x.period_number)===Number(p.number));
+        const periodHead='<th class="tt-period-row-head"><b>Period '+safe(p.number)+'</b><button type="button" data-remove-period="'+p.number+'" '+(hasSaved?'disabled title="Remove old duties first"':'')+'>Remove</button></th>';
+        const occupied=new Set(timetableRows.filter(x=>x.day_of_week===day&&Number(x.period_number)===Number(p.number)).map(x=>x.teacher_user_id).filter(Boolean));
+        const available=teachers.filter(t=>!occupied.has(t.user_id)).map(t=>t.full_name);
+        const availableText=available.length?available.map(safe).join(" · "):"No free teacher available";
+        return '<tr>'+periodHead+cells+'</tr><tr class="tt-available-row"><th>Available / Extra</th><td colspan="'+classes.length+'">'+availableText+'</td></tr>';
+      }).join("");
       grid.innerHTML='<datalist id="ttTeacherNames">'+teacherOptions+'</datalist><div class="tt-matrix-table-wrap"><table class="tt-matrix-table"><thead>'+header+'</thead><tbody>'+body+'</tbody></table></div>';
       const captureCell=element=>{
         const cls=element.dataset.class||element.dataset.clearClass,period=element.dataset.period||element.dataset.clearPeriod;if(!cls||!period)return;
@@ -3772,6 +3780,54 @@ async function openDataModule(moduleName, content) {
     if(principal){
       const absenceDate=document.getElementById("ttAbsenceDate");
       if(absenceDate)absenceDate.value=new Date().toLocaleDateString("en-CA");
+      const renderSubstitutionPlanner=async()=>{
+        const box=document.getElementById("ttSubstitutionPlanner");if(!box)return;
+        const date=document.getElementById("ttAbsenceDate")?.value;
+        const absentId=document.getElementById("ttAbsenceTeacher")?.value;
+        if(!date||!absentId){box.textContent="Select a date and absent teacher to view the periods that need cover.";return;}
+        const day=new Date(date+"T00:00:00").toLocaleDateString("en-US",{weekday:"long"});
+        box.textContent="Loading the absent teacher's periods and free teachers...";
+        try{
+          const [dutiesResult,allResult,subResult]=await Promise.all([
+            sb.from("timetable").select("id,class_id,period_number,subject,teacher_user_id,teacher_name,classes(class_name,section)").eq("day_of_week",day).eq("teacher_user_id",absentId).order("period_number"),
+            sb.from("timetable").select("period_number,teacher_user_id,substitute_for_teacher_user_id").eq("day_of_week",day).in("class_id",classes.map(x=>x.id)),
+            sb.from("timetable_substitutions").select("timetable_id,period_number,substitute_teacher_user_id").eq("substitution_date",date)
+          ]);
+          if(dutiesResult.error)throw dutiesResult.error;if(allResult.error)throw allResult.error;if(subResult.error)throw subResult.error;
+          const duties=dutiesResult.data||[],allPeriods=allResult.data||[],savedSubs=subResult.data||[];
+          if(!duties.length){box.innerHTML='<p class="muted">This teacher has no regular periods on '+safe(day)+'.</p>';return;}
+          box.innerHTML=duties.map(duty=>{
+            const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
+            savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)).forEach(x=>occupied.add(x.substitute_teacher_user_id));
+            occupied.add(absentId);
+            const saved=savedSubs.find(x=>x.timetable_id===duty.id);
+            const options='<option value="">Select free teacher</option>'+teachers.filter(t=>!occupied.has(t.user_id)).map(t=>'<option value="'+safe(t.user_id)+'" '+(saved?.substitute_teacher_user_id===t.user_id?'selected':'')+'>'+safe(t.full_name)+'</option>').join("");
+            return '<div class="class-row tt-substitution-duty"><b>'+safe(duty.classes?.class_name||"Class")+' '+safe(duty.classes?.section||"")+' · Period '+safe(duty.period_number)+' · '+safe(duty.subject)+'</b><div class="profile-grid"><label>Substitute teacher<select data-substitute-for="'+safe(duty.id)+'">'+options+'</select></label><button type="button" data-save-substitute="'+safe(duty.id)+'">Save Substitute</button></div></div>';
+          }).join("");
+          box.querySelectorAll("[data-save-substitute]").forEach(button=>button.addEventListener("click",async()=>{
+            const duty=duties.find(x=>x.id===button.dataset.saveSubstitute);
+            const select=box.querySelector('[data-substitute-for="'+button.dataset.saveSubstitute+'"]');
+            const substituteId=select?.value;
+            if(!duty||!substituteId){msg("ttAbsenceMessage","Select an available substitute teacher.",true);return;}
+            const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
+            if(occupied.has(substituteId)){msg("ttAbsenceMessage","This teacher already has a class in this period. Select another teacher.",true);return;}
+            button.disabled=true;
+            try{
+              const {error}=await sb.from("timetable_substitutions").upsert({
+                academic_year_id:activeYear.id,substitution_date:date,timetable_id:duty.id,class_id:duty.class_id,
+                period_number:duty.period_number,absent_teacher_user_id:absentId,substitute_teacher_user_id:substituteId,
+                subject:duty.subject,created_by:currentProfile.user_id
+              },{onConflict:"timetable_id,substitution_date"});
+              if(error)throw error;
+              const absentName=teacherNameMap.get(absentId)||"Absent teacher",subName=teacherNameMap.get(substituteId)||"Substitute teacher";
+              await notifyTeacher(substituteId,"Substitute duty on "+date+": "+duty.classes?.class_name+" · Period "+duty.period_number+" · "+duty.subject+".",duty.id);
+              await notifyTeacher(absentId,"Your duty on "+date+" ("+duty.classes?.class_name+" · Period "+duty.period_number+") is covered by "+subName+".",duty.id);
+              msg("ttAbsenceMessage","Substitute saved for "+duty.classes?.class_name+" Period "+duty.period_number+"; both teachers have been notified.");
+              await renderSubstitutionPlanner();
+            }catch(e){msg("ttAbsenceMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
+          }));
+        }catch(e){box.textContent="Substitute planner error: "+getErrorMessage(e);}
+      };
       const refreshAbsences=async()=>{
         const list=document.getElementById("ttAbsenceList");if(!list)return;
         const {data,error}=await sb.from("teacher_absences").select("id,absence_date,teacher_user_id,teacher_name,note").eq("academic_year_id",activeYear.id).order("absence_date",{ascending:false});
@@ -3785,9 +3841,11 @@ async function openDataModule(moduleName, content) {
         const {error}=await sb.from("teacher_absences").upsert({academic_year_id:activeYear.id,absence_date:date,teacher_user_id:teacherId,teacher_name:teacher?.full_name||"",note:note||null,created_by:currentProfile.user_id},{onConflict:"academic_year_id,absence_date,teacher_user_id"});
         if(error){msg("ttAbsenceMessage",getErrorMessage(error),true);return;}
         document.getElementById("ttAbsenceTeacher").value="";document.getElementById("ttAbsenceNote").value="";
-        msg("ttAbsenceMessage","Absent teacher record saved.");await refreshAbsences();
+        msg("ttAbsenceMessage","Absent teacher record saved.");await refreshAbsences();await renderSubstitutionPlanner();
       });
       await refreshAbsences();
+      document.getElementById("ttAbsenceDate").addEventListener("change",renderSubstitutionPlanner);
+      document.getElementById("ttAbsenceTeacher").addEventListener("change",renderSubstitutionPlanner);
       document.getElementById("ttMatrixDay").addEventListener("change",()=>{matrixDay=document.getElementById("ttMatrixDay").value;renderTimetableMatrix();});
       document.getElementById("ttAddPeriod").addEventListener("click",()=>{
         const n=Math.max(0,...timetablePeriods.map(p=>Number(p.number)||0))+1;
