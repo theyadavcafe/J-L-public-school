@@ -3559,27 +3559,37 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Notices"){
     let canPublish=principal;
     if(teacher){const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();if(pr.error)throw pr.error;canPublish=!!pr.data?.can_publish_notices;}
-    content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea><button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
+    let noticeClasses=[];
+    if(canPublish&&principal){const cr=await sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name");if(cr.error)throw cr.error;noticeClasses=cr.data||[];}
+    content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea>'+(principal?'<h4>Send To Classes</h4><p class="muted">Choose one class, multiple classes, or select all classes. No selection means all classes.</p><label class="checkbox-row"><input type="checkbox" id="noticeSelectAll"> Select All Classes</label><div id="noticeClassChoices" class="profile-grid">'+noticeClasses.map(k=>'<label class="checkbox-row"><input type="checkbox" class="notice-class-choice" value="'+safe(k.id)+'"> '+safe(k.class_name)+' '+safe(k.section||"")+'</label>').join("")+'</div>':'')+'<button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
+    if(canPublish&&principal){
+      const allBox=document.getElementById("noticeSelectAll"),choices=[...document.querySelectorAll(".notice-class-choice")];
+      allBox.addEventListener("change",()=>choices.forEach(x=>x.checked=allBox.checked));
+      choices.forEach(x=>x.addEventListener("change",()=>{allBox.checked=choices.length>0&&choices.every(y=>y.checked);}));
+    }
     if(canPublish)document.getElementById("publishNotice").addEventListener("click",async()=>{
       const button=document.getElementById("publishNotice");if(button.disabled)return;
       const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim();if(!title||!messageText){msg("noticeStatus","A title and message are required.",true);return;}
+      const selectedClassIds=principal?[...document.querySelectorAll(".notice-class-choice:checked")].map(x=>x.value):null;
+      const targetClassIds=principal&&selectedClassIds.length&&selectedClassIds.length!==noticeClasses.length?selectedClassIds:null;
+      if(principal&&selectedClassIds.length===0&&!confirm("कोई class select नहीं है। यह notice सभी classes को भेजा जाएगा। जारी रखें?"))return;
       button.disabled=true;
       try{
-        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id}).select("id").single();
+        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id,target_class_ids:targetClassIds}).select("id").single();
         if(error)throw error;
         let pushMessage="Notice published successfully.";
         try {
           const result=await sendNoticeBackgroundPush(notice.id);
-          pushMessage += " Background notifications sent: "+(result.sent||0)+".";
+          pushMessage += " Notifications sent: "+(result.sent||0)+".";
           if(result.failed) pushMessage += " Failed: "+result.failed+".";
         } catch(pushError) {
           console.error("Notice push send:",pushError);
           pushMessage += " Push delivery setup is pending or failed; the notice is published in the portal.";
         }
-        msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";await loadNotices();
+        msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";if(principal){allBox.checked=false;choices.forEach(x=>x.checked=false);}await loadNotices();
       } catch(e){msg("noticeStatus",getErrorMessage(e),true);}finally{button.disabled=false;}
     });
-    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices.</p>";}
+    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at,target_class_ids").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+' · '+(n.target_class_ids?.length?'Selected classes':'All classes')+'</small></article>').join("")||"<p>No notices.</p>";}
     await loadNotices();return;
   }
 
