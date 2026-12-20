@@ -2469,13 +2469,14 @@ async function showCompleteStudentProfile(
       try {
         const year = await getActiveAcademicYear();
         if (!year) throw new Error("There is no active academic session.");
-        const user = (await sb.auth.getUser()).data.user;
-        const existing = await sb.from("student_fee_discounts").select("id").eq("student_id", studentId).eq("academic_year_id", year.id).order("effective_month", { ascending: false }).limit(1).maybeSingle();
-        if (existing.error) throw existing.error;
-        const payload = { student_id: studentId, academic_year_id: year.id, discount_type: "fixed", discount_value, effective_month: new Date().toISOString().slice(0,7)+"-01", end_month: null, reason: "Principal student profile discount", created_by: user?.id || null };
-        const saved = existing.data?.id ? await sb.from("student_fee_discounts").update(payload).eq("id", existing.data.id) : await sb.from("student_fee_discounts").insert(payload);
-        if (saved.error) throw saved.error;
-        message.textContent = "Discount saved for this student.";
+        const effectiveMonth = new Date().toISOString().slice(0,7)+"-01";
+        const { data, error } = await sb.rpc("principal_save_student_fee_discount", {
+          p_student_id: studentId, p_academic_year_id: year.id, p_discount_type: "fixed",
+          p_discount_value: discount_value, p_effective_month: effectiveMonth,
+          p_end_month: null, p_reason: "Principal student profile discount"
+        });
+        if (error) throw error;
+        message.textContent = "Discount saved and applied to " + Number(data?.fee_rows_updated || 0) + " existing monthly fee record(s).";
         await showCompleteStudentProfile(studentId, targetId);
       } catch (error) { message.textContent = getErrorMessage(error); }
     });
@@ -3426,7 +3427,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("saveStudentDiscount").addEventListener("click",async()=>{
         const student_id=document.getElementById("discountStudent").value,student=students.find(x=>x.id===student_id),discount_type=document.getElementById("discountType").value,discount_value=Number(document.getElementById("discountValue").value),start=document.getElementById("discountStart").value,end=document.getElementById("discountEnd").value,reason=document.getElementById("discountReason").value.trim();
         if(!student||!start||!Number.isFinite(discount_value)||discount_value<=0||(discount_type==="percent"&&discount_value>100)){msg("discountMessage","Enter a student, a valid discount, and an effective month. The percentage cannot exceed 100.",true);return;}
-        try{const year=await getActiveAcademicYear();if(!year)throw new Error("There is no active academic session.");if(end&&end<start)throw new Error("The end month cannot be earlier than the effective month.");const {error}=await sb.from("student_fee_discounts").insert({student_id,academic_year_id:year.id,discount_type,discount_value,effective_month:start+"-01",end_month:end?end+"-01":null,reason:reason||null,created_by:(await sb.auth.getUser()).data.user?.id});if(error)throw error;msg("discountMessage","Student discount saved successfully.");document.getElementById("discountValue").value="";document.getElementById("discountReason").value="";await loadFeeSettings();}catch(e){msg("discountMessage",getErrorMessage(e),true);}
+        try{const year=await getActiveAcademicYear();if(!year)throw new Error("There is no active academic session.");if(end&&end<start)throw new Error("The end month cannot be earlier than the effective month.");const {data,error}=await sb.rpc("principal_save_student_fee_discount",{p_student_id:student_id,p_academic_year_id:year.id,p_discount_type:discount_type,p_discount_value:discount_value,p_effective_month:start+"-01",p_end_month:end?end+"-01":null,p_reason:reason||null});if(error)throw error;msg("discountMessage","Discount saved and applied to "+Number(data?.fee_rows_updated||0)+" existing monthly fee record(s).");document.getElementById("discountValue").value="";document.getElementById("discountReason").value="";await loadFeeSettings();await loadLedger();}catch(e){msg("discountMessage",getErrorMessage(e),true);}
       });
       document.getElementById("generateMonthlyFees").addEventListener("click",async()=>{
         const button=document.getElementById("generateMonthlyFees");button.disabled=true;
