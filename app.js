@@ -275,7 +275,7 @@ async function initializePWA() {
     try {
       portalServiceWorkerRegistration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
       navigator.serviceWorker.addEventListener("message", event => {
-        if (event.data?.type === "OPEN_NOTICES" && currentProfile?.role === "parent") openModule("Notices");
+        if (event.data?.type === "OPEN_NOTICES" && ["parent","teacher","principal"].includes(currentProfile?.role)) openModule("Notices");
         if (event.data?.type === "OPEN_TIMETABLE" && currentProfile?.role === "teacher") openModule("Timetable");
       });
     } catch (error) {
@@ -802,6 +802,7 @@ async function login() {
 currentProfile = profile;
     resetProfileState();
     await showDashboard(profile);
+    await openRequestedPortalModule(profile);
 
   } catch (error) {
     if (selectedRole === "super_admin") {
@@ -3090,6 +3091,13 @@ async function logout() {
   window.location.reload();
 }
 
+// OPEN A MODULE REQUESTED BY A PUSH NOTIFICATION LINK
+async function openRequestedPortalModule(profile) {
+  const requested = new URLSearchParams(window.location.search).get("open");
+  if (requested === "timetable" && profile?.role === "teacher") await openModule("Timetable");
+  if (requested === "notices" && ["parent","teacher","principal"].includes(profile?.role)) await openModule("Notices");
+}
+
 // RESTORE SESSION
 
 async function checkSession() {
@@ -3103,6 +3111,7 @@ async function checkSession() {
     const profile = await getProfile(data.session.user.id);
     currentProfile = profile;
 await showDashboard(profile);
+await openRequestedPortalModule(profile);
 
   } catch (error) {
     if (currentProfile?.role === "super_admin") {
