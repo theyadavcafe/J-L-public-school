@@ -3872,7 +3872,14 @@ async function openDataModule(moduleName, content) {
         const list=document.getElementById("ttAbsenceList");if(!list)return;
         const {data,error}=await sb.from("teacher_absences").select("id,absence_date,teacher_user_id,teacher_name,note").eq("academic_year_id",activeYear.id).order("absence_date",{ascending:false});
         if(error){list.textContent=getErrorMessage(error);return;}
-        list.innerHTML=(data||[]).length?'<div class="tt-absence-list">'+data.map(a=>'<div class="tt-absence-item"><b>'+safe(a.teacher_name||teacherNameMap.get(a.teacher_user_id)||"Teacher")+'</b><span>'+safe(a.absence_date)+'</span><small>'+safe(a.note||"")+'</small><button type="button" data-remove-absence="'+safe(a.id)+'">Remove</button></div>').join("")+'</div>':'<p class="muted">No absences recorded.</p>';
+        list.innerHTML=(data||[]).length?'<div class="tt-absence-list">'+data.map(a=>'<div class="tt-absence-item"><b>'+safe(a.teacher_name||teacherNameMap.get(a.teacher_user_id)||"Teacher")+'</b><span>'+safe(a.absence_date)+'</span><small>'+safe(a.note||"")+'</small><button type="button" data-plan-absence="'+safe(a.id)+'">Plan Duties</button><button type="button" data-remove-absence="'+safe(a.id)+'">Remove</button></div>').join("")+'</div>':'<p class="muted">No absences recorded.</p>';
+        list.querySelectorAll("[data-plan-absence]").forEach(btn=>btn.addEventListener("click",async()=>{
+          const absence=(data||[]).find(x=>x.id===btn.dataset.planAbsence);if(!absence)return;
+          document.getElementById("ttAbsenceDate").value=absence.absence_date;
+          document.getElementById("ttAbsenceTeacher").value=absence.teacher_user_id;
+          await renderSubstitutionPlanner();
+          document.getElementById("ttSubstitutionPlanner")?.scrollIntoView({behavior:"smooth",block:"nearest"});
+        }));
         list.querySelectorAll("[data-remove-absence]").forEach(btn=>btn.addEventListener("click",async()=>{if(!confirm("Remove this absence record and its date-specific substitute duties?"))return;const absence=(data||[]).find(x=>x.id===btn.dataset.removeAbsence);if(absence){const subDel=await sb.from("timetable_substitutions").delete().eq("substitution_date",absence.absence_date).eq("absent_teacher_user_id",absence.teacher_user_id);if(subDel.error){msg("ttAbsenceMessage",getErrorMessage(subDel.error),true);return;}}const del=await sb.from("teacher_absences").delete().eq("id",btn.dataset.removeAbsence);if(del.error){msg("ttAbsenceMessage",getErrorMessage(del.error),true);return;}await refreshAbsences();await renderSubstitutionPlanner();}));
       };
       document.getElementById("ttAddAbsence").addEventListener("click",async()=>{
@@ -3881,7 +3888,8 @@ async function openDataModule(moduleName, content) {
         const {error}=await sb.from("teacher_absences").upsert({academic_year_id:activeYear.id,absence_date:date,teacher_user_id:teacherId,teacher_name:teacher?.full_name||"",note:note||null,created_by:currentProfile.user_id},{onConflict:"academic_year_id,absence_date,teacher_user_id"});
         if(error){msg("ttAbsenceMessage",getErrorMessage(error),true);return;}
         document.getElementById("ttAbsenceNote").value="";
-        msg("ttAbsenceMessage","Absent teacher record saved. Choose a free teacher for each period below.");await refreshAbsences();await renderSubstitutionPlanner();
+        document.getElementById("ttAbsenceTeacher").value=teacherId;
+        msg("ttAbsenceMessage","Absent teacher saved. Their periods are ready below; choose a free teacher for each period.");await refreshAbsences();await renderSubstitutionPlanner();
       });
       await refreshAbsences();
       document.getElementById("ttAbsenceDate").addEventListener("change",renderSubstitutionPlanner);
