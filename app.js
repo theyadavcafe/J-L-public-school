@@ -4681,7 +4681,6 @@ async function exportSchoolBackup() {
   const button = [...document.querySelectorAll("button")].find(b => b.getAttribute("onclick") === "exportSchoolBackup()");
   if (button) { button.disabled = true; button.textContent = "Preparing Excel Backup..."; }
 
-  const tables = ["academic_years","classes","students","student_enrollments","profiles","parents","parent_students","teacher_assignments","attendance","homework","class_fee_schedules","class_admission_fee_schedules","student_admission_fee_overrides","fee_records","fee_payments","fee_receipts","student_fee_credits","results","timetable","timetable_settings","timetable_notifications","timetable_substitutions","teacher_absences","notices","activity_logs","school_backup_logs"];
   const sheetNames = {
     academic_years:"Academic Sessions", classes:"Classes", students:"Students Raw",
     student_enrollments:"Student Enrolments", profiles:"Staff Profiles", parents:"Parents",
@@ -4737,48 +4736,82 @@ async function exportSchoolBackup() {
   const safeText = value => value === null || value === undefined ? "" : String(value);
 
   try {
-    const { data: backupYears, error: yearsError } = await sb.from("academic_years")
-      .select("id,name,start_date,end_date,is_active").order("start_date", { ascending: false });
-    if (yearsError) throw yearsError;
-    if (!backupYears?.length) throw new Error("No academic sessions were found.");
+    // Read the live database catalog on every backup. New public data tables and columns
+    // are discovered automatically, so this does not depend on a hard-coded table list.
+    const { data: tableCatalog, error: catalogError } = await sb.rpc("school_backup_catalog");
+    if (catalogError) throw new Error("Could not read the Principal backup catalog: " + catalogError.message);
+    if (!Array.isArray(tableCatalog) || !tableCatalog.length) {
+      throw new Error("The backup catalog returned no tables. No file was created.");
+    }
+    const tables = tableCatalog.map(item => item.table_name);
+    const sheetNameFor = (table, used) => {
+      const preferred = sheetNames[table] || table.replace(/_/g, " ").replace(/\\b\\w/g, c => c.toUpperCase());
+      let base = preferred.replace(/[\\[\\]:*?\\/\\\\]/g, " ").trim().slice(0, 31) || "Data";
+      let candidate = base, index = 2;
+      while (used.has(candidate.toLowerCase())) {
+        const suffix = " " + index++;
+        candidate = base.slice(0, 31 - suffix.length) + suffix;
+      }
+      used.add(candidate.toLowerCase());
+      return candidate;
+    };
 
     const recordCounts = {};
     const dataByTable = {};
     const workbook = XLSX.utils.book_new();
+    const usedSheetNames = new Set();
 
-    for (const table of tables) {
-      let all = [], start = 0, pageSize = 1000;
+    for (const tableInfo of tableCatalog) {
+      const table = tableInfo.table_name;
+      const expectedRows = Number(tableInfo.row_count);
+      if (!Number.isSafeInteger(expectedRows) || expectedRows < 0) {
+        throw new Error("Invalid database row count for " + table + ". No file was created.");
+      }
+      let all = [], start = 0, pageSize = 1000, visibleRows = null;
       while (true) {
-        const { data, error } = await sb.from(table).select("*").range(start, start + pageSize - 1);
+        const options = start === 0 ? { count: "exact" } : undefined;
+        const { data, error, count } = await sb.from(table).select("*", options).range(start, start + pageSize - 1);
         if (error) throw new Error(table + ": " + error.message);
+        if (start === 0) visibleRows = count;
         const rows = data || [];
         all = all.concat(rows);
         if (rows.length < pageSize) break;
         start += pageSize;
       }
+      // The server-side catalog counts all stored rows. The authenticated Principal read
+      // must return the same count; otherwise abort rather than silently exporting partial data.
+      if (visibleRows === null || Number(visibleRows) !== expectedRows || all.length !== expectedRows) {
+        throw new Error("BACKUP STOPPED — " + table + " has " + all.length + " readable record(s), but the database catalog reports " +
+          expectedRows + ". Nothing was downloaded because the export could be incomplete. Check Principal SELECT/RLS access and retry.");
+      }
       dataByTable[table] = all;
-      recordCounts[table] = all.length;
+      recordCounts[table] = expectedRows;
 
-      // Raw table tabs deliberately keep the original database column names and every stored value.
-      // Arrays / JSON objects are represented as JSON text because XLSX cells cannot store nested objects.
-      const keys = all.length ? Object.keys(all[0]) : ["info"];
-      const rawRows = all.length
-        ? all.map(row => Object.fromEntries(keys.map(key => [
-            key,
-            Array.isArray(row[key]) || (row[key] && typeof row[key] === "object")
-              ? JSON.stringify(row[key])
-              : row[key]
-          ])))
-        : [{ "info": "No records are currently saved in this table." }];
-      const sheet = XLSX.utils.json_to_sheet(rawRows);
+      // Raw tabs keep the exact source column names. JSON/array values are stored as JSON text.
+      const keys = Array.isArray(tableInfo.columns) ? tableInfo.columns : (all.length ? Object.keys(all[0]) : []);
+      const rawRows = [keys];
+      if (all.length) {
+        for (const row of all) {
+          rawRows.push(keys.map(key => {
+            const value = row[key];
+            return Array.isArray(value) || (value && typeof value === "object") ? JSON.stringify(value) : value;
+          }));
+        }
+      } else {
+        rawRows.push(["No records are currently saved in this table."]);
+      }
+      const sheet = XLSX.utils.aoa_to_sheet(rawRows);
       sheet["!cols"] = keys.map(key => ({ wch: Math.min(36, Math.max(14, key.length + 3)) }));
-      if (rawRows.length && keys.length) {
+      if (all.length && keys.length) {
         sheet["!autofilter"] = { ref: XLSX.utils.encode_range({
-          s:{r:0,c:0}, e:{r:rawRows.length-1,c:Math.max(0,keys.length-1)}
+          s:{r:0,c:0}, e:{r:all.length,c:Math.max(0,keys.length-1)}
         }) };
       }
-      XLSX.utils.book_append_sheet(workbook, sheet, sheetNames[table] || table);
+      XLSX.utils.book_append_sheet(workbook, sheet, sheetNameFor(table, usedSheetNames));
     }
+
+    const backupYears = dataByTable.academic_years || [];
+    if (!backupYears.length) throw new Error("No academic session records were included in the full backup.");
 
     // One easy-to-read row per saved student, with class/session and linked parent contacts.
     const studentRows = dataByTable.students || [];
