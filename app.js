@@ -1894,10 +1894,10 @@ async function saveStudent(event) {
     const classSession = await sb.from("classes").select("academic_year_id").eq("id", payload.class_id).single();
     if (classSession.error) throw classSession.error;
     if (!classSession.data?.academic_year_id) throw new Error("The selected class is not linked to an academic session.");
-    const enrollmentInsert = await sb.from("student_enrollments").upsert({
+    const enrollmentInsert = await sb.from("student_enrollments").insert({
       student_id: created.id, academic_year_id: classSession.data.academic_year_id, class_id: payload.class_id,
       enrollment_status: "active", created_by: (await sb.auth.getUser()).data.user?.id
-    }, { onConflict: "student_id,academic_year_id" });
+    });
     if (enrollmentInsert.error) throw enrollmentInsert.error;
     let admissionFeeNote = "";
     const overrideRaw = document.getElementById("studentAdmissionFeeOverride")?.value;
