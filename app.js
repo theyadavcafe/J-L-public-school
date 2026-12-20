@@ -4789,12 +4789,19 @@ async function exportSchoolBackup() {
 
       // Raw tabs keep the exact source column names. JSON/array values are stored as JSON text.
       const keys = Array.isArray(tableInfo.columns) ? tableInfo.columns : (all.length ? Object.keys(all[0]) : []);
+      if (all.length > 1048575) {
+        throw new Error("BACKUP STOPPED — " + table + " has more rows than one Excel worksheet can hold. No records were skipped or silently truncated; split-sheet export is required for this very large table.");
+      }
       const rawRows = [keys];
       if (all.length) {
         for (const row of all) {
           rawRows.push(keys.map(key => {
             const value = row[key];
-            return Array.isArray(value) || (value && typeof value === "object") ? JSON.stringify(value) : value;
+            const cellValue = Array.isArray(value) || (value && typeof value === "object") ? JSON.stringify(value) : value;
+            if (typeof cellValue === "string" && cellValue.length > 32767) {
+              throw new Error("BACKUP STOPPED — " + table + "." + key + " contains text longer than Excel's per-cell limit. No file was created, so the value is not silently cut off.");
+            }
+            return cellValue;
           }));
         }
       } else {
