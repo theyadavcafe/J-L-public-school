@@ -1081,3 +1081,56 @@ footer {
 .tt-absence-item{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #dbe4f0;border-radius:10px;background:#f8fbff}
 .tt-absence-item span,.tt-absence-item small{color:#475569}
 .tt-absence-item button{align-self:flex-start;padding:6px 10px}
+
+/* Notices: fix full-width oversized checkboxes inherited from form styles */
+.portal-module-content label.checkbox-row {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  margin:0;
+  padding:11px 13px;
+  border:1px solid #dce6f2;
+  border-radius:9px;
+  background:#fff;
+  color:#263b53;
+  font-size:14px;
+  font-weight:600;
+  line-height:1.35;
+  cursor:pointer;
+}
+.portal-module-content label.checkbox-row:has(#noticeSelectAll) {
+  display:inline-flex;
+  width:auto;
+  min-width:210px;
+  margin:10px 0 12px;
+  background:#edf4ff;
+  border-color:#b9d0ee;
+  color:#173d6c;
+}
+.portal-module-content #noticeClassChoices {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:9px;
+  margin:8px 0 16px;
+}
+.portal-module-content label.checkbox-row input[type="checkbox"] {
+  appearance:auto;
+  -webkit-appearance:checkbox;
+  flex:0 0 18px;
+  width:18px;
+  height:18px;
+  min-width:18px;
+  margin:0;
+  padding:0;
+  accent-color:#1d5fa7;
+  cursor:pointer;
+}
+.portal-module-content #noticeClassChoices label.checkbox-row:has(input:checked) {
+  border-color:#6fa1d8;
+  background:#f0f6ff;
+}
+@media(max-width:600px) {
+  .portal-module-content #noticeClassChoices {grid-template-columns:1fr;}
+  .portal-module-content label.checkbox-row:has(#noticeSelectAll) {width:100%;}
+}
