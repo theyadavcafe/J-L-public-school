@@ -3611,6 +3611,7 @@ async function openDataModule(moduleName, content) {
       if(settingsResult.data?.periods?.length)timetablePeriods=settingsResult.data.periods.map(p=>({number:Number(p.number)})).sort((a,b)=>a.number-b.number);
       settingsLoaded=!!settingsResult.data;
       document.querySelectorAll(".panel")[0]?.style.setProperty("display","none");
+      document.getElementById("ttList").style.display="none";
       document.getElementById("ttList").insertAdjacentHTML("beforebegin",
         '<section class="tt-matrix-panel"><div class="homework-batch-heading"><div><h3>Annual Master Timetable</h3><p class="muted">Set the weekly timetable once for the academic year. Later, update only teacher absences below.</p></div><span class="badge">Principal only</span></div>'+
         '<div class="tt-matrix-toolbar"><label>Day <select id="ttMatrixDay">'+dayOrder.map(d=>'<option value="'+d+'">'+d+'</option>').join("")+'</select></label><button type="button" id="ttAddPeriod">＋ Add Period</button><button type="button" id="ttSaveMatrix">Save Entire Timetable</button></div>'+
@@ -3891,7 +3892,17 @@ async function openDataModule(moduleName, content) {
       const nr=await sb.from("timetable_notifications").select("id,message,created_at,is_read").eq("recipient_user_id",currentProfile.user_id).order("created_at",{ascending:false}).limit(15);
       if(nr.error)throw nr.error;
       const notes=nr.data||[];
-      document.getElementById("ttNotifications").innerHTML=notes.length?'<h4>Duty Updates</h4>'+notes.map(n=>'<div class="class-row"><b>'+safe(n.message)+'</b><p class="muted">'+safe(formatDate(n.created_at))+(n.is_read?' · Seen':' · New')+'</p></div>').join(""):'<p class="muted">No new duty updates.</p>';
+      const todayLocal=new Date().toLocaleDateString("en-CA");
+      const [coverResult,absenceResult]=await Promise.all([
+        sb.from("timetable_substitutions").select("substitution_date,period_number,subject,classes(class_name,section)").eq("substitute_teacher_user_id",currentProfile.user_id).gte("substitution_date",todayLocal).order("substitution_date"),
+        sb.from("timetable_substitutions").select("substitution_date,period_number,subject,classes(class_name,section)").eq("absent_teacher_user_id",currentProfile.user_id).gte("substitution_date",todayLocal).order("substitution_date")
+      ]);
+      if(coverResult.error)throw coverResult.error;if(absenceResult.error)throw absenceResult.error;
+      const coverDuties=coverResult.data||[],coveredDuties=absenceResult.data||[];
+      const substitutionHtml=(coverDuties.length||coveredDuties.length)
+        ? '<h4>Date-specific Substitute Duties</h4>'+coverDuties.map(x=>'<div class="class-row"><b>Substitute duty · '+safe(x.classes?.class_name||"Class")+' '+safe(x.classes?.section||"")+'</b><p>'+safe(x.substitution_date)+' · Period '+safe(x.period_number)+' · '+safe(x.subject)+'</p></div>').join("")+coveredDuties.map(x=>'<div class="class-row"><b>Your regular duty is covered · '+safe(x.classes?.class_name||"Class")+' '+safe(x.classes?.section||"")+'</b><p>'+safe(x.substitution_date)+' · Period '+safe(x.period_number)+' · '+safe(x.subject)+'</p></div>').join("")
+        : '<p class="muted">No upcoming substitute duties.</p>';
+      document.getElementById("ttNotifications").innerHTML='<h4>Duty Updates</h4>'+(notes.map(n=>'<div class="class-row"><b>'+safe(n.message)+'</b><p class="muted">'+safe(formatDate(n.created_at))+(n.is_read?' · Seen':' · New')+'</p></div>').join("")||'<p class="muted">No new duty updates.</p>')+substitutionHtml;
       const unread=notes.filter(n=>!n.is_read).map(n=>n.id);
       if(unread.length)await sb.from("timetable_notifications").update({is_read:true}).in("id",unread);
     }
