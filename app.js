@@ -1410,8 +1410,9 @@ async function openStudents(content) {
 
         <form id="studentForm">
 
-          <label>Admission Number *</label>
-          <input id="admissionNumber" required>
+          <label>Admission Number (School-wide) *</label>
+          <input id="admissionNumber" type="text" inputmode="numeric" required readonly placeholder="Auto-assigned for the whole school">
+          <small id="admissionNumberHint" class="muted">Automatically assigned in one sequence across every class.</small>
 
           <label>Student Full Name *</label>
           <input id="studentName" required>
@@ -1496,6 +1497,7 @@ async function openStudents(content) {
   if (canAddStudent) {
     if (isPrincipal) {
       await loadAdmissionClasses();
+      await updateNextAdmissionNumber();
       document.getElementById("studentClass")?.addEventListener("change", event => updateNextAdmissionRollNumber(event.target.value));
       document.getElementById("studentForm")?.addEventListener("submit", saveStudent);
     } else {
@@ -1503,6 +1505,7 @@ async function openStudents(content) {
       classSelect.innerHTML = '<option value="">Select Your In-charge Class</option>' +
         teacherInchargeClasses.map(c => '<option value="' + safe(c.id) + '">' +
           safe(c.class_name) + ' - ' + safe(c.section) + '</option>').join("");
+      await updateNextAdmissionNumber();
       document.getElementById("studentForm")?.addEventListener("submit", saveTeacherStudent);
     }
     document.getElementById("useGuardianDetails")?.addEventListener("change", event => {
@@ -1557,18 +1560,20 @@ async function saveTeacherStudent(event) {
     emergency_contact_phone: document.getElementById("emergencyPhone").value.trim() || null
   };
 
-  if (!payload.admission_number || !payload.full_name || !payload.class_id || !/^\d+$/.test(payload.roll_number) || Number(payload.roll_number) < 1) {
+  if (!payload.full_name || !payload.class_id || !Number.isInteger(payload.roll_number) || payload.roll_number < 1) {
     message.textContent = "Admission number, student name, assigned class, and a valid roll number are required.";
     return;
   }
 
   message.textContent = "Saving student...";
   try {
+    payload.admission_number = String(await updateNextAdmissionNumber());
     const { data, error } = await sb.rpc("teacher_create_student_for_incharge", { p_student: payload });
     if (error) throw error;
     if (!data?.success) throw new Error("Could not save the student admission.");
     message.textContent = "Student added successfully. The Principal will link the parent login and configure the fee settings.";
     document.getElementById("studentForm").reset();
+    await updateNextAdmissionNumber();
     const guardianFields = document.getElementById("guardianFields");
     if (guardianFields) guardianFields.style.display = "none";
     await loadStudents();
@@ -1766,6 +1771,29 @@ async function loadProfileStudents() {
 
 // SAVE NEW STUDENT
 
+async function updateNextAdmissionNumber() {
+  const input = document.getElementById("admissionNumber");
+  const hint = document.getElementById("admissionNumberHint");
+  if (!input) return null;
+  input.value = ""; input.disabled = true;
+  if (hint) hint.textContent = "Checking the next school-wide admission number…";
+  try {
+    const { data, error } = await sb.from("students").select("admission_number").not("admission_number", "is", null).limit(10000);
+    if (error) throw error;
+    const maxExisting = (data || []).reduce((max, row) => {
+      const value = String(row.admission_number ?? "").trim();
+      if (!/^\\d+$/.test(value)) return max;
+      const number = Number(value);
+      return Number.isSafeInteger(number) ? Math.max(max, number) : max;
+    }, 0);
+    const next = maxExisting + 1; input.value = String(next);
+    if (hint) hint.textContent = "Next school-wide admission number: " + next + " (same sequence for all classes).";
+    return next;
+  } catch (error) {
+    if (hint) hint.textContent = "Admission number could not be loaded: " + getErrorMessage(error);
+    throw error;
+  } finally { input.disabled = false; }
+}
 async function updateNextAdmissionRollNumber(classId) {
   const input = document.getElementById("studentRollNumber");
   const hint = document.getElementById("studentRollHint");
@@ -1827,7 +1855,7 @@ async function saveStudent(event) {
     status: "active"
   };
 
-  if (!payload.admission_number || !payload.full_name || !payload.class_id || !Number.isInteger(payload.roll_number) || payload.roll_number < 1) {
+  if (!payload.full_name || !payload.class_id || !Number.isInteger(payload.roll_number) || payload.roll_number < 1) {
     message.textContent = "Admission number, student name, class, and a valid positive class roll number are required.";
     return;
   }
@@ -1845,6 +1873,7 @@ async function saveStudent(event) {
     // Recalculate immediately before insert so the class sequence stays current.
     let created = null;
     for (let attempt = 0; attempt < 3; attempt++) {
+      payload.admission_number = String(await updateNextAdmissionNumber());
       const { data: latestRolls, error: rollError } = await sb.from("students")
         .select("roll_number").eq("class_id", payload.class_id)
         .not("roll_number", "is", null)
