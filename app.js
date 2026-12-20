@@ -2215,28 +2215,6 @@ async function showCompleteStudentProfile(
           </div>
         </div>
 
-        \${hasRole("principal") ? \`
-          <div class="profile-section">
-            <h3>🎓 Academic Session History</h3>
-            \${enrollments.length ? \`
-              <div class="profile-table-wrap">
-                <table>
-                  <thead><tr><th>Session</th><th>Class / Section</th><th>Enrollment Status</th></tr></thead>
-                  <tbody>
-                    \${enrollments.map(item => \`
-                      <tr>
-                        <td>\${displayValue(item.academic_years?.name)}</td>
-                        <td>\${displayValue(item.classes?.class_name)} \${safe(item.classes?.section || "")}</td>
-                        <td>\${displayValue(item.enrollment_status)}</td>
-                      </tr>
-                    \`).join("")}
-                  </tbody>
-                </table>
-              </div>
-            \` : "<p class='muted'>Academic session history is not available yet.</p>"}
-          </div>
-        \` : ""}
-
         <div class="profile-section">
           <h3>👨 Father Details</h3>
           <div class="profile-grid">
