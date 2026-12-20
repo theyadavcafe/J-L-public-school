@@ -2511,7 +2511,7 @@ async function showCompleteStudentProfile(
           p_payment_method: payment_method, p_receipt_number: receipt_number
         });
         if (error) throw error;
-        message.textContent = "Payment saved. Advance balance added: " + formatAmount(data?.advance_credit_added || 0);
+        message.textContent = "Payment saved. Applied to fees: " + formatAmount(data?.amount_applied || 0) + " · Advance balance: " + formatAmount(data?.advance_credit_added || 0);
         await showCompleteStudentProfile(studentId, targetId);
       } catch (error) { message.textContent = getErrorMessage(error); }
     });
