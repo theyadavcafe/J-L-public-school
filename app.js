@@ -3798,7 +3798,7 @@ async function openDataModule(moduleName, content) {
           if(!duties.length){box.innerHTML='<p class="muted">This teacher has no regular periods on '+safe(day)+'.</p>';return;}
           box.innerHTML=duties.map(duty=>{
             const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
-            savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)).forEach(x=>occupied.add(x.substitute_teacher_user_id));
+            savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)&&x.timetable_id!==duty.id).forEach(x=>occupied.add(x.substitute_teacher_user_id));
             occupied.add(absentId);
             const saved=savedSubs.find(x=>x.timetable_id===duty.id);
             const options='<option value="">Select free teacher</option>'+teachers.filter(t=>!occupied.has(t.user_id)).map(t=>'<option value="'+safe(t.user_id)+'" '+(saved?.substitute_teacher_user_id===t.user_id?'selected':'')+'>'+safe(t.full_name)+'</option>').join("");
@@ -3810,7 +3810,9 @@ async function openDataModule(moduleName, content) {
             const substituteId=select?.value;
             if(!duty||!substituteId){msg("ttAbsenceMessage","Select an available substitute teacher.",true);return;}
             const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
+            savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)&&x.timetable_id!==duty.id).forEach(x=>occupied.add(x.substitute_teacher_user_id));
             if(occupied.has(substituteId)){msg("ttAbsenceMessage","This teacher already has a class in this period. Select another teacher.",true);return;}
+            const oldSub=savedSubs.find(x=>x.timetable_id===duty.id);
             button.disabled=true;
             try{
               const {error}=await sb.from("timetable_substitutions").upsert({
@@ -3820,6 +3822,7 @@ async function openDataModule(moduleName, content) {
               },{onConflict:"timetable_id,substitution_date"});
               if(error)throw error;
               const absentName=teacherNameMap.get(absentId)||"Absent teacher",subName=teacherNameMap.get(substituteId)||"Substitute teacher";
+              if(oldSub&&oldSub.substitute_teacher_user_id!==substituteId)await notifyTeacher(oldSub.substitute_teacher_user_id,"Your substitute duty was reassigned: "+date+" · "+duty.classes?.class_name+" · Period "+duty.period_number+".",duty.id);
               await notifyTeacher(substituteId,"Substitute duty on "+date+": "+duty.classes?.class_name+" · Period "+duty.period_number+" · "+duty.subject+".",duty.id);
               await notifyTeacher(absentId,"Your duty on "+date+" ("+duty.classes?.class_name+" · Period "+duty.period_number+") is covered by "+subName+".",duty.id);
               msg("ttAbsenceMessage","Substitute saved for "+duty.classes?.class_name+" Period "+duty.period_number+"; both teachers have been notified.");
