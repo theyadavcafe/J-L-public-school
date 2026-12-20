@@ -1793,7 +1793,7 @@ async function updateNextAdmissionNumber() {
   try {
     const allRows = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await sb.from("students").select("admission_number").not("admission_number", "is", null).range(offset, offset + 999);
+      const { data, error } = await sb.from("students").select("admission_number").not("admission_number", "is", null).order("id").range(offset, offset + 999);
       if (error) throw error;
       allRows.push(...(data || []));
       if (!data || data.length < 1000) break;
