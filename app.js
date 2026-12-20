@@ -792,11 +792,15 @@ async function login() {
   showMessage("Signing in...", false);
 
   try {
-    const { data, error } = await sb.auth.signInWithPassword({
-      email,
-      password
-    });
+    let { data, error } = await sb.auth.signInWithPassword({ email, password });
 
+    // Backward compatibility for older teacher accounts created without the +91 prefix.
+    if (error && selectedRole === "teacher" && email.startsWith("teacher-91") && email.endsWith("@jlps-login.invalid")) {
+      const legacyEmail = email.replace("teacher-91", "teacher-");
+      const retry = await sb.auth.signInWithPassword({ email: legacyEmail, password });
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) throw error;
     window.JLPSOffline?.setUserId(data.user.id);
 
