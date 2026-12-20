@@ -3816,7 +3816,7 @@ async function openDataModule(moduleName, content) {
           const duties=dutiesResult.data||[],allPeriods=allResult.data||[],savedSubs=subResult.data||[];
           const absentOnDate=new Set((absenceResult.data||[]).map(x=>x.teacher_user_id));
           if(!absentOnDate.has(absentId)){box.innerHTML='<p class="muted">पहले ऊपर <b>Add Absence</b> दबाकर इस तारीख की अनुपस्थिति सेव करें। उसके बाद ही substitute चुना जा सकेगा।</p>';return;}
-          if(!duties.length){box.innerHTML='<p class="muted">इस शिक्षक की '+safe(day)+' को Annual Master में कोई नियमित period नहीं है।</p>';return;}
+          if(!duties.length){box.innerHTML='<div class="class-row" style="border-left:4px solid #d97706;padding:12px"><b>इस तारीख के लिए substitute duty उपलब्ध नहीं है।</b><p class="muted">'+safe(day)+' को Annual Master Timetable में इस शिक्षक का कोई period दर्ज नहीं है। तुम्हारी मौजूदा master timetable Monday से Saturday तक है; Sunday चुनने पर replace करने के लिए कोई period नहीं मिलेगा। जिस working day के लिए replacement चाहिए, वही तारीख चुनो।</p></div>';return;}
           box.innerHTML=duties.map(duty=>{
             const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
             savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)&&x.timetable_id!==duty.id).forEach(x=>occupied.add(x.substitute_teacher_user_id));
