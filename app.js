@@ -4767,7 +4767,7 @@ async function exportSchoolBackup() {
         : [{ "जानकारी": "इस शीट में कोई रिकॉर्ड उपलब्ध नहीं है" }];
       const sheet = XLSX.utils.json_to_sheet(readableRows);
       sheet["!cols"] = orderedKeys.map(key => ({ wch: Math.min(34, Math.max(14, humanHeader(key).length + 3)) }));
-      if (readableRows.length && orderedKeys.length) sheet["!autofilter"] = { ref: XLSX.utils.encode_range({s:{r:0,c:0},e:{r:readableRows.length,c:Math.max(0,orderedKeys.length-1)}}) };
+      if (readableRows.length && orderedKeys.length) sheet["!autofilter"] = { ref: XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,readableRows.length-1),c:Math.max(0,orderedKeys.length-1)}}) };
       XLSX.utils.book_append_sheet(workbook, sheet, sheetNames[table] || table);
       guideRows.push([sheetNames[table] || table, all.length + " records"]);
     }
@@ -4783,10 +4783,11 @@ async function exportSchoolBackup() {
     for (const table of tables) summaryRows.push([sheetNames[table] || table, recordCounts[table]]);
     const guide = XLSX.utils.aoa_to_sheet(guideRows);
     guide["!cols"] = [{wch:34},{wch:100}];
-    XLSX.utils.book_append_sheet(workbook, guide, "START HERE", true);
+    XLSX.utils.book_append_sheet(workbook, guide, "START HERE");
     const summary = XLSX.utils.aoa_to_sheet(summaryRows);
     summary["!cols"] = [{wch:34},{wch:70}];
-    XLSX.utils.book_append_sheet(workbook, summary, "Backup Summary", true);
+    XLSX.utils.book_append_sheet(workbook, summary, "Backup Summary");
+    workbook.SheetNames = ["START HERE", "Backup Summary", ...workbook.SheetNames.filter(name => name !== "START HERE" && name !== "Backup Summary")];
     const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     XLSX.writeFile(workbook, fileName);
     window.__jlpsPendingSchoolBackup={fileName,backupYears,recordCounts};
