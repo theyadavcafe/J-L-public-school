@@ -275,8 +275,15 @@ async function initializePWA() {
     try {
       portalServiceWorkerRegistration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
       navigator.serviceWorker.addEventListener("message", event => {
-        if (event.data?.type === "OPEN_NOTICES" && ["parent","teacher","principal"].includes(currentProfile?.role)) openModule("Notices");
-        if (event.data?.type === "OPEN_TIMETABLE" && currentProfile?.role === "teacher") openModule("Timetable");
+        const type=event.data?.type;
+        if(type==="OPEN_NOTICES"){
+          if(["parent","teacher","principal"].includes(currentProfile?.role))openModule("Notices");
+          else{const url=new URL(window.location.href);url.searchParams.set("open","notices");window.history.replaceState({}, "", url.pathname+url.search+url.hash);}
+        }
+        if(type==="OPEN_TIMETABLE"){
+          if(currentProfile?.role==="teacher")openModule("Timetable");
+          else{const url=new URL(window.location.href);url.searchParams.set("open","timetable");window.history.replaceState({}, "", url.pathname+url.search+url.hash);}
+        }
       });
     } catch (error) {
       console.warn("PWA service worker:", error);
