@@ -276,6 +276,7 @@ async function initializePWA() {
       portalServiceWorkerRegistration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
       navigator.serviceWorker.addEventListener("message", event => {
         if (event.data?.type === "OPEN_NOTICES" && currentProfile?.role === "parent") openModule("Notices");
+        if (event.data?.type === "OPEN_TIMETABLE" && currentProfile?.role === "teacher") openModule("Timetable");
       });
     } catch (error) {
       console.warn("PWA service worker:", error);
