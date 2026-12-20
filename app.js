@@ -2304,6 +2304,15 @@ async function showCompleteStudentProfile(
           </p>
 
           ${hasRole("principal") ? `
+          ${hasRole("principal") ? `
+            <div class="class-row" data-student-discount-editor style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <b>Discount</b>
+              <label for="profileStudentDiscount">Value (₹)</label>
+              <input id="profileStudentDiscount" data-student-discount-value type="number" min="0" step="0.01" style="max-width:180px" value="${currentStudentDiscount && currentStudentDiscount.discount_type === "fixed" ? safe(currentStudentDiscount.discount_value) : "0"}">
+              <button type="button" data-save-student-discount>Save</button>
+              <span data-student-discount-message class="muted"></span>
+            </div>
+          ` : ""}
             <div class="panel" data-student-fee-editor>
               <h4>Record Fee Payment</h4>
               <p class="muted">Previous outstanding dues will be adjusted first. Any extra amount will be saved as an advance balance and automatically applied to the next month's fee.</p>
@@ -2426,6 +2435,26 @@ async function showCompleteStudentProfile(
 
       </div>
     `;
+    const discountEditor = target.querySelector("[data-student-discount-editor]");
+    discountEditor?.querySelector("[data-save-student-discount]")?.addEventListener("click", async () => {
+      const amountInput = discountEditor.querySelector("[data-student-discount-value]");
+      const message = discountEditor.querySelector("[data-student-discount-message]");
+      const discount_value = Number(amountInput.value);
+      if (!Number.isFinite(discount_value) || discount_value < 0) { message.textContent = "Enter a valid discount amount."; return; }
+      try {
+        const year = await getActiveAcademicYear();
+        if (!year) throw new Error("There is no active academic session.");
+        const user = (await sb.auth.getUser()).data.user;
+        const existing = await sb.from("student_fee_discounts").select("id").eq("student_id", studentId).eq("academic_year_id", year.id).order("effective_month", { ascending: false }).limit(1).maybeSingle();
+        if (existing.error) throw existing.error;
+        const payload = { student_id: studentId, academic_year_id: year.id, discount_type: "fixed", discount_value, effective_month: new Date().toISOString().slice(0,7)+"-01", end_month: null, reason: "Principal student profile discount", created_by: user?.id || null };
+        const saved = existing.data?.id ? await sb.from("student_fee_discounts").update(payload).eq("id", existing.data.id) : await sb.from("student_fee_discounts").insert(payload);
+        if (saved.error) throw saved.error;
+        message.textContent = "Discount saved for this student.";
+        await showCompleteStudentProfile(studentId, targetId);
+      } catch (error) { message.textContent = getErrorMessage(error); }
+    });
+
     const feeEditor = target.querySelector("[data-student-fee-editor]");
     feeEditor?.querySelector("[data-add-student-payment]")?.addEventListener("click", async () => {
       const amount_paid = Number(feeEditor.querySelector("[data-payment-amount]").value);
