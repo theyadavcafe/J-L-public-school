@@ -365,7 +365,7 @@ function ensurePortalQuickActions() {
     const notify = document.createElement("button");
     notify.id = "enableAccountNotifications";
     notify.type = "button";
-    notify.textContent = "🔔 Enable Alerts";
+    notify.textContent = currentProfile?.role === "teacher" ? "🔔 Enable Teacher Notifications" : "🔔 Enable Alerts";
     notify.style.cssText = "background:#fff7e6;color:#8a4b08;border:1px solid #f5d59a;border-radius:8px;padding:9px 11px;font-weight:700;cursor:pointer";
     notify.addEventListener("click", enableParentNotifications);
     user.insertBefore(notify, user.querySelector(".portal-logout"));
@@ -420,11 +420,11 @@ async function enableParentNotifications() {
     if (["teacher","principal"].includes(currentProfile?.role)) subscribeToTimetableDutyUpdates();
 
     if (!subscription?.endpoint) throw new Error("The push subscription endpoint was not saved.");
-    if (button) { button.textContent = "✓ Background Alerts Enabled"; button.disabled = false; }
+    if (button) { button.textContent = currentProfile?.role === "teacher" ? "✓ Teacher Notifications Enabled" : "✓ Background Alerts Enabled"; button.disabled = false; }
     alert("Background alerts are enabled on this device. Timetable duty updates (and parent school notices where applicable) can arrive while the app is closed when the device has internet and notifications are allowed.");
   } catch (error) {
     console.error("Background push setup:", error);
-    if (button) { button.disabled = false; button.textContent = "🔔 Enable / Repair Alerts"; }
+    if (button) { button.disabled = false; button.textContent = currentProfile?.role === "teacher" ? "🔔 Enable / Repair Teacher Notifications" : "🔔 Enable / Repair Alerts"; }
     alert("Background push setup failed: " + getErrorMessage(error) + "\\nOpen the site or app in Chrome and try again.");
   }
 }
@@ -1013,6 +1013,18 @@ async function showDashboard(profile) {
   if (role === "parent") {
     await loadParentChildren();
     if ("Notification" in window && Notification.permission === "granted") await subscribeToParentNoticeUpdates();
+  } else if (["teacher","principal"].includes(role)) {
+    // Re-register this signed-in device for background Web Push when permission was previously granted.
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        await registerParentPushSubscription();
+        subscribeToTimetableDutyUpdates();
+        const alertButton=document.getElementById("enableAccountNotifications");
+        if(alertButton){alertButton.textContent=role==="teacher"?"✓ Teacher Notifications Enabled":"✓ Background Alerts Enabled";}
+      } catch(pushSetupError) {
+        console.warn("Teacher/principal background push re-registration:",pushSetupError);
+      }
+    }
   } else if (isSuperAdmin) {
     await loadSuperAdminOverview();
   }
