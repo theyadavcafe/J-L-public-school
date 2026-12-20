@@ -4745,8 +4745,8 @@ async function exportSchoolBackup() {
     }
     const tables = tableCatalog.map(item => item.table_name);
     const sheetNameFor = (table, used) => {
-      const preferred = sheetNames[table] || table.replace(/_/g, " ").replace(/\\b\\w/g, c => c.toUpperCase());
-      let base = preferred.replace(/[\\[\\]:*?\\/\\\\]/g, " ").trim().slice(0, 31) || "Data";
+      const preferred = sheetNames[table] || table.split("_").map(word => word ? word[0].toUpperCase() + word.slice(1) : "").join(" ");
+      let base = preferred.split("").map(ch => "[]:*?/\\\\ ".includes(ch) && ch !== " " ? " " : ch).join("").trim().slice(0, 31) || "Data";
       let candidate = base, index = 2;
       while (used.has(candidate.toLowerCase())) {
         const suffix = " " + index++;
