@@ -3797,7 +3797,7 @@ async function openDataModule(moduleName, content) {
     };
     if(principal){
       const absenceDate=document.getElementById("ttAbsenceDate");
-      if(absenceDate)absenceDate.value=new Date().toLocaleDateString("en-CA");
+      if(absenceDate){const now=new Date();absenceDate.value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");}
       const renderSubstitutionPlanner=async()=>{
         const box=document.getElementById("ttSubstitutionPlanner");if(!box)return;
         const date=document.getElementById("ttAbsenceDate")?.value;
@@ -3806,21 +3806,24 @@ async function openDataModule(moduleName, content) {
         const day=new Date(date+"T00:00:00").toLocaleDateString("en-US",{weekday:"long"});
         box.textContent="Loading the absent teacher's periods and free teachers...";
         try{
-          const [dutiesResult,allResult,subResult]=await Promise.all([
+          const [dutiesResult,allResult,subResult,absenceResult]=await Promise.all([
             sb.from("timetable").select("id,class_id,period_number,subject,teacher_user_id,teacher_name,classes(class_name,section)").eq("day_of_week",day).eq("teacher_user_id",absentId).order("period_number"),
             sb.from("timetable").select("period_number,teacher_user_id,substitute_for_teacher_user_id").eq("day_of_week",day).in("class_id",classes.map(x=>x.id)),
-            sb.from("timetable_substitutions").select("timetable_id,period_number,substitute_teacher_user_id").eq("substitution_date",date)
+            sb.from("timetable_substitutions").select("timetable_id,period_number,substitute_teacher_user_id").eq("substitution_date",date),
+            sb.from("teacher_absences").select("teacher_user_id").eq("academic_year_id",activeYear.id).eq("absence_date",date)
           ]);
-          if(dutiesResult.error)throw dutiesResult.error;if(allResult.error)throw allResult.error;if(subResult.error)throw subResult.error;
+          if(dutiesResult.error)throw dutiesResult.error;if(allResult.error)throw allResult.error;if(subResult.error)throw subResult.error;if(absenceResult.error)throw absenceResult.error;
           const duties=dutiesResult.data||[],allPeriods=allResult.data||[],savedSubs=subResult.data||[];
-          if(!duties.length){box.innerHTML='<p class="muted">This teacher has no regular periods on '+safe(day)+'.</p>';return;}
+          const absentOnDate=new Set((absenceResult.data||[]).map(x=>x.teacher_user_id));
+          if(!absentOnDate.has(absentId)){box.innerHTML='<p class="muted">पहले ऊपर <b>Add Absence</b> दबाकर इस तारीख की अनुपस्थिति सेव करें। उसके बाद ही substitute चुना जा सकेगा।</p>';return;}
+          if(!duties.length){box.innerHTML='<p class="muted">इस शिक्षक की '+safe(day)+' को Annual Master में कोई नियमित period नहीं है।</p>';return;}
           box.innerHTML=duties.map(duty=>{
             const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
             savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)&&x.timetable_id!==duty.id).forEach(x=>occupied.add(x.substitute_teacher_user_id));
-            occupied.add(absentId);
+            absentOnDate.forEach(id=>occupied.add(id));
             const saved=savedSubs.find(x=>x.timetable_id===duty.id);
-            const options='<option value="">Select free teacher</option>'+teachers.filter(t=>!occupied.has(t.user_id)).map(t=>'<option value="'+safe(t.user_id)+'" '+(saved?.substitute_teacher_user_id===t.user_id?'selected':'')+'>'+safe(t.full_name)+'</option>').join("");
-            return '<div class="class-row tt-substitution-duty"><b>'+safe(duty.classes?.class_name||"Class")+' '+safe(duty.classes?.section||"")+' · Period '+safe(duty.period_number)+' · '+safe(duty.subject)+'</b><div class="profile-grid"><label>Substitute teacher<select data-substitute-for="'+safe(duty.id)+'">'+options+'</select></label><button type="button" data-save-substitute="'+safe(duty.id)+'">Save Substitute</button></div></div>';
+            const options='<option value="">Select free teacher</option>'+teachers.filter(t=>!occupied.has(t.user_id)||t.user_id===saved?.substitute_teacher_user_id).map(t=>'<option value="'+safe(t.user_id)+'" '+(saved?.substitute_teacher_user_id===t.user_id?'selected':'')+'>'+safe(t.full_name)+'</option>').join("");
+            return '<div class="class-row tt-substitution-duty"><b>'+safe(duty.classes?.class_name||"Class")+' '+safe(duty.classes?.section||"")+' · Period '+safe(duty.period_number)+'</b><div class="profile-grid"><label>Free substitute teacher<select data-substitute-for="'+safe(duty.id)+'">'+options+'</select></label><button type="button" data-save-substitute="'+safe(duty.id)+'">Save Duty</button>'+(saved?'<button type="button" data-remove-substitute="'+safe(duty.id)+'" style="background:#64748b">Clear Duty</button>':'')+'</div></div>';
           }).join("");
           box.querySelectorAll("[data-save-substitute]").forEach(button=>button.addEventListener("click",async()=>{
             const duty=duties.find(x=>x.id===button.dataset.saveSubstitute);
@@ -3829,8 +3832,8 @@ async function openDataModule(moduleName, content) {
             if(!duty||!substituteId){msg("ttAbsenceMessage","Select an available substitute teacher.",true);return;}
             const occupied=new Set(allPeriods.filter(x=>Number(x.period_number)===Number(duty.period_number)).flatMap(x=>[x.teacher_user_id,x.substitute_for_teacher_user_id]).filter(Boolean));
             savedSubs.filter(x=>Number(x.period_number)===Number(duty.period_number)&&x.timetable_id!==duty.id).forEach(x=>occupied.add(x.substitute_teacher_user_id));
-            occupied.add(absentId);
-            if(occupied.has(substituteId)){msg("ttAbsenceMessage","This teacher already has a class in this period. Select another teacher.",true);return;}
+            absentOnDate.forEach(id=>occupied.add(id));
+            if(occupied.has(substituteId)){msg("ttAbsenceMessage","यह शिक्षक इस period में पहले से व्यस्त है या आज अनुपस्थित है। दूसरा free teacher चुनें।",true);return;}
             const oldSub=savedSubs.find(x=>x.timetable_id===duty.id);
             button.disabled=true;
             try{
@@ -3840,11 +3843,26 @@ async function openDataModule(moduleName, content) {
                 subject:duty.subject,created_by:currentProfile.user_id
               },{onConflict:"timetable_id,substitution_date"});
               if(error)throw error;
-              const absentName=teacherNameMap.get(absentId)||"Absent teacher",subName=teacherNameMap.get(substituteId)||"Substitute teacher";
+              const subName=teacherNameMap.get(substituteId)||"Substitute teacher";
               if(oldSub&&oldSub.substitute_teacher_user_id!==substituteId)await notifyTeacher(oldSub.substitute_teacher_user_id,"Your substitute duty was reassigned: "+date+" · "+duty.classes?.class_name+" · Period "+duty.period_number+".",duty.id);
-              await notifyTeacher(substituteId,"Substitute duty on "+date+": "+duty.classes?.class_name+" · Period "+duty.period_number+" · "+duty.subject+".",duty.id);
+              await notifyTeacher(substituteId,"Substitute duty on "+date+": "+duty.classes?.class_name+" · Period "+duty.period_number+".",duty.id);
               await notifyTeacher(absentId,"Your duty on "+date+" ("+duty.classes?.class_name+" · Period "+duty.period_number+") is covered by "+subName+".",duty.id);
-              msg("ttAbsenceMessage","Substitute saved for "+duty.classes?.class_name+" Period "+duty.period_number+"; both teachers have been notified.");
+              msg("ttAbsenceMessage","Substitute duty saved for "+duty.classes?.class_name+" Period "+duty.period_number+". Relevant teachers have been notified.");
+              await renderSubstitutionPlanner();
+            }catch(e){msg("ttAbsenceMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
+          }));
+          box.querySelectorAll("[data-remove-substitute]").forEach(button=>button.addEventListener("click",async()=>{
+            const duty=duties.find(x=>x.id===button.dataset.removeSubstitute);
+            const oldSub=savedSubs.find(x=>x.timetable_id===button.dataset.removeSubstitute);
+            if(!duty||!oldSub)return;
+            if(!confirm("इस period की substitute duty हटाएँ? Annual Master नहीं बदलेगा।"))return;
+            button.disabled=true;
+            try{
+              const {error}=await sb.from("timetable_substitutions").delete().eq("timetable_id",duty.id).eq("substitution_date",date);
+              if(error)throw error;
+              await notifyTeacher(oldSub.substitute_teacher_user_id,"Your substitute duty was cancelled: "+date+" · "+duty.classes?.class_name+" · Period "+duty.period_number+".",duty.id);
+              await notifyTeacher(absentId,"Your regular duty is no longer covered by a substitute: "+date+" · "+duty.classes?.class_name+" · Period "+duty.period_number+".",duty.id);
+              msg("ttAbsenceMessage","Date-specific substitute duty cleared. Annual Master remains unchanged.");
               await renderSubstitutionPlanner();
             }catch(e){msg("ttAbsenceMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
           }));
