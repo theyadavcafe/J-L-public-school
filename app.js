@@ -4509,14 +4509,14 @@ async function openDataModule(moduleName, content) {
       source.disabled=true;
       go.disabled=true;
       const instructions=nextSession
-        ? 'कोई पिछला सेशन चुनने योग्य नहीं मिला। अभी "'+safe(activeYear.name)+'" Active है और इसमें enrolled बच्चे हैं। "'+
-          safe(nextSession.name)+'" अभी Inactive है। पहले Academic Years में "'+safe(nextSession.name)+
-          '" को Activate करें। फिर Classes में उस सेशन की कक्षाएँ बनाएँ। उसके बाद यहाँ लौटें—पुराने सेशन के बच्चे अपने-आप सूची में आएँगे।'
-        : 'इस समय किसी पुराने सेशन में सक्रिय विद्यार्थी enrolment नहीं मिले। पहले सही Academic Session और उसकी कक्षाएँ तैयार करें।';
+        ? 'No eligible previous session was found. "'+safe(activeYear.name)+'" is currently active and contains the enrolled students. "'+
+          safe(nextSession.name)+'" is inactive. Activate "'+safe(nextSession.name)+
+          '" in Academic Years, then create its classes in Classes. Return here after that; the previous-session students will appear automatically.'
+        : 'No active student enrolments were found in an earlier session. Set up the correct academic sessions and classes first.';
       document.getElementById("promotionInfo").textContent=instructions;
-      list.textContent='अभी Promotion उपलब्ध नहीं है। पुराने सेशन का डेटा सुरक्षित है; कोई विद्यार्थी नहीं हटाया गया है।';
+      list.textContent='Student Promotion is not available yet. All previous-session student records remain preserved.';
       if(nextSession&&nextClassCount===0){
-        list.textContent+=' नए सेशन में अभी कोई Class record भी नहीं है। Activate करने के बाद Classes मॉड्यूल में कक्षाएँ बनाना जरूरी है।';
+        list.textContent+=' No classes have been created in the new session yet. Activate that session and create its classes in the Classes module.';
       }
     }else{
       source.disabled=false;
