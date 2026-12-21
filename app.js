@@ -4759,7 +4759,8 @@ async function exportSchoolBackup() {
     const recordCounts = {};
     const dataByTable = {};
     const workbook = XLSX.utils.book_new();
-    const usedSheetNames = new Set();
+    // Reserve the friendly overview tabs so a future database table cannot collide with them.
+    const usedSheetNames = new Set(["start here","backup summary","student master","fee pending"]);
     const hiddenFeeSheetNames = [];
 
     for (const tableInfo of tableCatalog) {
