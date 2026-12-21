@@ -3505,29 +3505,37 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Fees"){
     const currentMonth=today.slice(0,7);
-    const activeFeeYear=await getActiveAcademicYear();
-    if(!activeFeeYear)throw new Error("No active academic session was found. Activate the correct session in Academic Years first.");
-    content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Fees & Advance')+'</h2>'+
-      (principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">Active Session: <b>'+safe(activeFeeYear.name)+'</b>. The admission fee is charged once per active student in each academic session. Set the annual rate for each class. The fee is created automatically for new admissions; use the Generate button below for existing students. Duplicate fees will not be created within a session.</p><label>Class — '+safe(activeFeeYear.name)+'</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><button id="generateAnnualAdmissionFees" class="secondary">Generate / Check Annual Fees for This Session</button><p id="annualAdmissionGenerateMessage" class="muted">Generate this once for existing active students. Repeating it will not create duplicate fees.</p><div id="admissionScheduleList"></div></div>' +
+    const activeFeeYear=await getViewAcademicYear();
+    const historicalFeeView=isHistoricalAcademicYearView();
+    if(!activeFeeYear)throw new Error("No academic session was found. Select or activate an academic session first.");
+    content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Fees & Advance')+' — '+safe(activeFeeYear.name)+'</h2>'+
+      (!historicalFeeView&&principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">Active Session: <b>'+safe(activeFeeYear.name)+'</b>. The admission fee is charged once per active student in each academic session. Set the annual rate for each class. The fee is created automatically for new admissions; use the Generate button below for existing students. Duplicate fees will not be created within a session.</p><label>Class — '+safe(activeFeeYear.name)+'</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><button id="generateAnnualAdmissionFees" class="secondary">Generate / Check Annual Fees for This Session</button><p id="annualAdmissionGenerateMessage" class="muted">Generate this once for existing active students. Repeating it will not create duplicate fees.</p><div id="admissionScheduleList"></div></div>' +
       '<div class="panel"><h3>Session-wise Monthly Fee Setup</h3><p class="muted">Set each class monthly fee once for this academic session. The same saved rate is used for every month. You can edit rates any time; existing payments and receipts remain unchanged.</p><div id="feeScheduleList"></div><button id="saveFeeSchedule" type="button">Save All Class Fees</button><p id="feeScheduleMessage"></p><div style="margin-top:16px"><label for="monthlyFeeMonth">Select month to generate fees</label><input id="monthlyFeeMonth" type="month" value="'+currentMonth+'"><button id="generateMonthlyFees" class="secondary">Generate Selected Month Fees</button><p id="generateFeeMessage" class="muted">Choose January, February, or any month in the academic session, then generate fees for that month. Existing month records will not be duplicated.</p></div></div>'+
  
-      '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payments are applied to the oldest outstanding dues first. Any extra amount is saved as the student advance balance and automatically adjusted against the next monthly fee.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Select a student.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
-      '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — Till Date')+'</h3><div id="feeSummary">Loading...</div></div>'+
+      (historicalFeeView?'':'<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payments are applied to the oldest outstanding dues first. Any extra amount is saved as the student advance balance and automatically adjusted against the next monthly fee.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Select a student.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
+      '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — '+safe(activeFeeYear.name))+'</h3><div id="feeSummary">Loading...</div></div>'+
+      (principal?'<div class="panel"><h3>Previous Session Pending Balance</h3><p class="muted">Outstanding amounts carried from earlier sessions for students enrolled in '+safe(activeFeeYear.name)+'. Payments continue to apply to the original previous-session dues, so no duplicate fee record is created.</p><div id="feeCarryForwardSummary">Loading...</div></div>':'')+
       (principal?'<div class="panel"><h3>Advance Balances</h3><div id="advanceBalances">Loading...</div></div>':'')+
       '<div class="panel"><h3>Fee Ledger — Monthly & Annual</h3><div id="feeLedger">Loading...</div></div>'+
       ((principal||parent)?'<div class="panel"><h3>Payment Receipts</h3><div id="feeReceiptHistory">Loading...</div></div>':'');
     let feeRows=[],creditRows=[],students=[];
     if(principal){
+      let classQuery=sb.from("classes").select("id,class_name,section,academic_year_id,is_active")
+        .eq("academic_year_id",activeFeeYear.id).order("class_name").order("section");
+      if(!historicalFeeView)classQuery=classQuery.eq("is_active",true);
       const [classResult,studentResult]=await Promise.all([
-        sb.from("classes").select("id,class_name,section,academic_year_id,is_active")
-          .eq("academic_year_id",activeFeeYear.id).eq("is_active",true).order("class_name").order("section"),
-        sb.from("students").select("id,full_name,admission_number").eq("status","active").order("full_name")
+        classQuery,
+        sb.from("student_enrollments").select("students!inner(id,full_name,admission_number)")
+          .eq("academic_year_id",activeFeeYear.id)
+          .in("enrollment_status",["active","completed","left","transferred"])
+          .order("created_at",{ascending:true})
       ]);
       if(classResult.error)throw classResult.error;if(studentResult.error)throw studentResult.error;
-      const classes=classResult.data||[];students=studentResult.data||[];
+      const classes=classResult.data||[];
+      students=(studentResult.data||[]).map(item=>item.students).filter(Boolean);
       const classOptions='<option value="">Select class</option>'+classes.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||'')+'</option>').join("");
       const studentOptions='<option value="">Select student</option>'+students.map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · '+safe(st.admission_number||'')+'</option>').join("");
-      document.getElementById("admissionScheduleClass").innerHTML=classOptions;
+      if(!historicalFeeView)document.getElementById("admissionScheduleClass").innerHTML=classOptions;
       async function loadAdmissionFeeSettings(){
         const {data,error}=await sb.from("class_admission_fee_schedules")
           .select("id,amount,classes(class_name,section),academic_years(name)")
@@ -3544,7 +3552,7 @@ async function openDataModule(moduleName, content) {
         if(!cls||!Number.isFinite(amount)||amount<0){msg("admissionScheduleMessage","Select a class and enter a valid admission fee amount.",true);return;}
         try{const {error}=await sb.from("class_admission_fee_schedules").upsert({class_id,academic_year_id:cls.academic_year_id,amount,created_by:(await sb.auth.getUser()).data.user?.id},{onConflict:"class_id,academic_year_id"});if(error)throw error;msg("admissionScheduleMessage","Annual admission fee saved successfully.");document.getElementById("admissionScheduleAmount").value="";await loadAdmissionFeeSettings();}catch(e){msg("admissionScheduleMessage",getErrorMessage(e),true);}
       });
-       document.getElementById("paymentStudent").innerHTML=studentOptions;
+       if(!historicalFeeView)document.getElementById("paymentStudent").innerHTML=studentOptions;
       async function loadFeeSettings(){
         const {data:schedules,error}=await sb.from("class_fee_schedules")
           .select("id,class_id,academic_year_id,monthly_amount,effective_month,classes(class_name,section),academic_years(name)")
@@ -3553,7 +3561,7 @@ async function openDataModule(moduleName, content) {
         const scheduleRows=schedules||[];
         const savedByClass=new Map();
         scheduleRows.forEach(x=>{if(!savedByClass.has(x.class_id))savedByClass.set(x.class_id,x);});
-        document.getElementById("feeScheduleList").innerHTML='<h4>Monthly Fee by Class — '+safe((await getActiveAcademicYear())?.name||'Active Session')+'</h4><div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Class</th><th>Monthly Fee (₹)</th><th>Current Saved Rate</th></tr></thead><tbody>'+classes.map(cls=>{const saved=savedByClass.get(cls.id);return '<tr><td><b>'+safe(cls.class_name)+' '+safe(cls.section||'')+'</b></td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-class-fee-amount="'+safe(cls.id)+'" value="'+(saved?safe(saved.monthly_amount):'')+'" placeholder="Enter amount" style="max-width:150px"></td><td>'+(saved?formatAmount(saved.monthly_amount)+' / month':'<span class="muted">Not set</span>')+'</td></tr>';}).join('')+'</tbody></table></div>';
+        document.getElementById("feeScheduleList").innerHTML='<h4>Monthly Fee by Class — '+safe(activeFeeYear.name||'Selected Session')+'</h4><div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Class</th><th>Monthly Fee (₹)</th><th>Current Saved Rate</th></tr></thead><tbody>'+classes.map(cls=>{const saved=savedByClass.get(cls.id);return '<tr><td><b>'+safe(cls.class_name)+' '+safe(cls.section||'')+'</b></td><td><input type="number" min="0" step="0.01" inputmode="decimal" data-class-fee-amount="'+safe(cls.id)+'" value="'+(saved?safe(saved.monthly_amount):'')+'" placeholder="Enter amount" style="max-width:150px"></td><td>'+(saved?formatAmount(saved.monthly_amount)+' / month':'<span class="muted">Not set</span>')+'</td></tr>';}).join('')+'</tbody></table></div>';
        }
       document.getElementById("saveFeeSchedule").addEventListener("click",async()=>{
         const button=document.getElementById("saveFeeSchedule");if(button.disabled)return;
@@ -3590,39 +3598,148 @@ async function openDataModule(moduleName, content) {
       await loadFeeSettings();
     }
     async function loadLedger(){
+      const viewYear=await getViewAcademicYear();
+      if(!viewYear)throw new Error("No academic session is selected.");
       feeRows=[];let feeOffset=0;const feePageSize=1000;
       while(true){
-        const page=await sb.from("fee_records").select("id,fee_title,fee_type,amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)").order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).range(feeOffset,feeOffset+feePageSize-1);
-        if(page.error)throw page.error;const rows=page.data||[];feeRows.push(...rows);if(rows.length<feePageSize)break;feeOffset+=feePageSize;
+        let query=sb.from("fee_records").select("id,fee_title,fee_type,amount,due_date,fee_month,academic_year_id,students(id,full_name,admission_number,classes(class_name,section)),fee_payments(amount_paid,payment_date,payment_method,receipt_number)");
+        if(!parent)query=query.eq("academic_year_id",viewYear.id);
+        const page=await query.order("fee_month",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).range(feeOffset,feeOffset+feePageSize-1);
+        if(page.error)throw page.error;
+        const rows=page.data||[];feeRows.push(...rows);if(rows.length<feePageSize)break;feeOffset+=feePageSize;
       }
+
+      let carryForwardRows=[];
+      const currentSessionStudentIds=students.map(item=>item.id).filter(Boolean);
+      if(principal&&currentSessionStudentIds.length){
+        let previousOffset=0;const previousPageSize=1000;
+        while(true){
+          const page=await sb.from("fee_records")
+            .select("id,student_id,fee_title,amount,academic_year_id,academic_years(name,start_date),students(id,full_name,admission_number),fee_payments(amount_paid)")
+            .in("student_id",currentSessionStudentIds)
+            .neq("academic_year_id",viewYear.id)
+            .range(previousOffset,previousOffset+previousPageSize-1);
+          if(page.error)throw page.error;
+          const rows=page.data||[];
+          carryForwardRows.push(...rows);
+          if(rows.length<previousPageSize)break;
+          previousOffset+=previousPageSize;
+        }
+        carryForwardRows=carryForwardRows.filter(item=>
+          item.academic_years?.start_date && viewYear.start_date &&
+          item.academic_years.start_date < viewYear.start_date
+        );
+      }
+
+      const carryForwardByStudent=new Map();
+      carryForwardRows.forEach(item=>{
+        const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+        const remaining=Math.max(0,Number(item.amount||0)-paid);
+        if(!remaining)return;
+        const student=item.students;
+        if(!student?.id)return;
+        const entry=carryForwardByStudent.get(student.id)||{student,remaining:0,years:new Map()};
+        entry.remaining+=remaining;
+        const yearName=item.academic_years?.name||"Previous Session";
+        entry.years.set(yearName,(entry.years.get(yearName)||0)+remaining);
+        carryForwardByStudent.set(student.id,entry);
+      });
+
       let receiptRows=[];
       if(principal||parent){
         let receiptOffset=0;const receiptPageSize=1000;
         while(true){
-          const receipts=await sb.from("fee_receipts").select("id,student_id,amount_received,amount_applied,amount_credited,payment_date,payment_method,receipt_number,created_at,students(full_name,admission_number)").order("payment_date",{ascending:false}).order("created_at",{ascending:false}).range(receiptOffset,receiptOffset+receiptPageSize-1);
+          let receiptQuery=sb.from("fee_receipts").select("id,student_id,amount_received,amount_applied,amount_credited,payment_date,payment_method,receipt_number,created_at,students(full_name,admission_number)");
+          if(principal&&currentSessionStudentIds.length)receiptQuery=receiptQuery.in("student_id",currentSessionStudentIds);
+          const receipts=await receiptQuery.order("payment_date",{ascending:false}).order("created_at",{ascending:false}).range(receiptOffset,receiptOffset+receiptPageSize-1);
           if(receipts.error)throw receipts.error;const rows=receipts.data||[];receiptRows.push(...rows);if(rows.length<receiptPageSize)break;receiptOffset+=receiptPageSize;
         }
       }
-      if(principal){const cr=await sb.from("student_fee_credits").select("id,student_id,original_amount,remaining_amount,students(full_name,admission_number)").gt("remaining_amount",0).order("created_at");if(cr.error)throw cr.error;creditRows=cr.data||[];}
-      let totalFee=0,totalPaid=0;
-      feeRows.forEach(item=>{totalFee+=Number(item.amount||0);totalPaid+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);});
-      const balance=Math.max(0,totalFee-totalPaid);
-      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Total Fee</b><p>'+formatAmount(totalFee)+'</p></div><div><b>Paid / Adjusted</b><p>'+formatAmount(totalPaid)+'</p></div><div><b>Remaining</b><p><strong>'+formatAmount(balance)+'</strong></p></div></div><p class="muted">'+(teacher?'Summary includes only students in your currently assigned classes.':'Fee minus payments and advance credits applied.')+'</p>';
+      if(principal){
+        let creditQuery=sb.from("student_fee_credits").select("id,student_id,original_amount,remaining_amount,students(full_name,admission_number)").gt("remaining_amount",0).order("created_at");
+        if(currentSessionStudentIds.length)creditQuery=creditQuery.in("student_id",currentSessionStudentIds);
+        const cr=await creditQuery;if(cr.error)throw cr.error;creditRows=cr.data||[];
+      }
+
+      let currentFeeTotal=0,currentPaidTotal=0;
+      feeRows.forEach(item=>{
+        currentFeeTotal+=Number(item.amount||0);
+        currentPaidTotal+=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+      });
+      const previousPendingTotal=[...carryForwardByStudent.values()].reduce((sum,item)=>sum+item.remaining,0);
+      const currentPendingTotal=Math.max(0,currentFeeTotal-currentPaidTotal);
+      const totalPending=currentPendingTotal+previousPendingTotal;
+      const summaryTotalFee=currentFeeTotal+previousPendingTotal;
+      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Current Session Fees</b><p>'+formatAmount(currentFeeTotal)+'</p></div><div><b>Previous Session Pending</b><p>'+formatAmount(previousPendingTotal)+'</p></div><div><b>Paid in Current Session</b><p>'+formatAmount(currentPaidTotal)+'</p></div><div><b>Total Outstanding</b><p><strong>'+formatAmount(totalPending)+'</strong></p></div></div><p class="muted">'+(teacher?'Summary includes the fee records visible for your assigned classes.':'Previous-session arrears are calculated from original fee records after their recorded payments; the old records are not duplicated.')+'</p>';
+
       if(principal){
         const balances=new Map();
-        feeRows.forEach(item=>{const student=item.students;if(!student?.id)return;const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);const entry=balances.get(student.id)||{student,remaining:0};entry.remaining+=Math.max(0,Number(item.amount)-paid);balances.set(student.id,entry);});
-        const creditByStudent=new Map();creditRows.forEach(c=>creditByStudent.set(c.student_id,(creditByStudent.get(c.student_id)||0)+Number(c.remaining_amount||0)));
+        feeRows.forEach(item=>{
+          const student=item.students;if(!student?.id)return;
+          const paid=(item.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+          const entry=balances.get(student.id)||{student,remaining:0};
+          entry.remaining+=Math.max(0,Number(item.amount)-paid);
+          balances.set(student.id,entry);
+        });
+        carryForwardByStudent.forEach((entry,studentId)=>{
+          const current=balances.get(studentId)||{student:entry.student,remaining:0};
+          current.remaining+=entry.remaining;
+          balances.set(studentId,current);
+        });
+        const creditByStudent=new Map();
+        creditRows.forEach(c=>creditByStudent.set(c.student_id,(creditByStudent.get(c.student_id)||0)+Number(c.remaining_amount||0)));
         document.getElementById("paymentStudent").innerHTML='<option value="">Select student</option>'+studentsForPaymentOptions();
-        function studentsForPaymentOptions(){return [...new Map([...students,...feeRows.map(x=>x.students).filter(Boolean),...creditRows.map(x=>({id:x.student_id,full_name:x.students?.full_name,admission_number:x.students?.admission_number}))].filter(x=>x?.id).map(x=>[x.id,x])).values()].sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name))).map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · Due '+formatAmount(balances.get(st.id)?.remaining||0)+' · Advance '+formatAmount(creditByStudent.get(st.id)||0)+'</option>').join("");}
+        function studentsForPaymentOptions(){
+          return [...new Map([...students,...feeRows.map(x=>x.students).filter(Boolean),...carryForwardByStudent.values().map?[]:[],...creditRows.map(x=>({id:x.student_id,full_name:x.students?.full_name,admission_number:x.students?.admission_number}))].filter(x=>x?.id).map(x=>[x.id,x])).values()]
+            .sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name)))
+            .map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · Due '+formatAmount(balances.get(st.id)?.remaining||0)+' · Advance '+formatAmount(creditByStudent.get(st.id)||0)+'</option>').join("");
+        }
         document.getElementById("studentFeeBalance").textContent="Select a student.";
-        const creditsByStudent=new Map();creditRows.forEach(c=>{const key=c.student_id;const v=creditsByStudent.get(key)||{name:c.students?.full_name||"Student",amount:0};v.amount+=Number(c.remaining_amount||0);creditsByStudent.set(key,v);});
-        document.getElementById("advanceBalances").innerHTML=[...creditsByStudent.values()].map(x=>'<p class="class-row"><b>'+safe(x.name)+'</b> · Advance Balance: <strong>'+formatAmount(x.amount)+'</strong></p>').join("")||'<p class="muted">No student has an advance balance yet.</p>';
-        document.getElementById("paymentStudent").onchange=()=>{const id=document.getElementById("paymentStudent").value;const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;document.getElementById("studentFeeBalance").textContent=id?"Outstanding: "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Select a student.";};
+        const creditsByStudent=new Map();
+        creditRows.forEach(c=>{
+          const key=c.student_id;const v=creditsByStudent.get(key)||{name:c.students?.full_name||"Student",amount:0};
+          v.amount+=Number(c.remaining_amount||0);creditsByStudent.set(key,v);
+        });
+        document.getElementById("advanceBalances").innerHTML=[...creditsByStudent.values()]
+          .map(x=>'<p class="class-row"><b>'+safe(x.name)+'</b> · Advance Balance: <strong>'+formatAmount(x.amount)+'</strong></p>').join("")||'<p class="muted">No student has an advance balance yet.</p>';
+        document.getElementById("paymentStudent").onchange=()=>{
+          const id=document.getElementById("paymentStudent").value;
+          const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;
+          document.getElementById("studentFeeBalance").textContent=id?"Outstanding (including previous sessions): "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Select a student.";
+        };
+        const carryBox=document.getElementById("feeCarryForwardSummary");
+        if(carryBox){
+          const rows=[...carryForwardByStudent.values()].sort((a,b)=>String(a.student.full_name).localeCompare(String(b.student.full_name)));
+          carryBox.innerHTML=rows.map(entry=>
+            '<div class="class-row"><b>'+safe(entry.student.full_name||"Student")+' · Admission '+safe(entry.student.admission_number||"—")+'</b>'+
+            '<p>Previous pending: <strong>'+formatAmount(entry.remaining)+'</strong></p>'+
+            [...entry.years.entries()].map(([year,amount])=>'<small>'+safe(year)+': '+formatAmount(amount)+'</small>').join(" · ")+
+            '</div>'
+          ).join("")||'<p class="muted">No previous-session pending balances for students enrolled in this session.</p>';
+        }
       }
-      document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{const payments=item.fee_payments||[],paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0),due=Math.max(0,Number(item.amount)-paid),month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):(item.fee_type==="admission"?"Annual Admission Fee":"One-time / Older Fee"),status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(item.fee_type==="admission"?"Annual Admission Fee":month)+'</b>'+(teacher?'<p>Class: '+safe(item.students?.classes?.class_name||"")+' '+safe(item.students?.classes?.section||"")+'</p>':'')+'<p>Fee: '+formatAmount(item.amount)+'</p><p>Paid / Advance Adjusted: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p><small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+'</article>';}).join("")||"<p>No fee records added yet.</p>";
+
+      document.getElementById("feeLedger").innerHTML=feeRows.map(item=>{
+        const payments=item.fee_payments||[];
+        const paid=payments.reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+        const due=Math.max(0,Number(item.amount)-paid);
+        const month=item.fee_month?new Date(item.fee_month+"T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"}):(item.fee_type==="admission"?"Annual Admission Fee":"One-time / Older Fee");
+        const status=due<=0?"Paid":paid>0?"Part Paid":"Unpaid";
+        return '<article class="class-row"><b>'+safe(item.students?.full_name||"Student")+' · '+safe(item.fee_type==="admission"?"Annual Admission Fee":month)+'</b>'+
+          '<p>Fee: '+formatAmount(item.amount)+'</p><p>Paid / Advance Adjusted: '+formatAmount(paid)+' · <strong>Remaining: '+formatAmount(due)+'</strong></p>'+
+          '<small>Due Date: '+safe(formatDate(item.due_date))+' · Status: '+status+'</small>'+
+          payments.map(p=>'<p><small>Payment: '+safe(formatDate(p.payment_date))+' · '+formatAmount(p.amount_paid)+' · '+safe(p.payment_method||"")+' · Receipt '+safe(p.receipt_number||"—")+'</small></p>').join("")+
+          '</article>';
+      }).join("")||"<p>No fee records are available in this academic session yet.</p>";
+
       if(principal||parent){
         const receiptBox=document.getElementById("feeReceiptHistory");
-        receiptBox.innerHTML=receiptRows.map(r=>'<article class="class-row"><b>'+safe(r.students?.full_name||"Student")+' · Receipt '+safe(r.receipt_number||"Not numbered")+'</b><p>Date: '+safe(formatDate(r.payment_date))+' · Method: '+safe(r.payment_method||"Not specified")+'</p><p>Received: <strong>'+formatAmount(r.amount_received)+'</strong> · Applied to fees: '+formatAmount(r.amount_applied)+' · Advance credit: '+formatAmount(r.amount_credited)+'</p><button type="button" class="secondary" data-print-fee-receipt="'+safe(r.id)+'">Print Receipt</button></article>').join("")||'<p class="muted">No payment receipts are available yet.</p>';
+        receiptBox.innerHTML=receiptRows.map(r=>
+          '<article class="class-row"><b>'+safe(r.students?.full_name||"Student")+' · Receipt '+safe(r.receipt_number||"Not numbered")+'</b>'+
+          '<p>Date: '+safe(formatDate(r.payment_date))+' · Method: '+safe(r.payment_method||"Not specified")+'</p>'+
+          '<p>Received: <strong>'+formatAmount(r.amount_received)+'</strong> · Applied to fees: '+formatAmount(r.amount_applied)+' · Advance credit: '+formatAmount(r.amount_credited)+'</p>'+
+          '<button type="button" class="secondary" data-print-fee-receipt="'+safe(r.id)+'">Print Receipt</button></article>'
+        ).join("")||'<p class="muted">No payment receipts are available yet.</p>';
         receiptBox.querySelectorAll("[data-print-fee-receipt]").forEach(button=>button.addEventListener("click",()=>{
           const r=receiptRows.find(x=>x.id===button.dataset.printFeeReceipt);if(!r)return;
           const win=window.open("","_blank","width=720,height=760");if(!win){alert("Allow pop-ups to print this receipt.");return;}
