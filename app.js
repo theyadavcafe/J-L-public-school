@@ -700,7 +700,7 @@ function applyHistoricalAcademicYearReadOnly(content) {
   banner.style.cssText = "border:1px solid #d8a441;background:#fff8e8;color:#704b0d;margin-bottom:14px;padding:12px 16px";
   banner.innerHTML = '<b>Historical Session — ' + safe(yearName) + '</b><p style="margin:5px 0 0">You are viewing saved records from this session. Adding, editing, deleting, generating fees and publishing are disabled. Switch to the Active Session to make changes.</p>';
   content.prepend(banner);
-  const mutating = /save|create|delete|remove|update|publish|generate|assign|record|mark as left|re-add|reactivate|deactivate|activate|promot|cleanup|submit|reset password|enable/i;
+  const mutating = /add|save|create|delete|remove|update|publish|generate|assign|record|mark|re-add|reactivate|deactivate|activate|promot|cleanup|submit|reset password|enable|change password/i;
   content.querySelectorAll("button").forEach(button => {
     const label = (button.id + " " + button.textContent + " " + button.value).toLowerCase();
     if (mutating.test(label)) {
@@ -3851,11 +3851,26 @@ async function openDataModule(moduleName, content) {
         if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
         data=await window.JLPSOffline?.snapshot("results")||[];
       }
+      let classByStudent=new Map();
+      if(principal){
+        const {data:sessionEnrolments,error:enrolmentError}=await sb.from("student_enrollments")
+          .select("student_id,classes(class_name,section)")
+          .eq("academic_year_id",viewYear.id)
+          .in("enrollment_status",["active","completed","left","transferred"]);
+        if(enrolmentError)throw enrolmentError;
+        classByStudent=new Map((sessionEnrolments||[]).map(row=>[row.student_id,row.classes]));
+      }
       const groups=new Map();
-      (data||[]).forEach(x=>{const student=x.students||{},key=(student.admission_number||student.full_name||"Student")+"|"+(x.academic_year_id||"no-year")+"|"+x.exam_name;if(!groups.has(key))groups.set(key,{student,exam:x.exam_name,year:x.academic_years?.name||"Academic session",subjects:[]});groups.get(key).subjects.push(x);});
+      (data||[]).forEach(x=>{
+        const student=x.students||{};
+        const sessionClass=classByStudent.get(x.student_id)||student.classes||{};
+        const key=(student.admission_number||student.full_name||"Student")+"|"+(x.academic_year_id||"no-year")+"|"+x.exam_name;
+        if(!groups.has(key))groups.set(key,{student,sessionClass,exam:x.exam_name,year:x.academic_years?.name||"Academic session",subjects:[]});
+        groups.get(key).subjects.push(x);
+      });
       const html=[...groups.values()].map(g=>{
         const obtained=g.subjects.reduce((n,x)=>n+Number(x.marks_obtained||0),0),maximum=g.subjects.reduce((n,x)=>n+Number(x.max_marks||0),0),pct=maximum?obtained/maximum*100:0;
-        return '<section class="class-row result-marksheet"><h3>'+safe(g.student.full_name||"Student")+'</h3><p><b>'+safe(g.exam)+'</b> · '+safe(g.year)+' · '+safe(g.student.classes?.class_name||"")+' '+safe(g.student.classes?.section||"")+'</p><table class="data-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Maximum</th></tr></thead><tbody>'+g.subjects.map(x=>'<tr><td>'+safe(x.subject)+'</td><td>'+safe(x.marks_obtained)+'</td><td>'+safe(x.max_marks)+'</td></tr>').join("")+'</tbody></table><p><b>Total:</b> '+obtained+' / '+maximum+' &nbsp; <b>Percentage:</b> '+pct.toFixed(2)+'% &nbsp; <b>Grade:</b> '+gradeFor(pct)+'</p></section>';
+        return '<section class="class-row result-marksheet"><h3>'+safe(g.student.full_name||"Student")+'</h3><p><b>'+safe(g.exam)+'</b> · '+safe(g.year)+' · '+safe(g.sessionClass?.class_name||"")+' '+safe(g.sessionClass?.section||"")+'</p><table class="data-table"><thead><tr><th>Subject</th><th>Obtained</th><th>Maximum</th></tr></thead><tbody>'+g.subjects.map(x=>'<tr><td>'+safe(x.subject)+'</td><td>'+safe(x.marks_obtained)+'</td><td>'+safe(x.max_marks)+'</td></tr>').join("")+'</tbody></table><p><b>Total:</b> '+obtained+' / '+maximum+' &nbsp; <b>Percentage:</b> '+pct.toFixed(2)+'% &nbsp; <b>Grade:</b> '+gradeFor(pct)+'</p></section>';
       }).join("");
       document.getElementById("resultList").innerHTML=html||"<p>No results available. The Principal or assigned teacher must enter a marksheet first.</p>";
     }
