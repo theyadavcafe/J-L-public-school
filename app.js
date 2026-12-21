@@ -2248,7 +2248,7 @@ async function showCompleteStudentProfile(
   target.innerHTML = "<p>Loading the complete student profile...</p>";
 
   try {
-    const { data: student, error: studentError } = await sb
+    const { data: fetchedStudent, error: studentError } = await sb
       .from("students")
       .select(`
         id,admission_number,full_name,date_of_birth,admission_date,
@@ -2262,53 +2262,61 @@ async function showCompleteStudentProfile(
       .single();
 
     if (studentError) throw studentError;
+    let student = fetchedStudent;
+    const profileViewYear = hasRole("principal") ? await getViewAcademicYear() : null;
+    const sessionScopedProfile = hasRole("principal") && !!profileViewYear;
+    let sessionEnrollment = null;
+    if (sessionScopedProfile) {
+      const {data,error}=await sb.from("student_enrollments")
+        .select("class_id,enrollment_status,classes(class_name,section)")
+        .eq("student_id",studentId).eq("academic_year_id",profileViewYear.id).maybeSingle();
+      if(error)throw error;
+      sessionEnrollment=data||null;
+      if(!sessionEnrollment){
+        target.textContent="This student is not enrolled in "+profileViewYear.name+".";
+        return;
+      }
+      student={...student,class_id:sessionEnrollment.class_id,classes:sessionEnrollment.classes};
+    }
+    const effectiveClassId=student.class_id;
+    const historicalView=sessionScopedProfile && isHistoricalAcademicYearView();
 
     if (
       hasRole("teacher") &&
-      !profileClasses.some(item => item.id === student.class_id)
+      !profileClasses.some(item => item.id === effectiveClassId)
     ) {
       target.textContent = "You do not have permission to view this student profile.";
       return;
     }
 
     selectedStudent = student;
-    const [
-      attendanceResult,
-      feeResult,
-      homeworkResult,
-      resultResult,
-      receiptResult
-    ] = await Promise.all([
-      sb.from("attendance")
-        .select("attendance_date,status")
-        .eq("student_id", studentId)
-        .order("attendance_date", { ascending: false })
-        .range(0, 999),
+    let attendanceQuery=sb.from("attendance")
+      .select("attendance_date,status")
+      .eq("student_id",studentId);
+    if(sessionScopedProfile && effectiveClassId)attendanceQuery=attendanceQuery.eq("class_id",effectiveClassId);
 
-      sb.from("fee_records")
-        .select("id,fee_title,fee_type,amount,due_date,fee_month,academic_year_id,created_at")
-        .eq("student_id", studentId)
-        .order("created_at", { ascending: false }),
+    let feeQuery=sb.from("fee_records")
+      .select("id,fee_title,fee_type,amount,due_date,fee_month,academic_year_id,created_at")
+      .eq("student_id",studentId);
+    if(sessionScopedProfile)feeQuery=feeQuery.eq("academic_year_id",profileViewYear.id);
 
-      student.class_id
-        ? sb.from("homework")
-            .select("id,title,subject,description,due_date,created_at,class_id")
-            .eq("class_id", student.class_id)
-            .order("created_at", { ascending: false })
-            .limit(100)
-        : Promise.resolve({ data: [], error: null }),
+    const homeworkQuery=effectiveClassId
+      ? sb.from("homework").select("id,title,subject,description,due_date,created_at,class_id")
+          .eq("class_id",effectiveClassId).order("created_at",{ascending:false}).limit(100)
+      : Promise.resolve({data:[],error:null});
 
-      sb.from("results")
-        .select("exam_name,subject,marks_obtained,max_marks,academic_year_id,created_at")
-        .eq("student_id", studentId)
-        .order("created_at", { ascending: false })
-        .limit(500),
+    let resultQuery=sb.from("results")
+      .select("exam_name,subject,marks_obtained,max_marks,academic_year_id,created_at")
+      .eq("student_id",studentId);
+    if(sessionScopedProfile)resultQuery=resultQuery.eq("academic_year_id",profileViewYear.id);
 
-      sb.from("fee_receipts")
-        .select("id,amount_received,payment_date,payment_method,receipt_number,amount_applied,amount_credited")
-        .eq("student_id", studentId)
-        .order("payment_date", { ascending: false }),
- 
+    const [attendanceResult,feeResult,homeworkResult,resultResult,receiptResult]=await Promise.all([
+      attendanceQuery.order("attendance_date",{ascending:false}).range(0,999),
+      feeQuery.order("created_at",{ascending:false}),
+      homeworkQuery,
+      resultQuery.order("created_at",{ascending:false}).limit(500),
+      sb.from("fee_receipts").select("id,amount_received,payment_date,payment_method,receipt_number,amount_applied,amount_credited")
+        .eq("student_id",studentId).order("payment_date",{ascending:false})
     ]);
 
     if (attendanceResult.error) throw attendanceResult.error;
@@ -2320,7 +2328,9 @@ async function showCompleteStudentProfile(
     const attendance = attendanceResult.data || [];
     let attendanceOffset = attendance.length;
     while (attendance.length === 1000) {
-      const nextAttendance = await sb.from("attendance").select("attendance_date,status").eq("student_id", studentId).order("attendance_date", { ascending: false }).range(attendanceOffset, attendanceOffset + 999);
+      let nextAttendanceQuery=sb.from("attendance").select("attendance_date,status").eq("student_id",studentId);
+      if(sessionScopedProfile && effectiveClassId)nextAttendanceQuery=nextAttendanceQuery.eq("class_id",effectiveClassId);
+      const nextAttendance = await nextAttendanceQuery.order("attendance_date",{ascending:false}).range(attendanceOffset,attendanceOffset+999);
       if (nextAttendance.error) throw nextAttendance.error;
       attendance.push(...(nextAttendance.data || []));
       if ((nextAttendance.data || []).length < 1000) break;
@@ -2377,7 +2387,7 @@ async function showCompleteStudentProfile(
     target.innerHTML = `
       <div class="panel student-profile-card">
 
-        ${hasRole("principal") ? '<button type="button" data-edit-student>Edit Student Details</button>' : ''}
+        ${hasRole("principal") && !historicalView ? '<button type="button" data-edit-student>Edit Student Details</button>' : ''}
         <div class="row between">
           <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
 <div style="width:104px;height:104px;display:grid;place-items:center;border-radius:14px;background:#eaf1fa;color:#123b70;font-size:36px">🎓</div>
@@ -2463,7 +2473,7 @@ async function showCompleteStudentProfile(
             Payments are adjusted against outstanding dues first. Extra payment remains in Advance Balance and is adjusted against future monthly fees.
           </p>
 
-          ${hasRole("principal") ? `
+          ${hasRole("principal") && !historicalView ? `
             <div class="panel" data-student-fee-editor>
               <h4>Record Fee Payment</h4>
               <p class="muted">Previous outstanding dues will be adjusted first. Any extra amount will be saved as an advance balance and automatically applied to the next month's fee.</p>
