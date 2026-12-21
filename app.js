@@ -3689,18 +3689,18 @@ async function openDataModule(moduleName, content) {
       });
 
       let receiptRows=[];
-      if(principal||parent){
+      if(parent || (principal && currentSessionStudentIds.length)){
         let receiptOffset=0;const receiptPageSize=1000;
         while(true){
           let receiptQuery=sb.from("fee_receipts").select("id,student_id,amount_received,amount_applied,amount_credited,payment_date,payment_method,receipt_number,created_at,students(full_name,admission_number)");
-          if(principal&&currentSessionStudentIds.length)receiptQuery=receiptQuery.in("student_id",currentSessionStudentIds);
+          if(principal)receiptQuery=receiptQuery.in("student_id",currentSessionStudentIds);
           const receipts=await receiptQuery.order("payment_date",{ascending:false}).order("created_at",{ascending:false}).range(receiptOffset,receiptOffset+receiptPageSize-1);
           if(receipts.error)throw receipts.error;const rows=receipts.data||[];receiptRows.push(...rows);if(rows.length<receiptPageSize)break;receiptOffset+=receiptPageSize;
         }
       }
-      if(principal){
+      if(principal && currentSessionStudentIds.length){
         let creditQuery=sb.from("student_fee_credits").select("id,student_id,original_amount,remaining_amount,students(full_name,admission_number)").gt("remaining_amount",0).order("created_at");
-        if(currentSessionStudentIds.length)creditQuery=creditQuery.in("student_id",currentSessionStudentIds);
+        creditQuery=creditQuery.in("student_id",currentSessionStudentIds);
         const cr=await creditQuery;if(cr.error)throw cr.error;creditRows=cr.data||[];
       }
 
@@ -3713,7 +3713,7 @@ async function openDataModule(moduleName, content) {
       const currentPendingTotal=Math.max(0,currentFeeTotal-currentPaidTotal);
       const totalPending=currentPendingTotal+previousPendingTotal;
       const summaryTotalFee=currentFeeTotal+previousPendingTotal;
-      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Current Session Fees</b><p>'+formatAmount(currentFeeTotal)+'</p></div><div><b>Previous Session Pending</b><p>'+formatAmount(previousPendingTotal)+'</p></div><div><b>Paid in Current Session</b><p>'+formatAmount(currentPaidTotal)+'</p></div><div><b>Total Outstanding</b><p><strong>'+formatAmount(totalPending)+'</strong></p></div></div><p class="muted">'+(teacher?'Summary includes the fee records visible for your assigned classes.':'Previous-session arrears are calculated from original fee records after their recorded payments; the old records are not duplicated.')+'</p>';
+      document.getElementById("feeSummary").innerHTML='<div class="profile-grid"><div><b>Selected Session Fees</b><p>'+formatAmount(currentFeeTotal)+'</p></div><div><b>Previous Session Pending</b><p>'+formatAmount(previousPendingTotal)+'</p></div><div><b>Paid / Adjusted in Selected Session</b><p>'+formatAmount(currentPaidTotal)+'</p></div><div><b>Total Outstanding</b><p><strong>'+formatAmount(totalPending)+'</strong></p></div></div><p class="muted">'+(teacher?'Summary includes the fee records visible for your assigned classes.':'Previous-session arrears are calculated from original fee records after their recorded payments; the old records are not duplicated.')+'</p>';
 
       if(principal){
         const balances=new Map();
@@ -3731,13 +3731,15 @@ async function openDataModule(moduleName, content) {
         });
         const creditByStudent=new Map();
         creditRows.forEach(c=>creditByStudent.set(c.student_id,(creditByStudent.get(c.student_id)||0)+Number(c.remaining_amount||0)));
-        document.getElementById("paymentStudent").innerHTML='<option value="">Select student</option>'+studentsForPaymentOptions();
+        const paymentStudentSelect=document.getElementById("paymentStudent");
+        if(paymentStudentSelect)paymentStudentSelect.innerHTML='<option value="">Select student</option>'+studentsForPaymentOptions();
         function studentsForPaymentOptions(){
           return [...new Map([...students,...feeRows.map(x=>x.students).filter(Boolean),...creditRows.map(x=>({id:x.student_id,full_name:x.students?.full_name,admission_number:x.students?.admission_number}))].filter(x=>x?.id).map(x=>[x.id,x])).values()]
             .sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name)))
             .map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · Due '+formatAmount(balances.get(st.id)?.remaining||0)+' · Advance '+formatAmount(creditByStudent.get(st.id)||0)+'</option>').join("");
         }
-        document.getElementById("studentFeeBalance").textContent="Select a student.";
+        const studentFeeBalanceLabel=document.getElementById("studentFeeBalance");
+        if(studentFeeBalanceLabel)studentFeeBalanceLabel.textContent="Select a student.";
         const creditsByStudent=new Map();
         creditRows.forEach(c=>{
           const key=c.student_id;const v=creditsByStudent.get(key)||{name:c.students?.full_name||"Student",amount:0};
@@ -3745,10 +3747,10 @@ async function openDataModule(moduleName, content) {
         });
         document.getElementById("advanceBalances").innerHTML=[...creditsByStudent.values()]
           .map(x=>'<p class="class-row"><b>'+safe(x.name)+'</b> · Advance Balance: <strong>'+formatAmount(x.amount)+'</strong></p>').join("")||'<p class="muted">No student has an advance balance yet.</p>';
-        document.getElementById("paymentStudent").onchange=()=>{
-          const id=document.getElementById("paymentStudent").value;
+        if(paymentStudentSelect)paymentStudentSelect.onchange=()=>{
+          const id=paymentStudentSelect.value;
           const due=balances.get(id)?.remaining||0,advance=creditByStudent.get(id)||0;
-          document.getElementById("studentFeeBalance").textContent=id?"Outstanding (including previous sessions): "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Select a student.";
+          if(studentFeeBalanceLabel)studentFeeBalanceLabel.textContent=id?"Outstanding (including previous sessions): "+formatAmount(due)+" · Advance Balance: "+formatAmount(advance):"Select a student.";
         };
         const carryBox=document.getElementById("feeCarryForwardSummary");
         if(carryBox){
@@ -3853,7 +3855,7 @@ async function openDataModule(moduleName, content) {
       try {
         data=[];let offset=0;const pageSize=1000;
         while(true){
-          const page=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(full_name,admission_number,classes(class_name,section))")
+          const page=await sb.from("results").select("student_id,exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(id,full_name,admission_number,classes(class_name,section))")
             .eq("academic_year_id",viewYear.id).order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
           if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;
         }
@@ -3875,7 +3877,7 @@ async function openDataModule(moduleName, content) {
       (data||[]).forEach(x=>{
         const student=x.students||{};
         const sessionClass=classByStudent.get(x.student_id)||student.classes||{};
-        const key=(student.admission_number||student.full_name||"Student")+"|"+(x.academic_year_id||"no-year")+"|"+x.exam_name;
+        const key=(x.student_id||student.id||student.admission_number||student.full_name||"Student")+"|"+(x.academic_year_id||"no-year")+"|"+x.exam_name;
         if(!groups.has(key))groups.set(key,{student,sessionClass,exam:x.exam_name,year:x.academic_years?.name||"Academic session",subjects:[]});
         groups.get(key).subjects.push(x);
       });
