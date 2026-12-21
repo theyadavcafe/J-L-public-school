@@ -1,4 +1,4 @@
-const CACHE_NAME = "jlps-pwa-v59";
+const CACHE_NAME = "jlps-pwa-v60";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./offline.js", "./config.js", "./manifest.json", "./icon.svg"];
 const CDN_ASSETS = [
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
