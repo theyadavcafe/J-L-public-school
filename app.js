@@ -4562,8 +4562,8 @@ async function openDataModule(moduleName, content) {
       '<label id="parentLoginStudentLabel">Select Child / Children</label><select id="parentLoginStudents" multiple size="8" style="min-height:170px"></select>'+
       '<p class="muted">To select multiple children, hold Ctrl while selecting. On a Chromebook, use the Ctrl key.</p>'+
       '<button type="button" id="createParentLoginButton">Create / Update Parent Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
-      '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>'+
-      '<div class="panel"><h3>Reset Parent Password</h3><p>A new temporary password will be generated for the registered mobile number. The previous password cannot be retrieved.</p><label>Parent Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10-digit mobile number"><button id="resetFamilyButton">Generate New Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>';
+      '<div class="panel"><h3>Reset Parent Password</h3><p>A new temporary password will be generated for the registered mobile number. The previous password cannot be retrieved.</p><label>Parent Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10-digit mobile number"><button id="resetFamilyButton">Generate New Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>'+
+      '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>';
     const studentSelect=document.getElementById("parentLoginStudents");
     const linkedChildrenBox=document.getElementById("parentLoginLinkedChildren");
     const studentLabel=document.getElementById("parentLoginStudentLabel");
