@@ -4554,48 +4554,99 @@ async function openDataModule(moduleName, content) {
       if(!rows.length){list.innerHTML="<p>No eligible students remain in this previous session.</p>";return;}
       const groups=new Map();
       rows.forEach(st=>{if(!groups.has(st.previousClass))groups.set(st.previousClass,[]);groups.get(st.previousClass).push(st);});
-      let html='<div class="class-row"><label><input type="checkbox" id="promotionSelectAll" style="width:auto"> Select All as Continuing</label><b>'+rows.length+' students</b></div>';
+      let html='<div class="class-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><b>'+rows.length+' students found</b><span id="promotionSelectionSummary" class="muted">Selected: 0</span></div>';
       for(const [className,students] of groups.entries()){
         html+='<h3>'+safe(className)+'</h3>';
-        html+=students.map(st=>'<div class="class-row" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>'+safe(st.full_name)+'</b><span class="muted">Admission No. '+safe(st.admission_number||"")+'</span><label>Decision <select class="promotion-decision" data-student-id="'+safe(st.id)+'"><option value="">Choose</option><option value="continue">इस स्कूल में आगे पढ़ रहा है</option><option value="left">इस स्कूल में आगे नहीं पढ़ रहा है</option></select></label></div>').join("");
+        html+=students.map(st=>
+          '<div class="class-row promotion-student-row" data-promotion-row data-student-id="'+safe(st.id)+'" data-decision="" style="display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap">'+
+            '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>'+safe(st.full_name)+'</b><span class="muted">Admission No. '+safe(st.admission_number||"")+'</span></div>'+
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
+              '<button type="button" class="secondary" data-promotion-choice="continue" aria-pressed="false">Continue</button>'+
+              '<button type="button" class="secondary" data-promotion-choice="not_continue" aria-pressed="false">Not Continue</button>'+
+            '</div>'+
+          '</div>'
+        ).join("");
       }
       list.innerHTML=html;
-      list.querySelector("#promotionSelectAll").addEventListener("change",event=>{
-        list.querySelectorAll(".promotion-decision").forEach(sel=>sel.value=event.target.checked?"continue":"");
-        go.disabled=!list.querySelector(".promotion-decision[value='continue'],.promotion-decision[value='left']");
+      const refreshPromotionChoices=()=>{
+        const selectedRows=[...list.querySelectorAll("[data-promotion-row]")].filter(row=>
+          row.dataset.decision==="continue" || row.dataset.decision==="not_continue"
+        );
+        const continueCount=selectedRows.filter(row=>row.dataset.decision==="continue").length;
+        const leftCount=selectedRows.filter(row=>row.dataset.decision==="not_continue").length;
+        const summary=list.querySelector("#promotionSelectionSummary");
+        if(summary)summary.textContent="Selected: "+selectedRows.length+" · Continue: "+continueCount+" · Not Continue: "+leftCount;
+        go.disabled=selectedRows.length===0;
+      };
+      list.onclick=event=>{
+        const choice=event.target.closest("button[data-promotion-choice]");
+        if(!choice || !list.contains(choice))return;
+        const row=choice.closest("[data-promotion-row]");
+        if(!row)return;
+        row.dataset.decision=choice.dataset.promotionChoice;
+        row.querySelectorAll("[data-promotion-choice]").forEach(button=>{
+          const selected=button.dataset.promotionChoice===row.dataset.decision;
+          button.setAttribute("aria-pressed",selected?"true":"false");
+          button.style.background=selected
+            ? (button.dataset.promotionChoice==="continue"?"#e8f5e9":"#fff1f2")
+            : "#ffffff";
+          button.style.borderColor=selected
+            ? (button.dataset.promotionChoice==="continue"?"#16a34a":"#e11d48")
+            : "#cbd5e1";
+          button.style.color=selected
+            ? (button.dataset.promotionChoice==="continue"?"#166534":"#9f1239")
+            : "#243b53";
+          button.style.fontWeight=selected?"700":"500";
+        });
+        refreshPromotionChoices();
+      };
+      list.querySelectorAll("[data-promotion-row]").forEach(row=>{
+        row.querySelectorAll("[data-promotion-choice]").forEach(button=>{
+          button.style.minWidth="124px";
+          button.style.padding="9px 14px";
+        });
       });
-      list.querySelectorAll(".promotion-decision").forEach(sel=>sel.addEventListener("change",()=>{
-        go.disabled=!list.querySelector(".promotion-decision[value='continue'],.promotion-decision[value='left']");
-      }));
-      document.getElementById("promotionInfo").textContent="Previous session: "+previousYears.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
+      refreshPromotionChoices();
+      const promotionInfo=document.getElementById("promotionInfo");
+      promotionInfo.textContent="Previous session: "+previousYears.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
+      if(!(classes.data||[]).length){
+        promotionInfo.textContent+=" No active classes are available in the new session yet. Create the new-session classes before saving any Continue decisions. Not Continue decisions can still be saved.";
+      }
     }
     source.addEventListener("change",loadPromotionStudents);
     go.addEventListener("click",async()=>{
-      const decisions=[...list.querySelectorAll(".promotion-decision")].filter(sel=>sel.value);
-      const continueIds=decisions.filter(sel=>sel.value==="continue").map(sel=>sel.dataset.studentId);
-      const leftIds=decisions.filter(sel=>sel.value==="left").map(sel=>sel.dataset.studentId);
+      const decisions=[...list.querySelectorAll("[data-promotion-row]")].filter(row=>
+        row.dataset.decision==="continue" || row.dataset.decision==="not_continue"
+      );
+      const continueIds=decisions.filter(row=>row.dataset.decision==="continue").map(row=>row.dataset.studentId);
+      const leftIds=decisions.filter(row=>row.dataset.decision==="not_continue").map(row=>row.dataset.studentId);
       if(!continueIds.length&&!leftIds.length)return;
-      if(continueIds.length&&!target.value){alert("Select the new session class for continuing students.");return;}
-      if(!confirm("Save decisions? Continuing: "+continueIds.length+". Not continuing: "+leftIds.length+". Old fees, payments, results, attendance and parent login records will not be deleted."))return;
+      if(continueIds.length&&!target.value){
+        const status=document.getElementById("promotionStatus");
+        status.textContent="Cannot save Continue decisions yet. Create and activate the new-session classes, then select the correct target class. Not Continue decisions can be saved without a target class.";
+        return;
+      }
+      if(!confirm("Save these decisions? Continue: "+continueIds.length+". Not Continue: "+leftIds.length+". Previous-session fees, payments, results, attendance and parent links will be preserved."))return;
       go.disabled=true;
       const status=document.getElementById("promotionStatus");
-      status.textContent="Saving student decisions...";
+      status.textContent="Saving decisions securely...";
       try{
-        let promoted=0,markedLeft=0;
-        if(continueIds.length){
-          const promotedResult=await sb.rpc("principal_promote_students",{p_source_year_id:source.value,p_target_class_id:target.value,p_student_ids:continueIds});
-          if(promotedResult.error)throw promotedResult.error;
-          promoted=Number(promotedResult.data?.promoted||0);
-        }
-        if(leftIds.length){
-          const leftResult=await sb.rpc("principal_mark_students_not_continuing",{p_source_year_id:source.value,p_student_ids:leftIds});
-          if(leftResult.error)throw leftResult.error;
-          markedLeft=Number(leftResult.data?.marked_not_continuing||0);
-        }
-        status.textContent="Saved. Promoted: "+promoted+". Marked not continuing: "+markedLeft+". Old session records are preserved.";
+        const {data,error}=await sb.rpc("principal_save_student_promotion_decisions",{
+          p_source_year_id:source.value,
+          p_target_class_id:continueIds.length?target.value:null,
+          p_continue_student_ids:continueIds,
+          p_not_continue_student_ids:leftIds
+        });
+        if(error)throw error;
+        const promoted=Number(data?.promoted||0);
+        const markedLeft=Number(data?.marked_not_continuing||0);
+        status.textContent="Saved successfully. Continued: "+promoted+". Not continuing: "+markedLeft+". Previous-session records have been preserved.";
         await loadPromotionStudents();
         await loadStudents();
-      }catch(error){status.textContent="Could not save decisions: "+getErrorMessage(error);go.disabled=false;}
+      }catch(error){
+        status.textContent="Could not save decisions: "+getErrorMessage(error);
+        go.disabled=false;
+      }
     });
     return;
   }
