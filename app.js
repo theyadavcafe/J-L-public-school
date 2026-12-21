@@ -2412,7 +2412,7 @@ async function showCompleteStudentProfile(
             <div><h2>${safe(student.full_name)}</h2>
             <p class="muted">Complete Student Profile${sessionScopedProfile ? ' · '+safe(profileViewYear.name)+(historicalView?' · Historical / Read Only':'') : ''}</p>
           </div>
-          <span class="tag">${safe(student.status || "active")}</span>
+          <span class="tag">${safe(sessionEnrollment?.enrollment_status || student.status || "active")}</span>
         </div>
 
         <div class="profile-section">
@@ -2425,6 +2425,7 @@ async function showCompleteStudentProfile(
             <div><b>Admission Date</b><p>${formatDate(student.admission_date)}</p></div>
             <div><b>Class</b><p>${displayValue(student.classes?.class_name)} ${safe(student.classes?.section || "")}</p></div>
             <div><b>Student Status</b><p>${displayValue(student.status)}</p></div>
+            ${sessionScopedProfile ? '<div><b>Session Enrolment</b><p>'+displayValue(sessionEnrollment?.enrollment_status)+'</p></div>' : ''}
           </div>
         </div>
 
@@ -4954,7 +4955,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Academic Years"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">The workbook includes student and parent details, family links, attendance, fees, payments, receipts, results, homework, timetable, notices, and session records. Device push subscriptions are excluded.</p><p id="backupExportStatus" role="status"></p><div id="backupConfirmArea"></div><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
+    content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">The Excel workbook contains four sheets only: Student Master, Fee Pending, Academic Sessions, and Staff Profiles. Student and fee values are read from the live database at download time.</p><p id="backupExportStatus" role="status"></p><div id="backupConfirmArea"></div><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
     document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Enter a valid session name and date range.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session created. Select it from the list to activate it.");await loadYears();await initializePortalAcademicYearSwitcher();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
     async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;await initializePortalAcademicYearSwitcher();document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
     await loadYears();renderPendingSchoolBackupConfirmation();return;
