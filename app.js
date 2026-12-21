@@ -3426,8 +3426,10 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Fees"){
     const currentMonth=today.slice(0,7);
+    const activeFeeYear=await getActiveAcademicYear();
+    if(!activeFeeYear)throw new Error("No active academic session was found. Activate the correct session in Academic Years first.");
     content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Fees & Advance')+'</h2>'+
-      (principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">The admission fee is charged once per active student in each academic session. Set the annual rate for each class. The fee is created automatically for new admissions; use the Generate button below for existing students. Duplicate fees will not be created within a session.</p><label>Class</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><button id="generateAnnualAdmissionFees" class="secondary">Generate / Check Annual Fees for This Session</button><p id="annualAdmissionGenerateMessage" class="muted">Generate this once for existing active students. Repeating it will not create duplicate fees.</p><div id="admissionScheduleList"></div></div>' +
+      (principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">Active Session: <b>'+safe(activeFeeYear.name)+'</b>. The admission fee is charged once per active student in each academic session. Set the annual rate for each class. The fee is created automatically for new admissions; use the Generate button below for existing students. Duplicate fees will not be created within a session.</p><label>Class — '+safe(activeFeeYear.name)+'</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><button id="generateAnnualAdmissionFees" class="secondary">Generate / Check Annual Fees for This Session</button><p id="annualAdmissionGenerateMessage" class="muted">Generate this once for existing active students. Repeating it will not create duplicate fees.</p><div id="admissionScheduleList"></div></div>' +
       '<div class="panel"><h3>Session-wise Monthly Fee Setup</h3><p class="muted">Set each class monthly fee once for this academic session. The same saved rate is used for every month. You can edit rates any time; existing payments and receipts remain unchanged.</p><div id="feeScheduleList"></div><button id="saveFeeSchedule" type="button">Save All Class Fees</button><p id="feeScheduleMessage"></p><div style="margin-top:16px"><label for="monthlyFeeMonth">Select month to generate fees</label><input id="monthlyFeeMonth" type="month" value="'+currentMonth+'"><button id="generateMonthlyFees" class="secondary">Generate Selected Month Fees</button><p id="generateFeeMessage" class="muted">Choose January, February, or any month in the academic session, then generate fees for that month. Existing month records will not be duplicated.</p></div></div>'+
  
       '<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payments are applied to the oldest outstanding dues first. Any extra amount is saved as the student advance balance and automatically adjusted against the next monthly fee.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Select a student.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
@@ -3438,7 +3440,8 @@ async function openDataModule(moduleName, content) {
     let feeRows=[],creditRows=[],students=[];
     if(principal){
       const [classResult,studentResult]=await Promise.all([
-        sb.from("classes").select("id,class_name,section,academic_year_id,is_active").eq("is_active",true).order("class_name"),
+        sb.from("classes").select("id,class_name,section,academic_year_id,is_active")
+          .eq("academic_year_id",activeFeeYear.id).eq("is_active",true).order("class_name").order("section"),
         sb.from("students").select("id,full_name,admission_number").eq("status","active").order("full_name")
       ]);
       if(classResult.error)throw classResult.error;if(studentResult.error)throw studentResult.error;
@@ -3447,7 +3450,9 @@ async function openDataModule(moduleName, content) {
       const studentOptions='<option value="">Select student</option>'+students.map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · '+safe(st.admission_number||'')+'</option>').join("");
       document.getElementById("admissionScheduleClass").innerHTML=classOptions;
       async function loadAdmissionFeeSettings(){
-        const {data,error}=await sb.from("class_admission_fee_schedules").select("id,amount,classes(class_name,section),academic_years(name)").order("created_at",{ascending:false});
+        const {data,error}=await sb.from("class_admission_fee_schedules")
+          .select("id,amount,classes(class_name,section),academic_years(name)")
+          .eq("academic_year_id",activeFeeYear.id).order("created_at",{ascending:false});
         if(error)throw error;
         document.getElementById("admissionScheduleList").innerHTML='<h4>Saved Annual Admission Fees</h4>'+((data||[]).map(x=>'<p class="class-row"><b>'+safe(x.classes?.class_name||'Class')+' '+safe(x.classes?.section||'')+'</b> · '+formatAmount(x.amount)+' / academic session · '+safe(x.academic_years?.name||'Session')+'</p>').join("")||'<p class="muted">The annual admission fee has not been configured yet.</p>');
       }
@@ -3462,7 +3467,9 @@ async function openDataModule(moduleName, content) {
       });
        document.getElementById("paymentStudent").innerHTML=studentOptions;
       async function loadFeeSettings(){
-        const {data:schedules,error}=await sb.from("class_fee_schedules").select("id,class_id,academic_year_id,monthly_amount,effective_month,classes(class_name,section),academic_years(name)").order("effective_month",{ascending:false});
+        const {data:schedules,error}=await sb.from("class_fee_schedules")
+          .select("id,class_id,academic_year_id,monthly_amount,effective_month,classes(class_name,section),academic_years(name)")
+          .eq("academic_year_id",activeFeeYear.id).order("effective_month",{ascending:false});
         if(error)throw error;
         const scheduleRows=schedules||[];
         const savedByClass=new Map();
