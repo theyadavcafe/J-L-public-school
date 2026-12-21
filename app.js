@@ -4457,7 +4457,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Student Promotion"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Choose the previous session. Students are grouped by their previous class. Mark each child as continuing or not continuing. Continuing students will be added to the selected class in the new session; other records remain preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Select previous session</option></select><label>New Session Class for continuing students</label><select id="promotionTargetClass"><option value="">Select new session class</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Select a previous session to load its students.</div><button id="promoteSelectedStudents" disabled>Save Student Decisions</button><p id="promotionStatus" role="status"></p></div>';
+    content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Choose the previous session. Students are grouped by their previous class. For each student, click Continue or Not Continue once. Choose the destination class once for each previous-class group. Previous-session records remain preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Select previous session</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Select a previous session to load its students.</div><button id="promoteSelectedStudents" disabled>Save Student Decisions</button><p id="promotionStatus" role="status"></p></div>';
     const pair=await Promise.all([
       sb.from("academic_years").select("id,name,is_active,start_date,end_date").order("start_date",{ascending:false}),
       getActiveAcademicYear()
@@ -4467,7 +4467,6 @@ async function openDataModule(moduleName, content) {
     const allYears=pair[0].data||[];
     const activeYear=allYears.find(y=>y.id===pair[1].id)||pair[1];
     const source=document.getElementById("promotionSourceYear");
-    const target=document.getElementById("promotionTargetClass");
     const list=document.getElementById("promotionStudentList");
     const go=document.getElementById("promoteSelectedStudents");
 
@@ -4495,14 +4494,11 @@ async function openDataModule(moduleName, content) {
     const classes=await sb.from("classes").select("id,class_name,section")
       .eq("academic_year_id",pair[1].id).eq("is_active",true).order("class_name");
     if(classes.error)throw classes.error;
-    target.innerHTML='<option value="">Select new session class</option>'+
-      (classes.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
+    const targetClasses=classes.data||[];
 
     if(!previousYears.length){
       // The active session is still the old year in this state; never allow its classes
       // to be selected as the target for promotion into a future session.
-      target.disabled=true;
-      target.innerHTML='<option value="">Activate the new session first</option>';
       const nextSession=allYears.filter(y=>!y.is_active&&y.start_date&&activeYear.start_date&&y.start_date>activeYear.start_date)
         .sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date)))[0];
       const nextClasses=nextSession
@@ -4529,15 +4525,7 @@ async function openDataModule(moduleName, content) {
       list.textContent="Select a previous session to load its students.";
     }
     if(!previousYears.length){
-      target.disabled=true;
       go.disabled=true;
-    }else if(!(classes.data||[]).length){
-      target.disabled=true;
-      go.disabled=true;
-      document.getElementById("promotionInfo").textContent +=
-        ' कोई Active Class इस वर्तमान target session में नहीं है। पहले Classes मॉड्यूल में target classes बनाएँ।';
-    }else{
-      target.disabled=false;
     }
     async function loadPromotionStudents(){
       go.disabled=true;
@@ -4556,7 +4544,12 @@ async function openDataModule(moduleName, content) {
       rows.forEach(st=>{if(!groups.has(st.previousClass))groups.set(st.previousClass,[]);groups.get(st.previousClass).push(st);});
       let html='<div class="class-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><b>'+rows.length+' students found</b><span id="promotionSelectionSummary" class="muted">Selected: 0</span></div>';
       for(const [className,students] of groups.entries()){
-        html+='<h3>'+safe(className)+'</h3>';
+        html+='<section class="promotion-class-group" data-promotion-class-group data-previous-class="'+safe(className)+'">';
+        html+='<div class="class-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">';
+        html+='<h3 style="margin:0">Previous Class: '+safe(className)+'</h3>';
+        html+='<label style="min-width:260px">New Session Class <select class="promotion-target-class" '+(targetClasses.length?'':'disabled')+'><option value="">Select destination class</option>'+
+          targetClasses.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("")+
+          '</select></label></div>';
         html+=students.map(st=>
           '<div class="class-row promotion-student-row" data-promotion-row data-student-id="'+safe(st.id)+'" data-decision="" style="display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap">'+
             '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>'+safe(st.full_name)+'</b><span class="muted">Admission No. '+safe(st.admission_number||"")+'</span></div>'+
@@ -4566,6 +4559,7 @@ async function openDataModule(moduleName, content) {
             '</div>'+
           '</div>'
         ).join("");
+        html+='</section>';
       }
       list.innerHTML=html;
       const refreshPromotionChoices=()=>{
@@ -4609,8 +4603,8 @@ async function openDataModule(moduleName, content) {
       refreshPromotionChoices();
       const promotionInfo=document.getElementById("promotionInfo");
       promotionInfo.textContent="Previous session: "+previousYears.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
-      if(!(classes.data||[]).length){
-        promotionInfo.textContent+=" No active classes are available in the new session yet. Create the new-session classes before saving any Continue decisions. Not Continue decisions can still be saved.";
+      if(!targetClasses.length){
+        promotionInfo.textContent+=" No active classes exist in the new session yet. Create the new-session classes first. You can still save Not Continue decisions; Continue decisions need a destination class for each previous-class group.";
       }
     }
     source.addEventListener("change",loadPromotionStudents);
@@ -4618,23 +4612,36 @@ async function openDataModule(moduleName, content) {
       const decisions=[...list.querySelectorAll("[data-promotion-row]")].filter(row=>
         row.dataset.decision==="continue" || row.dataset.decision==="not_continue"
       );
-      const continueIds=decisions.filter(row=>row.dataset.decision==="continue").map(row=>row.dataset.studentId);
+      const continueRows=decisions.filter(row=>row.dataset.decision==="continue");
       const leftIds=decisions.filter(row=>row.dataset.decision==="not_continue").map(row=>row.dataset.studentId);
-      if(!continueIds.length&&!leftIds.length)return;
-      if(continueIds.length&&!target.value){
-        const status=document.getElementById("promotionStatus");
-        status.textContent="Cannot save Continue decisions yet. Create and activate the new-session classes, then select the correct target class. Not Continue decisions can be saved without a target class.";
-        return;
+      if(!continueRows.length&&!leftIds.length)return;
+
+      const continueAssignments=[];
+      const classGroups=[...list.querySelectorAll("[data-promotion-class-group]")];
+      for(const group of classGroups){
+        const groupContinueRows=[...group.querySelectorAll("[data-promotion-row]")].filter(row=>row.dataset.decision==="continue");
+        if(!groupContinueRows.length)continue;
+        const destination=group.querySelector(".promotion-target-class")?.value;
+        if(!destination){
+          const status=document.getElementById("promotionStatus");
+          status.textContent="Select a New Session Class for Previous Class: "+group.dataset.previousClass+". Each previous class needs its own destination before Continue decisions can be saved.";
+          group.querySelector(".promotion-target-class")?.focus();
+          return;
+        }
+        groupContinueRows.forEach(row=>continueAssignments.push({
+          student_id:row.dataset.studentId,
+          target_class_id:destination
+        }));
       }
-      if(!confirm("Save these decisions? Continue: "+continueIds.length+". Not Continue: "+leftIds.length+". Previous-session fees, payments, results, attendance and parent links will be preserved."))return;
+
+      if(!confirm("Save these decisions? Continue: "+continueAssignments.length+". Not Continue: "+leftIds.length+". Each previous class will be promoted to its selected destination. Previous-session records and parent links will be preserved."))return;
       go.disabled=true;
       const status=document.getElementById("promotionStatus");
       status.textContent="Saving decisions securely...";
       try{
-        const {data,error}=await sb.rpc("principal_save_student_promotion_decisions",{
+        const {data,error}=await sb.rpc("principal_save_student_promotion_by_class",{
           p_source_year_id:source.value,
-          p_target_class_id:continueIds.length?target.value:null,
-          p_continue_student_ids:continueIds,
+          p_continue_assignments:continueAssignments,
           p_not_continue_student_ids:leftIds
         });
         if(error)throw error;
