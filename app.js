@@ -4543,13 +4543,25 @@ async function openDataModule(moduleName, content) {
       const groups=new Map();
       rows.forEach(st=>{if(!groups.has(st.previousClass))groups.set(st.previousClass,[]);groups.get(st.previousClass).push(st);});
       let html='<div class="class-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><b>'+rows.length+' students found</b><span id="promotionSelectionSummary" class="muted">Selected: 0</span></div>';
+      if(!targetClasses.length){
+        html+='<div class="panel" style="border:1px solid #d97706;background:#fffbeb;margin:12px 0">';
+        html+='<b>No destination classes have been created for '+safe(pair[1].name)+' yet.</b>';
+        html+='<p>Create the new-session classes first. The Continue / Not Continue choices below can still be marked now; Continue decisions can be saved after destination classes are created.</p>';
+        html+='<button type="button" class="secondary" data-open-promotion-classes>Open Classes Management</button>';
+        html+='</div>';
+      }
       for(const [className,students] of groups.entries()){
         html+='<section class="promotion-class-group" data-promotion-class-group data-previous-class="'+safe(className)+'">';
         html+='<div class="class-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">';
         html+='<h3 style="margin:0">Previous Class: '+safe(className)+'</h3>';
-        html+='<label style="min-width:260px">New Session Class <select class="promotion-target-class" '+(targetClasses.length?'':'disabled')+'><option value="">Select destination class</option>'+
-          targetClasses.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("")+
-          '</select></label></div>';
+        if(targetClasses.length){
+          html+='<label style="min-width:260px">New Session Class <select class="promotion-target-class"><option value="">Select destination class</option>'+
+            targetClasses.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("")+
+            '</select></label>';
+        }else{
+          html+='<span class="muted">Destination class: Not created yet</span>';
+        }
+        html+='</div>';
         html+=students.map(st=>
           '<div class="class-row promotion-student-row" data-promotion-row data-student-id="'+safe(st.id)+'" data-decision="" style="display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap">'+
             '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>'+safe(st.full_name)+'</b><span class="muted">Admission No. '+safe(st.admission_number||"")+'</span></div>'+
@@ -4573,6 +4585,11 @@ async function openDataModule(moduleName, content) {
         go.disabled=selectedRows.length===0;
       };
       list.onclick=event=>{
+        const openClassesButton=event.target.closest("button[data-open-promotion-classes]");
+        if(openClassesButton && list.contains(openClassesButton)){
+          openModule("Classes");
+          return;
+        }
         const choice=event.target.closest("button[data-promotion-choice]");
         if(!choice || !list.contains(choice))return;
         const row=choice.closest("[data-promotion-row]");
@@ -4604,7 +4621,7 @@ async function openDataModule(moduleName, content) {
       const promotionInfo=document.getElementById("promotionInfo");
       promotionInfo.textContent="Previous session: "+previousYears.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
       if(!targetClasses.length){
-        promotionInfo.textContent+=" No active classes exist in the new session yet. Create the new-session classes first. You can still save Not Continue decisions; Continue decisions need a destination class for each previous-class group.";
+        promotionInfo.textContent+=" The active new session has no classes yet. Use Open Classes Management above to create them. Continue decisions need a destination class for each previous-class group.";
       }
     }
     source.addEventListener("change",loadPromotionStudents);
