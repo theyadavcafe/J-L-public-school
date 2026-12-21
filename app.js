@@ -4459,20 +4459,79 @@ async function openDataModule(moduleName, content) {
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
     content.innerHTML='<h2>Student Promotion</h2><div class="panel"><p>Choose the previous session. Students are grouped by their previous class. Mark each child as continuing or not continuing. Continuing students will be added to the selected class in the new session; other records remain preserved.</p><label>Previous Academic Session</label><select id="promotionSourceYear"><option value="">Select previous session</option></select><label>New Session Class for continuing students</label><select id="promotionTargetClass"><option value="">Select new session class</option></select><p id="promotionInfo" class="muted"></p><div id="promotionStudentList">Select a previous session to load its students.</div><button id="promoteSelectedStudents" disabled>Save Student Decisions</button><p id="promotionStatus" role="status"></p></div>';
     const pair=await Promise.all([
-      sb.from("academic_years").select("id,name,is_active").order("start_date",{ascending:false}),
+      sb.from("academic_years").select("id,name,is_active,start_date,end_date").order("start_date",{ascending:false}),
       getActiveAcademicYear()
     ]);
     if(pair[0].error)throw pair[0].error;
     if(!pair[1])throw new Error("Create and activate the new academic session first.");
-    const years=(pair[0].data||[]).filter(y=>!y.is_active);
+    const allYears=pair[0].data||[];
+    const activeYear=allYears.find(y=>y.id===pair[1].id)||pair[1];
     const source=document.getElementById("promotionSourceYear");
     const target=document.getElementById("promotionTargetClass");
     const list=document.getElementById("promotionStudentList");
     const go=document.getElementById("promoteSelectedStudents");
-    source.innerHTML='<option value="">Select previous session</option>'+years.map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
-    const classes=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",pair[1].id).eq("is_active",true).order("class_name");
+
+    // Only show genuinely earlier sessions that actually contain active student enrolments.
+    // This prevents a newly created empty future session from appearing as the previous session.
+    const enrollmentCheck=await sb.from("student_enrollments")
+      .select("academic_year_id,enrollment_status,students!inner(status)")
+      .eq("enrollment_status","active");
+    if(enrollmentCheck.error)throw enrollmentCheck.error;
+    const activeStudentCounts=new Map();
+    (enrollmentCheck.data||[]).forEach(row=>{
+      if(String(row.students?.status||"").toLowerCase()!=="active")return;
+      activeStudentCounts.set(row.academic_year_id,(activeStudentCounts.get(row.academic_year_id)||0)+1);
+    });
+    const previousYears=allYears.filter(y=>
+      !y.is_active &&
+      y.start_date &&
+      activeYear.start_date &&
+      y.start_date < activeYear.start_date &&
+      (activeStudentCounts.get(y.id)||0)>0
+    );
+    source.innerHTML='<option value="">Select previous session</option>'+
+      previousYears.map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+' ('+activeStudentCounts.get(y.id)+' students)</option>').join("");
+
+    const classes=await sb.from("classes").select("id,class_name,section")
+      .eq("academic_year_id",pair[1].id).eq("is_active",true).order("class_name");
     if(classes.error)throw classes.error;
-    target.innerHTML='<option value="">Select new session class</option>'+(classes.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
+    target.innerHTML='<option value="">Select new session class</option>'+
+      (classes.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
+
+    if(!previousYears.length){
+      const nextSession=allYears.filter(y=>!y.is_active&&y.start_date&&activeYear.start_date&&y.start_date>activeYear.start_date)
+        .sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date)))[0];
+      const nextClasses=nextSession
+        ? await sb.from("classes").select("id").eq("academic_year_id",nextSession.id)
+        : {data:[]};
+      if(nextClasses.error)throw nextClasses.error;
+      const nextClassCount=(nextClasses.data||[]).length;
+      source.disabled=true;
+      go.disabled=true;
+      const instructions=nextSession
+        ? 'कोई पिछला सेशन चुनने योग्य नहीं मिला। अभी "'+safe(activeYear.name)+'" Active है और इसमें enrolled बच्चे हैं। "'+
+          safe(nextSession.name)+'" अभी Inactive है। पहले Academic Years में "'+safe(nextSession.name)+
+          '" को Activate करें। फिर Classes में उस सेशन की कक्षाएँ बनाएँ। उसके बाद यहाँ लौटें—पुराने सेशन के बच्चे अपने-आप सूची में आएँगे।'
+        : 'इस समय किसी पुराने सेशन में सक्रिय विद्यार्थी enrolment नहीं मिले। पहले सही Academic Session और उसकी कक्षाएँ तैयार करें।';
+      document.getElementById("promotionInfo").textContent=instructions;
+      list.textContent='अभी Promotion उपलब्ध नहीं है। पुराने सेशन का डेटा सुरक्षित है; कोई विद्यार्थी नहीं हटाया गया है।';
+      if(nextSession&&nextClassCount===0){
+        list.textContent+=' नए सेशन में अभी कोई Class record भी नहीं है। Activate करने के बाद Classes मॉड्यूल में कक्षाएँ बनाना जरूरी है।';
+      }
+    }else{
+      source.disabled=false;
+      document.getElementById("promotionInfo").textContent=
+        'Target active session: '+activeYear.name+'. Previous-session list shows only earlier sessions that contain active enrolled students.';
+      list.textContent="Select a previous session to load its students.";
+    }
+    if(!(classes.data||[]).length){
+      target.disabled=true;
+      go.disabled=true;
+      document.getElementById("promotionInfo").textContent +=
+        ' कोई Active Class इस वर्तमान session में नहीं है। पहले Classes मॉड्यूल में target classes बनाएँ।';
+    }else{
+      target.disabled=false;
+    }
     async function loadPromotionStudents(){
       go.disabled=true;
       if(!source.value){list.textContent="Select a previous session first.";return;}
@@ -4501,7 +4560,7 @@ async function openDataModule(moduleName, content) {
       list.querySelectorAll(".promotion-decision").forEach(sel=>sel.addEventListener("change",()=>{
         go.disabled=!list.querySelector(".promotion-decision[value='continue'],.promotion-decision[value='left']");
       }));
-      document.getElementById("promotionInfo").textContent="Previous session: "+years.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
+      document.getElementById("promotionInfo").textContent="Previous session: "+previousYears.find(y=>y.id===source.value)?.name+" · New session: "+pair[1].name;
     }
     source.addEventListener("change",loadPromotionStudents);
     go.addEventListener("click",async()=>{
