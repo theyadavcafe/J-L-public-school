@@ -654,10 +654,12 @@ async function initializePortalAcademicYearSwitcher() {
   if (error) throw error;
   portalAcademicYears = data || [];
   const active = portalAcademicYears.find(year => year.is_active) || await getActiveAcademicYear();
-  if (!selectedPortalAcademicYear || !portalAcademicYears.some(year => year.id === selectedPortalAcademicYear.id)) {
-    selectedPortalAcademicYear = active ? portalAcademicYears.find(year => year.id === active.id) || active : null;
+  if (selectedPortalAcademicYear) {
+    selectedPortalAcademicYear = portalAcademicYears.find(year => year.id === selectedPortalAcademicYear.id) || null;
   }
-  if (!selectedPortalAcademicYear && active) selectedPortalAcademicYear = active;
+  if (!selectedPortalAcademicYear && active) {
+    selectedPortalAcademicYear = portalAcademicYears.find(year => year.id === active.id) || active;
+  }
   container.innerHTML = '<label for="portalSessionView" style="display:flex;align-items:center;gap:8px;margin:0;font-size:12px;color:#52657a;font-weight:700">VIEW SESSION' +
     '<select id="portalSessionView" style="min-width:150px;max-width:190px;padding:7px 10px;border:1px solid #cbd8e8;border-radius:8px;background:#fff;color:#123b70;font-weight:600">' +
     portalAcademicYears.map(year => '<option value="' + safe(year.id) + '">' + safe(year.name) + (year.is_active ? ' (Active)' : '') + '</option>').join("") +
@@ -4953,8 +4955,8 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Academic Years"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
     content.innerHTML='<h2>Academic Session Management</h2><div class="panel"><h3>Create Session</h3><label>Session Name</label><input id="yearName" placeholder="2027-2028"><label>Start Date</label><input id="yearStart" type="date"><label>End Date</label><input id="yearEnd" type="date"><button type="button" onclick="exportSchoolBackup()">Download Full Excel Backup</button><p class="muted">The workbook includes student and parent details, family links, attendance, fees, payments, receipts, results, homework, timetable, notices, and session records. Device push subscriptions are excluded.</p><p id="backupExportStatus" role="status"></p><div id="backupConfirmArea"></div><button id="createYear">Create Session</button><p id="yearMessage"></p></div><div class="panel"><h3>Available Sessions</h3><div id="yearList">Loading...</div></div>';
-    document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Enter a valid session name and date range.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session created. Select it from the list to activate it.");await loadYears();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
-    async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
+    document.getElementById("createYear").addEventListener("click",async()=>{const name=document.getElementById("yearName").value.trim(),start_date=document.getElementById("yearStart").value,end_date=document.getElementById("yearEnd").value;if(!name||!start_date||!end_date||end_date<=start_date){msg("yearMessage","Enter a valid session name and date range.",true);return;}try{const {error}=await sb.from("academic_years").insert({name,start_date,end_date,is_active:false});if(error)throw error;msg("yearMessage","Session created. Select it from the list to activate it.");await loadYears();await initializePortalAcademicYearSwitcher();}catch(e){msg("yearMessage",getErrorMessage(e),true);}});
+    async function loadYears(){const r=await sb.from("academic_years").select("id,name,start_date,end_date,is_active").order("start_date",{ascending:false});if(r.error)throw r.error;await initializePortalAcademicYearSwitcher();document.getElementById("yearList").innerHTML=(r.data||[]).map(y=>'<div class="class-row"><b>'+safe(y.name)+'</b><p>'+safe(formatDate(y.start_date))+' – '+safe(formatDate(y.end_date))+'</p><strong>'+(y.is_active?"ACTIVE SESSION":"Inactive")+'</strong>'+(y.is_active?"":' <button onclick="activateAcademicYear(\''+safe(y.id)+'\')">Set Active</button>')+'</div>').join("")||"<p>No sessions.</p>";}
     await loadYears();renderPendingSchoolBackupConfirmation();return;
   }
 
@@ -5034,10 +5036,18 @@ async function removeTeacherAssignment(id) {
 }
 
 async function activateAcademicYear(id) {
-  if(!hasRole("principal")||!confirm("Activate this session? The currently active session will be deactivated."))return;
+  if(!hasRole("principal"))return;
+  if(isHistoricalAcademicYearView()){
+    alert("Switch to the Active Session view before changing which academic year is active.");
+    return;
+  }
+  if(!confirm("Activate this session? The currently active session will be deactivated."))return;
   const {error}=await sb.rpc("set_active_academic_year",{p_year_id:id});
   if(error){alert(getErrorMessage(error));return;}
-  await getActiveAcademicYear();await openModule("Academic Years");
+  selectedPortalAcademicYear=null;
+  await getActiveAcademicYear();
+  await initializePortalAcademicYearSwitcher();
+  await openModule("Academic Years");
 }
 
 
