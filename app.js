@@ -3307,12 +3307,14 @@ async function openDataModule(moduleName, content) {
   const today = new Date().toLocaleDateString("en-CA");
 
   if(moduleName==="Attendance"){
-    content.innerHTML='<h2>Attendance Management</h2>'+
-      (!parent?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Select a class.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
+    const attendanceViewYear=await getViewAcademicYear();
+    const historicalAttendance=isHistoricalAcademicYearView();
+    content.innerHTML='<h2>Attendance Management — '+safe(attendanceViewYear?.name||"Academic Session")+'</h2>'+
+      (!parent&&!historicalAttendance?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Select a class.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
       '<div class="panel"><h3>Attendance History</h3>'+
       (!parent?'<label>History Class</label><select id="attHistoryClass"></select>':'')+
       '<div id="attHistory">Loading...</div><div id="attHistoryDetails"></div></div>';
-    if(!parent){
+    if(!parent&&!historicalAttendance){
       const classes=await classesForUser(), sel=document.getElementById("attClass");sel.innerHTML=optionClasses(classes);
       const loadRoster=async()=>{
         const cid=sel.value,date=document.getElementById("attDate").value,box=document.getElementById("attRoster"),save=document.getElementById("saveAttendance");
@@ -3322,7 +3324,9 @@ async function openDataModule(moduleName, content) {
           let sr,ar;
           try {
             [sr,ar]=await Promise.all([
-              sb.from("students").select("id,full_name,admission_number,roll_number").eq("class_id",cid).eq("status","active").order("roll_number",{ascending:true,nullsFirst:false}).order("full_name",{ascending:true}),
+              sb.from("student_enrollments").select("students!inner(id,full_name,admission_number,roll_number,status)")
+                .eq("academic_year_id",attendanceViewYear.id).eq("class_id",cid)
+                .in("enrollment_status",["active","completed","left","transferred"]),
               sb.from("attendance").select("student_id,status").eq("class_id",cid).eq("attendance_date",date)
             ]);
             if(sr.error)throw sr.error;if(ar.error)throw ar.error;
@@ -3334,17 +3338,18 @@ async function openDataModule(moduleName, content) {
             ar={data:await window.JLPSOffline?.snapshot("attendance:"+cid+":"+date)||[]};
             if(!sr.data.length)throw new Error("The student roster for this class is not available in the offline cache. Open Attendance once while online.");
           }
+          const roster=(sr.data||[]).map(item=>item.students).filter(Boolean);
           const map=new Map((ar.data||[]).map(x=>[x.student_id,x.status]));
-          box.innerHTML=(sr.data||[]).map(s=>{
-            const current=map.get(s.id)||"present";
-            return '<div class="class-row attendance-row" data-id="'+safe(s.id)+'" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">'+
-              '<strong class="attendance-roll">#'+safe(s.roll_number??"—")+'</strong>'+
-              '<b class="attendance-student-name">'+safe(s.full_name)+'</b>'+
-              '<label class="attendance-choice"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="absent" '+(current==="absent"?"checked":"")+'> Absent</label>'+
-              '<label class="attendance-choice"><input type="radio" class="att-status" name="att-'+safe(s.id)+'" value="present" '+(current!=="absent"?"checked":"")+'> Present</label>'+
+          box.innerHTML=roster.map(student=>{
+            const current=map.get(student.id)||"present";
+            return '<div class="class-row attendance-row" data-id="'+safe(student.id)+'" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">'+
+              '<strong class="attendance-roll">#'+safe(student.roll_number??"—")+'</strong>'+
+              '<b class="attendance-student-name">'+safe(student.full_name)+'</b>'+
+              '<label class="attendance-choice"><input type="radio" class="att-status" name="att-'+safe(student.id)+'" value="absent" '+(current==="absent"?"checked":"")+'> Absent</label>'+
+              '<label class="attendance-choice"><input type="radio" class="att-status" name="att-'+safe(student.id)+'" value="present" '+(current!=="absent"?"checked":"")+'> Present</label>'+
             '</div>';
-          }).join("")||"<p>No active students.</p>";
-          save.disabled=!(sr.data||[]).length;
+          }).join("")||"<p>No enrolled students.</p>";
+          save.disabled=!roster.length;
         }catch(e){box.textContent=getErrorMessage(e);save.disabled=true;}
       };
       sel.addEventListener("change",loadRoster);document.getElementById("attDate").addEventListener("change",loadRoster);
@@ -3394,15 +3399,17 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Homework"){
+    const homeworkViewYear=await getViewAcademicYear();
+    const historicalHomework=isHistoricalAcademicYearView();
     const homeworkSubjects = [
       "Hindi","English","Mathematics","Science","SST","GK","GS",
       "Computer","Sanskrit","EVS","Urdu","Drawing / Art","Art & Craft",
       "Moral Science","Value Education","Physical Education","Library","Other Subject"
     ];
     content.innerHTML='<h2>Homework & Assignments</h2>'+
-      (!parent?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
+      (!parent&&!historicalHomework?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
       '<div class="panel"><h3>'+(parent?'Homework for Your Children':'Published Homework')+'</h3><div id="hwList">Loading...</div></div>';
-    if(!parent){
+    if(!parent&&!historicalHomework){
       const classes=await classesForUser();
       document.getElementById("hwClass").innerHTML=optionClasses(classes);
       const subjectBox=document.getElementById("hwSubjectList");
@@ -3455,15 +3462,22 @@ async function openDataModule(moduleName, content) {
       try {
         data=[];let offset=0;const pageSize=1000;
         while(true){
-          const page=await sb.from("homework")
+          let homeworkQuery=sb.from("homework")
             .select("id,batch_id,class_id,title,subject,description,due_date,created_at,classes(class_name,section)")
-            .order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
+            .order("created_at",{ascending:false});
+          if(!parent){
+            const visibleClasses=await classesForUser();
+            const visibleClassIds=visibleClasses.map(item=>item.id);
+            if(!visibleClassIds.length)break;
+            homeworkQuery=homeworkQuery.in("class_id",visibleClassIds);
+          }
+          const page=await homeworkQuery.range(offset,offset+pageSize-1);
           if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;
         }
-        await window.JLPSOffline?.snapshot("homework",data);
+        await window.JLPSOffline?.snapshot("homework:"+homeworkViewYear.id,data);
       } catch(fetchError) {
         if(!window.JLPSOffline?.isNetworkError(fetchError))throw fetchError;
-        data=await window.JLPSOffline?.snapshot("homework")||[];
+        data=await window.JLPSOffline?.snapshot("homework:"+homeworkViewYear.id)||[];
       }
       const grouped=new Map();
       (data||[]).forEach(item=>{
