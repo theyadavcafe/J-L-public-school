@@ -4307,7 +4307,7 @@ async function openDataModule(moduleName, content) {
     try {
       [tr,cr]=await Promise.all([
         sb.from("profiles").select("user_id,full_name,phone,can_publish_notices,is_active").eq("role","teacher").order("full_name"),
-        sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")
+        (async()=>{let q=sb.from("classes").select("id,class_name,section,academic_year_id,is_active").eq("academic_year_id",activeYear.id);if(!teacherHistoricalView)q=q.eq("is_active",true);return await q.order("class_name");})()
       ]);
       if(tr.error)throw tr.error;if(cr.error)throw cr.error;
       await window.JLPSOffline?.snapshot("teacherProfiles",tr.data||[]);
@@ -4373,13 +4373,17 @@ async function openDataModule(moduleName, content) {
       const box = document.getElementById("teacherPermissions");
       if (!box) return;
       box.innerHTML = (tr.data || []).map(t =>
-        '<div class="class-row"><div><b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + '<p class="muted">' + (t.is_active === false ? 'Inactive — login blocked' : 'Active') + ' · Notices: ' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</p></div><div><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> Notice permission</label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Details</button><button type="button" data-toggle-teacher="' + safe(t.user_id) + '" data-active="' + (t.is_active === false ? 'false' : 'true') + '">' + (t.is_active === false ? 'Reactivate' : 'Deactivate') + '</button></div></div>'
+        teacherHistoricalView
+          ? '<div class="class-row"><b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + '<p class="muted">' + (t.is_active === false ? 'Inactive account' : 'Active account') + ' · School-wide staff profile</p></div>'
+          : '<div class="class-row"><div><b>' + safe(t.full_name) + '</b> · ' + safe(t.phone || '') + '<p class="muted">' + (t.is_active === false ? 'Inactive — login blocked' : 'Active') + ' · Notices: ' + (t.can_publish_notices ? 'Allowed' : 'Not allowed') + '</p></div><div><label><input type="checkbox" data-teacher-permission="' + safe(t.user_id) + '" ' + (t.can_publish_notices ? 'checked' : '') + ' style="width:auto"> Notice permission</label><button type="button" data-edit-teacher="' + safe(t.user_id) + '">Edit Details</button><button type="button" data-toggle-teacher="' + safe(t.user_id) + '" data-active="' + (t.is_active === false ? 'false' : 'true') + '">' + (t.is_active === false ? 'Reactivate' : 'Deactivate') + '</button></div></div>'
       ).join("") || "<p>No teacher accounts yet.</p>";
-      box.querySelectorAll("[data-teacher-permission]").forEach(input => input.addEventListener("change", () => setTeacherNoticePermission(input.dataset.teacherPermission,input.checked)));
-      box.querySelectorAll("[data-edit-teacher]").forEach(button => button.addEventListener("click", () => {
-        const teacher = (tr.data || []).find(item => item.user_id === button.dataset.editTeacher);
-        if (teacher) editTeacherAccount(teacher.user_id, teacher.full_name, teacher.phone || "");
-      }));
+      if (!teacherHistoricalView) {
+        box.querySelectorAll("[data-teacher-permission]").forEach(input => input.addEventListener("change", () => setTeacherNoticePermission(input.dataset.teacherPermission,input.checked)));
+        box.querySelectorAll("[data-edit-teacher]").forEach(button => button.addEventListener("click", () => {
+          const teacher = (tr.data || []).find(item => item.user_id === button.dataset.editTeacher);
+          if (teacher) editTeacherAccount(teacher.user_id, teacher.full_name, teacher.phone || "");
+        }));
+      }
       if (!navigator.onLine) box.querySelectorAll("input,button").forEach(control => { if (!control.hasAttribute("data-remove-assignment")) control.disabled = true; });
       box.querySelectorAll("[data-toggle-teacher]").forEach(button => button.addEventListener("click", async () => {
         const teacher = (tr.data || []).find(item => item.user_id === button.dataset.toggleTeacher);
@@ -4430,11 +4434,14 @@ async function openDataModule(moduleName, content) {
     async function loadAssignments(){
       let rows=[];
       try {
-        const r=await sb.from("teacher_assignments").select("id,teacher_user_id,is_class_incharge,assignment_type,classes(class_name,section)").order("created_at",{ascending:false});
-        if(r.error)throw r.error;rows=r.data||[];await window.JLPSOffline?.snapshot("teacherAssignments",rows);
+        const r=await sb.from("teacher_assignments")
+          .select("id,teacher_user_id,is_class_incharge,assignment_type,classes!inner(class_name,section,academic_year_id)")
+          .eq("classes.academic_year_id",teacherViewYear.id)
+          .order("created_at",{ascending:false});
+        if(r.error)throw r.error;rows=r.data||[];await window.JLPSOffline?.snapshot("teacherAssignments:"+teacherViewYear.id,rows);
       } catch(error) {
         if(!window.JLPSOffline?.isNetworkError(error))throw error;
-        rows=await window.JLPSOffline?.snapshot("teacherAssignments")||[];
+        rows=await window.JLPSOffline?.snapshot("teacherAssignments:"+teacherViewYear.id)||[];
       }
       const map=new Map((tr.data||[]).map(t=>[t.user_id,t]));
       const roleLabels={class_teacher:"Class Teacher",class_incharge:"Class In-charge",extra_teacher:"Extra Teacher",subject_teacher:"Subject Teacher"};
