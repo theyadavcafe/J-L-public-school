@@ -1522,6 +1522,7 @@ async function openModule(moduleName, fromHistory = false) {
 
 async function openStudents(content) {
   const isPrincipal = hasRole("principal");
+  const historicalView = isHistoricalAcademicYearView();
   let teacherInchargeClasses = [];
 
   if (hasRole("teacher")) {
@@ -1538,7 +1539,7 @@ async function openStudents(content) {
     }
   }
   const canTeacherAdd = hasRole("teacher") && teacherInchargeClasses.length > 0;
-  const canAddStudent = isPrincipal || canTeacherAdd;
+  const canAddStudent = !historicalView && (isPrincipal || canTeacherAdd);
 
   content.innerHTML = `
     <h2>Student Management</h2>
@@ -1798,9 +1799,9 @@ async function loadProfileClasses() {
     let classes = [];
 
     if (hasRole("principal")) {
-      const year = await getActiveAcademicYear();
+      const year = await getViewAcademicYear();
 
-      if (!year) throw new Error("No active academic year was found.");
+      if (!year) throw new Error("No academic session was found.");
 
       const { data, error } = await sb
         .from("classes")
@@ -1895,17 +1896,21 @@ async function loadProfileStudents() {
   }
 
   try {
-    const { data, error } = await sb
-      .from("students")
-      .select("id,full_name,admission_number,roll_number")
+    const viewYear = await getViewAcademicYear();
+    if (!viewYear) throw new Error("No academic session is selected.");
+    const { data, error } = await sb.from("student_enrollments")
+      .select("student_id,enrollment_status,students!inner(id,full_name,admission_number,roll_number,status),classes!inner(class_name,section)")
+      .eq("academic_year_id", viewYear.id)
       .eq("class_id", classId)
-      .eq("status", "active")
-      .order("roll_number",{ascending:true,nullsFirst:false})
-      .order("full_name",{ascending:true});
-
+      .in("enrollment_status", ["active","completed","left","transferred"])
+      .order("created_at", {ascending:true});
     if (error) throw error;
 
-    profileStudents = data || [];
+    profileStudents = (data || []).filter(item => item.students).map(item => ({
+      ...item.students,
+      enrollment_status:item.enrollment_status,
+      session_class:item.classes
+    })).sort((a,b) => Number(a.roll_number||0)-Number(b.roll_number||0) || String(a.full_name).localeCompare(String(b.full_name)));
 
     studentSelect.innerHTML = `
       <option value="">Select Student</option>
@@ -2102,89 +2107,70 @@ async function saveStudent(event) {
 async function loadStudents() {
   const list = document.getElementById("studentList");
   if (!list) return;
-
   list.textContent = "Loading students...";
 
   try {
-    let studentsQuery = sb
-      .from("students")
-      .select(`
-        id,
-        admission_number,
-        full_name,
-        roll_number,
-        status,
-        class_id,
-        classes(class_name,section)
-      `)
-      .order("roll_number", { ascending: true, nullsFirst: false })
-      .order("full_name", { ascending: true });
+    const year = await getViewAcademicYear();
+    if (!year) throw new Error("No academic session is selected.");
+    let enrolmentQuery = sb.from("student_enrollments")
+      .select("student_id,enrollment_status,students!inner(id,admission_number,full_name,roll_number,status),classes!inner(id,class_name,section)")
+      .eq("academic_year_id", year.id)
+      .in("enrollment_status", ["active","completed","left","transferred"])
+      .order("created_at", {ascending:true});
 
     if (hasRole("teacher")) {
       const assignedClassIds = profileClasses.map(item => item.id);
       if (!assignedClassIds.length) {
-        list.innerHTML = "<p>No class is assigned to you in the active academic session.</p>";
+        list.innerHTML = "<p>No class is assigned to you in this academic session.</p>";
         return;
       }
-      studentsQuery = studentsQuery.in("class_id", assignedClassIds).eq("status", "active");
+      enrolmentQuery = enrolmentQuery.in("class_id", assignedClassIds).eq("enrollment_status","active");
     }
-    const { data, error } = await studentsQuery;
-    if (error) throw error;
 
+    const {data:enrolments,error}=await enrolmentQuery;
+    if(error)throw error;
+    const data=(enrolments||[]).filter(item=>item.students&&item.classes).map(item=>({
+      ...item.students,
+      enrollment_status:item.enrollment_status,
+      session_class:item.classes,
+      class_id:item.class_id
+    }));
     list.innerHTML = `
       <table>
-        <thead>
-          <tr>
-            <th>Roll No.</th>
-            <th>Admission No.</th>
-            <th>Name</th>
-            <th>Class</th>
-            <th>Status</th>
-            <th>Profile</th>
-            ${hasRole("principal") ? "<th>School Status</th><th>Select Family</th>" : ""}
-          </tr>
-        </thead>
+        <thead><tr>
+          <th>Roll No.</th><th>Admission No.</th><th>Name</th><th>Class</th><th>Session Enrolment</th><th>Profile</th>
+          ${hasRole("principal") && !isHistoricalAcademicYearView() ? "<th>School Status</th><th>Select Family</th>" : ""}
+        </tr></thead>
         <tbody>
-          ${(data || []).map(s => `
+          ${data.map(student => `
             <tr>
-              <td>${displayValue(s.roll_number)}</td>
-              <td>${displayValue(s.admission_number)}</td>
-              <td>${safe(s.full_name)}</td>
-              <td>${safe(s.classes?.class_name || "Not assigned")}
-                ${safe(s.classes?.section || "")}</td>
-              <td>${String(s.status).toLowerCase() === "left" ? "School Left" : displayValue(s.status)}</td>
-              <td>
-                <button onclick="showCompleteStudentProfile('${safe(s.id)}','studentCompleteProfile')">
-                  View
-                </button>
-              </td>
-              ${hasRole("principal") ? `
+              <td>${displayValue(student.roll_number)}</td>
+              <td>${displayValue(student.admission_number)}</td>
+              <td>${safe(student.full_name)}</td>
+              <td>${safe(student.session_class.class_name)} ${safe(student.session_class.section||"")}</td>
+              <td>${safe(student.enrollment_status)}</td>
+              <td><button onclick="showCompleteStudentProfile('${safe(student.id)}','studentCompleteProfile')">View</button></td>
+              ${hasRole("principal") && !isHistoricalAcademicYearView() ? `
                 <td>
-                  ${String(s.status).toLowerCase() === "active"
-                    ? '<button type="button" class="secondary" data-mark-student-left="' + safe(s.id) + '">Mark as Left</button>'
-                    : (String(s.status).toLowerCase() === "left" ? '<button type="button" data-readmit-student="' + safe(s.id) + '">Re-Add Student</button>' : '<span class="muted">No action</span>')}
+                  ${String(student.status).toLowerCase() === "active"
+                    ? '<button type="button" class="secondary" data-mark-student-left="' + safe(student.id) + '">Mark as Left</button>'
+                    : (String(student.status).toLowerCase() === "left" ? '<button type="button" data-readmit-student="' + safe(student.id) + '">Re-Add Student</button>' : '<span class="muted">No action</span>')}
                 </td>
-                <td>
-                  <input type="checkbox" class="family-student"
-                    value="${safe(s.id)}" style="width:auto">
-                </td>
+                <td><input type="checkbox" class="family-student" value="${safe(student.id)}" style="width:auto"></td>
               ` : ""}
             </tr>
           `).join("")}
         </tbody>
       </table>
-      ${!data?.length ? "<p>No student records found.</p>" : ""}
+      ${!data.length ? "<p>No students are enrolled in this academic session.</p>" : ""}
     `;
 
-    if (hasRole("principal")) {
-      list.querySelectorAll("[data-mark-student-left]").forEach(button => {
-        button.addEventListener("click", () => markStudentLeft(button.dataset.markStudentLeft));
-      });
-      list.querySelectorAll("[data-readmit-student]").forEach(button => {
-        button.addEventListener("click", () => showReAdmitStudentPanel(button.dataset.readmitStudent));
-      });
+    if (hasRole("principal") && !isHistoricalAcademicYearView()) {
+      list.querySelectorAll("[data-mark-student-left]").forEach(button =>
+        button.addEventListener("click", () => markStudentLeft(button.dataset.markStudentLeft)));
+      list.querySelectorAll("[data-readmit-student]").forEach(button =>
+        button.addEventListener("click", () => showReAdmitStudentPanel(button.dataset.readmitStudent)));
     }
-
   } catch (error) {
     list.textContent = "Student loading error: " + getErrorMessage(error);
   }
