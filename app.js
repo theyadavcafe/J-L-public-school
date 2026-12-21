@@ -4474,7 +4474,7 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Year-end Cleanup"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Download the full Excel backup for this session first. Only selected records will be deleted. Student profiles, parent records, child links, classes, and login accounts will not be deleted by this tool.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
+    content.innerHTML='<h2>Year-end Selective Data Cleanup</h2><div class="cleanup-warning">Download the full Excel backup for this session first. Use Select All to select every listed category, or select whole categories individually. Student cleanup removes only this session’s enrollment links; student master profiles, parent records, child links, classes, and login accounts are retained. Deleting fee records also deletes their linked fee payment rows. Shared legacy notices and fee receipts/credits are retained.</div><label>Academic Session</label><select id="cleanupYearSelect"><option value="">Loading sessions...</option></select><button id="loadYearCleanup">Preview Records</button><div id="yearCleanupRows"></div><button id="runYearCleanup" disabled>Delete Selected Records</button><p id="yearCleanupStatus"></p>';
     const yr=await sb.from("academic_years").select("id,name").eq("is_active",false).order("start_date",{ascending:false});if(yr.error)throw yr.error;
     document.getElementById("cleanupYearSelect").innerHTML='<option value="">'+((yr.data||[]).length?"Select an inactive session":"No inactive sessions available")+'</option>'+(yr.data||[]).map(y=>'<option value="'+safe(y.id)+'">'+safe(y.name)+'</option>').join("");
     if(!(yr.data||[]).length)document.getElementById("yearCleanupStatus").textContent="No inactive academic sessions are available. Create and activate a new session before cleaning an older session.";
@@ -4506,29 +4506,43 @@ async function openDataModule(moduleName, content) {
         const specs=[
           {key:"attendance",label:"Attendance",query:()=>sb.from("attendance").select("id,attendance_date,status,student_id,class_id,students(full_name)").in("class_id",classIds).order("attendance_date",{ascending:false})},
           {key:"homework",label:"Homework",query:()=>sb.from("homework").select("id,title,subject,class_id,created_at").in("class_id",classIds).order("created_at",{ascending:false})},
-          {key:"fee_records",label:"Fee Records (payments will also be deleted)",query:()=>sb.from("fee_records").select("id,fee_title,amount,student_id,students(full_name)").eq("academic_year_id",yearId)},
+          {key:"fee_records",label:"Fee Records + linked Payments",query:()=>sb.from("fee_records").select("id,fee_title,amount,student_id,students(full_name)").eq("academic_year_id",yearId)},
+          {key:"monthly_fee_schedules",label:"Monthly Fee Setup",query:()=>sb.from("class_fee_schedules").select("id,class_id,monthly_amount,effective_month").eq("academic_year_id",yearId)},
+          {key:"admission_fee_schedules",label:"Admission / Annual Fee Setup",query:()=>sb.from("class_admission_fee_schedules").select("id,class_id,amount").eq("academic_year_id",yearId)},
+          {key:"admission_fee_overrides",label:"Student Admission Fee Overrides",query:()=>sb.from("student_admission_fee_overrides").select("id,student_id,amount,students(full_name)").eq("academic_year_id",yearId)},
           {key:"results",label:"Examination Results",query:()=>sb.from("results").select("id,exam_name,subject,marks_obtained,student_id,students(full_name)").eq("academic_year_id",yearId)},
           {key:"timetable",label:"Timetable",query:()=>sb.from("timetable").select("id,day_of_week,subject,class_id").in("class_id",classIds)},
-          {key:"teacher_assignments",label:"Teacher Class Assignments",query:()=>sb.from("teacher_assignments").select("id,teacher_user_id,class_id").in("class_id",classIds)}
+          {key:"teacher_assignments",label:"Teacher Class Assignments",query:()=>sb.from("teacher_assignments").select("id,teacher_user_id,class_id").in("class_id",classIds)},
+          {key:"notices",label:"Session Notices",query:()=>sb.from("notices").select("id,title,created_at").eq("academic_year_id",yearId)},
+          {key:"student_enrollments",label:"Students — Session Enrollments Only (student profiles remain)",query:()=>sb.from("student_enrollments").select("id,student_id,class_id,students(full_name)").eq("academic_year_id",yearId)}
         ];
         let html="",total=0;
         for(const spec of specs){
           if(spec.key!=="fee_records"&&!classIds.length)continue;
           const rows=await fetchAllCleanupRows(spec.query);total+=rows.length;
-          html+='<section class="panel"><h3>'+spec.label+' ('+rows.length+')</h3>';
+          html+='<section class="panel"><h3>'+spec.label+' ('+rows.length+')</h3><label class="class-row"><input type="checkbox" class="year-clean-category" data-kind="'+spec.key+'" '+(rows.length?'':'disabled')+'> Select entire '+spec.label+'</label>';
           html+=rows.map(x=>{
             const label=spec.key==="attendance"?(x.students?.full_name||"Student")+" · "+x.attendance_date+" · "+x.status:
               spec.key==="homework"?x.title+" · "+x.subject+" · "+(classMap.get(x.class_id)||""):
               spec.key==="fee_records"?(x.students?.full_name||"Student")+" · "+x.fee_title+" · "+formatAmount(x.amount):
               spec.key==="results"?(x.students?.full_name||"Student")+" · "+x.exam_name+" · "+x.subject:
               spec.key==="timetable"?x.day_of_week+" · "+x.subject+" · "+(classMap.get(x.class_id)||""):
+              spec.key==="notices"?x.title+" · "+formatDate(x.created_at):
+              spec.key==="student_enrollments"?(x.students?.full_name||"Student")+" · "+(classMap.get(x.class_id)||"")+" · Session enrollment":
+              spec.key==="monthly_fee_schedules"?(classMap.get(x.class_id)||"")+" · "+formatAmount(x.monthly_amount)+" · "+formatDate(x.effective_month):
+              spec.key==="admission_fee_schedules"?(classMap.get(x.class_id)||"")+" · "+formatAmount(x.amount):
+              spec.key==="admission_fee_overrides"?(x.students?.full_name||"Student")+" · "+formatAmount(x.amount):
               (classMap.get(x.class_id)||"")+" · Teacher assignment";
             return '<label class="class-row"><input type="checkbox" class="year-clean-item" data-kind="'+spec.key+'" value="'+safe(x.id)+'"> '+safe(label)+'</label>';
           }).join("");
           html+=rows.length?"":'<p class="muted">No records.</p>';
           html+='</section>';
         }
-        box.innerHTML='<p>Total available records: '+total+'. Only the selected records will be deleted.</p>'+html;
+        box.innerHTML='<section class="panel"><h3>Select All Categories</h3><label class="class-row"><input type="checkbox" id="yearCleanupSelectAll" '+(total?'':'disabled')+'> <b>Select All — all available records in this session ('+total+')</b></label><p class="muted">You can also select a complete category heading below.</p></section>'+html;
+        const selectAll=document.getElementById("yearCleanupSelectAll");
+        selectAll?.addEventListener("change",()=>{document.querySelectorAll(".year-clean-item").forEach(cb=>cb.checked=selectAll.checked);document.querySelectorAll(".year-clean-category").forEach(cb=>cb.checked=selectAll.checked);});
+        document.querySelectorAll(".year-clean-category").forEach(group=>group.addEventListener("change",()=>{document.querySelectorAll('.year-clean-item[data-kind="'+group.dataset.kind+'"]').forEach(cb=>cb.checked=group.checked);}));
+        box.addEventListener("change",ev=>{if(ev.target?.classList?.contains("year-clean-item")){const kind=ev.target.dataset.kind,items=[...document.querySelectorAll('.year-clean-item[data-kind="'+kind+'"]')],group=document.querySelector('.year-clean-category[data-kind="'+kind+'"]');if(group)group.checked=items.length>0&&items.every(cb=>cb.checked);if(selectAll)selectAll.checked=[...document.querySelectorAll(".year-clean-item")].every(cb=>cb.checked);}});
         del.disabled=total===0||!verifiedBackup;
         document.getElementById("yearCleanupStatus").textContent=verifiedBackup
           ?"Preview ready. Verified backup: "+verifiedBackup.file_name+" ("+formatDate(verifiedBackup.created_at)+"). Only the records you select can be deleted."
@@ -4538,9 +4552,10 @@ async function openDataModule(moduleName, content) {
     async function runYearCleanup(){
       const yearId=document.getElementById("cleanupYearSelect").value,chosen=[...document.querySelectorAll(".year-clean-item:checked")];
       if(!yearId||!chosen.length){msg("yearCleanupStatus","Select records to delete.",true);return;}
-      const records={attendance:[],homework:[],fee_records:[],results:[],timetable:[],teacher_assignments:[]};
+      const records={attendance:[],homework:[],fee_records:[],results:[],timetable:[],teacher_assignments:[],notices:[],student_enrollments:[],monthly_fee_schedules:[],admission_fee_schedules:[],admission_fee_overrides:[]};
       chosen.forEach(x=>records[x.dataset.kind].push(x.value));
-      if(!confirm("The selected records will be permanently deleted, including related fee payments. Profiles, parent records, and classes will remain unchanged. Confirm?"))return;
+      const selectedCount=chosen.length;
+      if(!confirm("PERMANENT DELETE: "+selectedCount+" selected records will be removed from this inactive session. Fee records also remove linked fee payment rows; student selection removes session enrollment links only (student profiles and parent logins remain); session notices, results, homework, attendance, timetable, assignments and fee setup selected above will be deleted. Fee receipts/credits and shared legacy notices are retained. A recent verified backup is required. Continue?"))return;
       const button=document.getElementById("runYearCleanup");button.disabled=true;
       try{const {data,error}=await sb.rpc("cleanup_academic_year_records",{p_academic_year_id:yearId,p_records:records});if(error)throw error;document.getElementById("yearCleanupStatus").textContent="Cleanup complete: "+JSON.stringify(data);await loadYearCleanup();}
       catch(e){msg("yearCleanupStatus","Cleanup failed: "+getErrorMessage(e),true);}
