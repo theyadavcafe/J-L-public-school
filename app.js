@@ -1898,7 +1898,7 @@ async function loadProfileStudents() {
     const viewYear = await getViewAcademicYear();
     if (!viewYear) throw new Error("No academic session is selected.");
     const { data, error } = await sb.from("student_enrollments")
-      .select("student_id,enrollment_status,students!inner(id,full_name,admission_number,roll_number,status),classes!inner(class_name,section)")
+      .select("student_id,class_id,enrollment_status,students!inner(id,full_name,admission_number,roll_number,status),classes!inner(class_name,section)")
       .eq("academic_year_id", viewYear.id)
       .eq("class_id", classId)
       .in("enrollment_status", ["active","completed","left","transferred"])
@@ -2112,7 +2112,7 @@ async function loadStudents() {
     const year = await getViewAcademicYear();
     if (!year) throw new Error("No academic session is selected.");
     let enrolmentQuery = sb.from("student_enrollments")
-      .select("student_id,enrollment_status,students!inner(id,admission_number,full_name,roll_number,status),classes!inner(id,class_name,section)")
+      .select("student_id,class_id,enrollment_status,students!inner(id,admission_number,full_name,roll_number,status),classes!inner(id,class_name,section)")
       .eq("academic_year_id", year.id)
       .in("enrollment_status", ["active","completed","left","transferred"])
       .order("created_at", {ascending:true});
