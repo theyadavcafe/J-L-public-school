@@ -2367,7 +2367,23 @@ async function showCompleteStudentProfile(
       .select("remaining_amount").eq("student_id", studentId).gt("remaining_amount", 0);
     if (creditError) throw creditError;
     const advanceBalance = (creditData || []).reduce((sum, item) => sum + Number(item.remaining_amount || 0), 0);
- 
+
+    let previousFeeRows = [];
+    let previousPendingBalance = 0;
+    if (sessionScopedProfile && profileViewYear.is_active) {
+      const {data,error}=await sb.from("fee_records")
+        .select("id,fee_title,amount,academic_year_id,academic_years(name,start_date),fee_payments(amount_paid)")
+        .eq("student_id",studentId)
+        .neq("academic_year_id",profileViewYear.id);
+      if(error)throw error;
+      previousFeeRows=(data||[]).filter(row=>row.academic_years?.start_date && profileViewYear.start_date &&
+        row.academic_years.start_date < profileViewYear.start_date).map(row=>{
+          const paid=(row.fee_payments||[]).reduce((sum,p)=>sum+Number(p.amount_paid||0),0);
+          return {...row,remaining:Math.max(0,Number(row.amount||0)-paid)};
+        }).filter(row=>row.remaining>0);
+      previousPendingBalance=previousFeeRows.reduce((sum,row)=>sum+row.remaining,0);
+    }
+
     const presentCount = attendance.filter(
       item => item.status === "present"
     ).length;
@@ -2392,7 +2408,7 @@ async function showCompleteStudentProfile(
           <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
 <div style="width:104px;height:104px;display:grid;place-items:center;border-radius:14px;background:#eaf1fa;color:#123b70;font-size:36px">🎓</div>
             <div><h2>${safe(student.full_name)}</h2>
-            <p class="muted">Complete Student Profile</p>
+            <p class="muted">Complete Student Profile${sessionScopedProfile ? ' · '+safe(profileViewYear.name)+(historicalView?' · Historical / Read Only':'') : ''}</p>
           </div>
           <span class="tag">${safe(student.status || "active")}</span>
         </div>
@@ -2465,7 +2481,8 @@ async function showCompleteStudentProfile(
           <div class="profile-stats">
             <div><b>${formatAmount(totalFees)}</b><span>Total Fee</span></div>
             <div><b>${formatAmount(totalPaid)}</b><span>Paid / Adjusted</span></div>
-            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid))}</b><span>Remaining</span></div>
+            <div><b>${formatAmount(Math.max(0, totalFees - totalPaid) + previousPendingBalance)}</b><span>Total Outstanding</span></div>
+            ${sessionScopedProfile && profileViewYear.is_active ? '<div><b>'+formatAmount(previousPendingBalance)+'</b><span>Previous Session Pending</span></div>' : ''}
             <div><b>${formatAmount(advanceBalance)}</b><span>Advance Balance</span></div>
           </div>
 
@@ -2509,7 +2526,9 @@ async function showCompleteStudentProfile(
             </div>
           ` : "<p class='muted'>Fee records are not available yet.</p>"}
 
-          <h4>Payment History</h4>
+          ${previousFeeRows.length ? '<h4>Previous Session Pending</h4><div class="class-row">'+previousFeeRows.map(row=>'<p><b>'+safe(row.academic_years?.name||"Previous Session")+'</b> · '+safe(row.fee_title||"Fee")+' · Remaining: <strong>'+formatAmount(row.remaining)+'</strong></p>').join("")+'</div>' : ''}
+
+          <h4>Payment History — Selected Session</h4>
 
           ${payments.length ? `
             <div class="profile-table-wrap">
