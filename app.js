@@ -5181,9 +5181,13 @@ async function exportSchoolBackup() {
       if (!catalogByName.has(table)) throw new Error("Required table " + table + " is missing from the live database catalog.");
     }
 
+    const exportTables = tableCatalog.map(item => item.table_name).filter(Boolean).sort();
+    if (!requiredTables.every(table => exportTables.includes(table))) {
+      throw new Error("The live catalog is missing one or more required school tables.");
+    }
     const dataByTable = {};
     const recordCounts = {};
-    for (const table of requiredTables) {
+    for (const table of exportTables) {
       const meta = catalogByName.get(table);
       const expectedRows = Number(meta.row_count);
       if (!Number.isSafeInteger(expectedRows) || expectedRows < 0) {
@@ -5385,9 +5389,37 @@ async function exportSchoolBackup() {
     staffSheet["!cols"] = staffHeaders.map(header => ({wch:Math.min(32,Math.max(16,header.length+3))}));
     XLSX.utils.book_append_sheet(workbook, staffSheet, "Staff Profiles");
 
-    // Keep exactly the four requested visible worksheets and no extra/hidden raw sheets.
-    workbook.SheetNames = ["Student Master","Fee Pending","Academic Sessions","Staff Profiles"];
-    const fileName = "JL_Public_School_CLEAN_4_SHEETS_" +
+    // FULL RESTORE DATA — one additional raw worksheet for every public table.
+    // Unlike the four human-readable summaries above, these sheets retain every
+    // database column (including IDs and foreign keys) so relationships can be reconstructed.
+    const usedSheetNames = new Set(workbook.SheetNames.map(name => name.toLowerCase()));
+    for (const table of exportTables) {
+      const rows = dataByTable[table] || [];
+      let baseName = ("RAW " + table).slice(0, 31);
+      let sheetName = baseName;
+      let suffix = 2;
+      while (usedSheetNames.has(sheetName.toLowerCase())) {
+        const tail = "_" + suffix++;
+        sheetName = baseName.slice(0, 31 - tail.length) + tail;
+      }
+      usedSheetNames.add(sheetName.toLowerCase());
+      const rawRows = rows.map(record => Object.fromEntries(
+        Object.entries(record).map(([key,value]) => [
+          key,
+          value === null || value === undefined ? "" :
+            (typeof value === "object" ? JSON.stringify(value) : value)
+        ])
+      ));
+      const rawSheet = XLSX.utils.json_to_sheet(rawRows.length ? rawRows : [{}]);
+      rawSheet["!cols"] = (rows[0] ? Object.keys(rows[0]) : []).map(key => ({
+        wch:Math.min(36, Math.max(14, String(key).length + 3))
+      }));
+      XLSX.utils.book_append_sheet(workbook, rawSheet, sheetName);
+    }
+
+    // Keep the four human-readable summaries first, followed by every full raw table.
+    // Do not truncate SheetNames: that would silently discard the complete backup.
+    const fileName = "JL_Public_School_COMPLETE_DATABASE_BACKUP_" +
       new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     XLSX.writeFile(workbook, fileName);
 
@@ -5409,9 +5441,7 @@ async function exportSchoolBackup() {
     };
     renderPendingSchoolBackupConfirmation();
     const status=document.getElementById("backupExportStatus");
-    if (status) status.textContent = "Created exactly 4 sheets: Student Master (" + students.length +
-      " students), Fee Pending (" + feeRows.length + " students), Academic Sessions (" + sessions.length +
-      "), and Staff Profiles (" + staffRows.length + "). The Student Master sheet contains no internal record/login/class/session ID columns.";
+    if (status) status.textContent = "Complete workbook created: " + workbook.SheetNames.length + " worksheets (4 readable summaries + " + exportTables.length + " full raw table exports). Every table was checked against the live database row count.";
   } catch (e) {
     const status=document.getElementById("backupExportStatus");
     if (status) status.textContent = "Excel backup failed: " + getErrorMessage(e);
