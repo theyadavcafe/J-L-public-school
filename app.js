@@ -4499,6 +4499,10 @@ async function openDataModule(moduleName, content) {
       (classes.data||[]).map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||"")+'</option>').join("");
 
     if(!previousYears.length){
+      // The active session is still the old year in this state; never allow its classes
+      // to be selected as the target for promotion into a future session.
+      target.disabled=true;
+      target.innerHTML='<option value="">Activate the new session first</option>';
       const nextSession=allYears.filter(y=>!y.is_active&&y.start_date&&activeYear.start_date&&y.start_date>activeYear.start_date)
         .sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date)))[0];
       const nextClasses=nextSession
@@ -4524,11 +4528,14 @@ async function openDataModule(moduleName, content) {
         'Target active session: '+activeYear.name+'. Previous-session list shows only earlier sessions that contain active enrolled students.';
       list.textContent="Select a previous session to load its students.";
     }
-    if(!(classes.data||[]).length){
+    if(!previousYears.length){
+      target.disabled=true;
+      go.disabled=true;
+    }else if(!(classes.data||[]).length){
       target.disabled=true;
       go.disabled=true;
       document.getElementById("promotionInfo").textContent +=
-        ' कोई Active Class इस वर्तमान session में नहीं है। पहले Classes मॉड्यूल में target classes बनाएँ।';
+        ' कोई Active Class इस वर्तमान target session में नहीं है। पहले Classes मॉड्यूल में target classes बनाएँ।';
     }else{
       target.disabled=false;
     }
