@@ -262,6 +262,9 @@ function initializePortalLanguages() {
 let currentProfile = null;
 let selectedStudent = null;
 let activeAcademicYear = null;
+let selectedPortalAcademicYear = null;
+let portalAcademicYears = [];
+let currentPortalModule = null;
 let profileStudents = [];
 let profileClasses = [];
 
@@ -641,6 +644,76 @@ async function getActiveAcademicYear() {
   }
 }
 
+
+async function initializePortalAcademicYearSwitcher() {
+  const container = document.getElementById("portalSessionSwitcherContainer");
+  if (!container || !hasRole("principal")) return;
+  const { data, error } = await sb.from("academic_years")
+    .select("id,name,start_date,end_date,is_active")
+    .order("start_date", { ascending: false });
+  if (error) throw error;
+  portalAcademicYears = data || [];
+  const active = portalAcademicYears.find(year => year.is_active) || await getActiveAcademicYear();
+  if (!selectedPortalAcademicYear || !portalAcademicYears.some(year => year.id === selectedPortalAcademicYear.id)) {
+    selectedPortalAcademicYear = active ? portalAcademicYears.find(year => year.id === active.id) || active : null;
+  }
+  if (!selectedPortalAcademicYear && active) selectedPortalAcademicYear = active;
+  container.innerHTML = '<label for="portalSessionView" style="display:flex;align-items:center;gap:8px;margin:0;font-size:12px;color:#52657a;font-weight:700">VIEW SESSION' +
+    '<select id="portalSessionView" style="min-width:150px;max-width:190px;padding:7px 10px;border:1px solid #cbd8e8;border-radius:8px;background:#fff;color:#123b70;font-weight:600">' +
+    portalAcademicYears.map(year => '<option value="' + safe(year.id) + '">' + safe(year.name) + (year.is_active ? ' (Active)' : '') + '</option>').join("") +
+    '</select></label>';
+  const picker = document.getElementById("portalSessionView");
+  picker.value = selectedPortalAcademicYear?.id || "";
+  picker.addEventListener("change", () => changePortalAcademicYearView(picker.value));
+  updatePortalAcademicYearLabel();
+}
+function updatePortalAcademicYearLabel() {
+  const label = document.querySelector(".portal-session");
+  const selected = selectedPortalAcademicYear;
+  if (label && selected) label.textContent = isHistoricalAcademicYearView()
+    ? "Viewing " + selected.name + " · Historical / Read Only"
+    : "Academic Session: " + selected.name + " · Active";
+  const picker = document.getElementById("portalSessionView");
+  if (picker && selected) picker.value = selected.id;
+}
+function isHistoricalAcademicYearView() {
+  return currentProfile?.role === "principal" && !!selectedPortalAcademicYear && !selectedPortalAcademicYear.is_active;
+}
+async function getViewAcademicYear() {
+  if (currentProfile?.role === "principal" && selectedPortalAcademicYear) return selectedPortalAcademicYear;
+  return getActiveAcademicYear();
+}
+async function changePortalAcademicYearView(yearId) {
+  if (!hasRole("principal")) return;
+  const next = portalAcademicYears.find(year => year.id === yearId);
+  if (!next) return;
+  selectedPortalAcademicYear = next;
+  updatePortalAcademicYearLabel();
+  if (currentPortalModule) await openModule(currentPortalModule, true);
+  else showPortalHome(true);
+}
+function applyHistoricalAcademicYearReadOnly(content) {
+  if (!content || !isHistoricalAcademicYearView()) return;
+  const yearName = selectedPortalAcademicYear?.name || "previous session";
+  const banner = document.createElement("div");
+  banner.className = "panel historical-session-banner";
+  banner.style.cssText = "border:1px solid #d8a441;background:#fff8e8;color:#704b0d;margin-bottom:14px;padding:12px 16px";
+  banner.innerHTML = '<b>Historical Session — ' + safe(yearName) + '</b><p style="margin:5px 0 0">You are viewing saved records from this session. Adding, editing, deleting, generating fees and publishing are disabled. Switch to the Active Session to make changes.</p>';
+  content.prepend(banner);
+  const mutating = /save|create|delete|remove|update|publish|generate|assign|record|mark as left|re-add|reactivate|deactivate|activate|promot|cleanup|submit|reset password|enable/i;
+  content.querySelectorAll("button").forEach(button => {
+    const label = (button.id + " " + button.textContent + " " + button.value).toLowerCase();
+    if (mutating.test(label)) {
+      button.disabled = true;
+      button.title = "Read-only while viewing a previous academic session.";
+    }
+  });
+  content.querySelectorAll("form").forEach(form => form.addEventListener("submit", event => {
+    event.preventDefault(); event.stopImmediatePropagation();
+    alert("This is a historical academic session. Switch to the Active Session to make changes.");
+  }, true));
+}
+
 function hasRole(...roles) {
   return !!currentProfile && roles.includes(currentProfile.role);
 }
@@ -988,6 +1061,7 @@ async function showDashboard(profile) {
             </div>
           </div>
 
+          <div id="portalSessionSwitcherContainer" style="margin-left:auto;margin-right:18px"></div>
           <div class="portal-user">
             <div class="portal-avatar">
               ${safe(name.charAt(0).toUpperCase())}
@@ -1054,10 +1128,13 @@ async function showDashboard(profile) {
 
   try {
     await getActiveAcademicYear();
-    const sessionLabel = document.querySelector(".portal-session");
-    if (sessionLabel) {
-      sessionLabel.textContent = "Academic Session: " + (activeAcademicYear?.name || "Not set");
+    if (role === "principal") {
+      selectedPortalAcademicYear = null;
+      await initializePortalAcademicYearSwitcher();
     }
+    const sessionLabel = document.querySelector(".portal-session");
+    if (sessionLabel) sessionLabel.textContent = "Academic Session: " + (activeAcademicYear?.name || "Not set");
+    updatePortalAcademicYearLabel();
   } catch (error) {
     console.error("Academic year:", error.message);
     const sessionLabel = document.querySelector(".portal-session");
@@ -1155,6 +1232,7 @@ function togglePortalSidebar() {
 }
 
 function showPortalHome(fromHistory = false) {
+  currentPortalModule = null;
   if (!fromHistory && currentProfile && window.history?.pushState) {
     window.history.pushState({ jlpsPortal: true, jlpsHome: true }, "", window.location.pathname + window.location.search);
   }
@@ -1380,6 +1458,7 @@ async function loadChildRecords(table) {
 async function openModule(moduleName, fromHistory = false) {
   const content = document.getElementById("dashboard-content");
   if (!content || !currentProfile) return;
+  currentPortalModule = moduleName;
 
   const permitted = modules.some(item =>
     item.name === moduleName &&
@@ -1418,20 +1497,21 @@ async function openModule(moduleName, fromHistory = false) {
   try {
     if (moduleName === "Students") {
       await openStudents(content);
+      applyHistoricalAcademicYearReadOnly(content);
       return;
     }
-
     if (moduleName === "Classes") {
       await openClasses(content);
+      applyHistoricalAcademicYearReadOnly(content);
       return;
     }
-
     if (moduleName === "Homework Cleanup") {
       await openHomeworkCleanup(content);
+      applyHistoricalAcademicYearReadOnly(content);
       return;
     }
-
     await openDataModule(moduleName, content);
+    applyHistoricalAcademicYearReadOnly(content);
   } catch (error) {
     console.error("Module load error:", error);
     content.innerHTML = '<div class="panel"><h2>The module could not be loaded</h2><p>' + safe(getErrorMessage(error)) + '</p><button onclick="openModule(\'' + safe(moduleName) + '\')">Retry</button></div>';
