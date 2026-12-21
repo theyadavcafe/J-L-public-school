@@ -1803,12 +1803,11 @@ async function loadProfileClasses() {
 
       if (!year) throw new Error("No academic session was found.");
 
-      const { data, error } = await sb
-        .from("classes")
+      let profileClassQuery=sb.from("classes")
         .select("id,class_name,section")
-        .eq("academic_year_id", year.id)
-        .eq("is_active", true)
-        .order("class_name");
+        .eq("academic_year_id", year.id);
+      if(!isHistoricalAcademicYearView())profileClassQuery=profileClassQuery.eq("is_active",true);
+      const {data,error}=await profileClassQuery.order("class_name");
 
       if (error) throw error;
       classes = data || [];
@@ -3277,8 +3276,10 @@ async function openDataModule(moduleName, content) {
     if (!year) return [];
     if (principal) {
       try {
-        const r = await sb.from("classes").select("id,class_name,section")
-          .eq("academic_year_id", year.id).eq("is_active", true).order("class_name");
+        let query = sb.from("classes").select("id,class_name,section")
+          .eq("academic_year_id", year.id);
+        if (year.is_active || !isHistoricalAcademicYearView()) query = query.eq("is_active", true);
+        const r = await query.order("class_name");
         if (r.error) throw r.error;
         await window.JLPSOffline?.snapshot("classes", r.data || []);
         return r.data || [];
@@ -3510,7 +3511,7 @@ async function openDataModule(moduleName, content) {
     if(!activeFeeYear)throw new Error("No academic session was found. Select or activate an academic session first.");
     content.innerHTML='<h2>'+(teacher?'Assigned Class Fee Records — View Only':'Fees & Advance')+' — '+safe(activeFeeYear.name)+'</h2>'+
       (!historicalFeeView&&principal?'<div class="panel"><h3>Annual Admission Fee — Class-wise</h3><p class="muted">Active Session: <b>'+safe(activeFeeYear.name)+'</b>. The admission fee is charged once per active student in each academic session. Set the annual rate for each class. The fee is created automatically for new admissions; use the Generate button below for existing students. Duplicate fees will not be created within a session.</p><label>Class — '+safe(activeFeeYear.name)+'</label><select id="admissionScheduleClass"></select><label>Annual Admission Fee (₹)</label><input id="admissionScheduleAmount" type="number" min="0" step="0.01"><button id="saveAdmissionSchedule">Save Annual Admission Fee</button><p id="admissionScheduleMessage"></p><button id="generateAnnualAdmissionFees" class="secondary">Generate / Check Annual Fees for This Session</button><p id="annualAdmissionGenerateMessage" class="muted">Generate this once for existing active students. Repeating it will not create duplicate fees.</p><div id="admissionScheduleList"></div></div>' +
-      '<div class="panel"><h3>Session-wise Monthly Fee Setup</h3><p class="muted">Set each class monthly fee once for this academic session. The same saved rate is used for every month. You can edit rates any time; existing payments and receipts remain unchanged.</p><div id="feeScheduleList"></div><button id="saveFeeSchedule" type="button">Save All Class Fees</button><p id="feeScheduleMessage"></p><div style="margin-top:16px"><label for="monthlyFeeMonth">Select month to generate fees</label><input id="monthlyFeeMonth" type="month" value="'+currentMonth+'"><button id="generateMonthlyFees" class="secondary">Generate Selected Month Fees</button><p id="generateFeeMessage" class="muted">Choose January, February, or any month in the academic session, then generate fees for that month. Existing month records will not be duplicated.</p></div></div>'+
+      (!historicalFeeView&&principal?'<div class="panel"><h3>Session-wise Monthly Fee Setup</h3><p class="muted">Set each class monthly fee once for this academic session. The same saved rate is used for every month. You can edit rates any time; existing payments and receipts remain unchanged.</p><div id="feeScheduleList"></div><button id="saveFeeSchedule" type="button">Save All Class Fees</button><p id="feeScheduleMessage"></p><div style="margin-top:16px"><label for="monthlyFeeMonth">Select month to generate fees</label><input id="monthlyFeeMonth" type="month" value="'+currentMonth+'"><button id="generateMonthlyFees" class="secondary">Generate Selected Month Fees</button><p id="generateFeeMessage" class="muted">Choose January, February, or any month in the academic session, then generate fees for that month. Existing month records will not be duplicated.</p></div></div>':'')+
  
       (historicalFeeView?'':'<div class="panel"><h3>Record Fee Payment</h3><p class="muted">Payments are applied to the oldest outstanding dues first. Any extra amount is saved as the student advance balance and automatically adjusted against the next monthly fee.</p><label>Student</label><select id="paymentStudent"></select><div id="studentFeeBalance" class="muted">Select a student.</div><label>Amount Received (₹)</label><input id="paymentAmount" type="number" min="0.01" step="0.01"><label>Payment Date</label><input id="paymentDate" type="date" value="'+today+'"><label>Method</label><select id="paymentMethod"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select><label>Receipt Number</label><input id="receiptNumber"><button id="recordPayment">Save Payment</button><p id="paymentMessage"></p></div>':'')+
       '<div class="panel"><h3>'+(teacher?'Assigned Class Fee Summary':'Fee Summary — '+safe(activeFeeYear.name))+'</h3><div id="feeSummary">Loading...</div></div>'+
@@ -3520,19 +3521,21 @@ async function openDataModule(moduleName, content) {
       ((principal||parent)?'<div class="panel"><h3>Payment Receipts</h3><div id="feeReceiptHistory">Loading...</div></div>':'');
     let feeRows=[],creditRows=[],students=[];
     if(principal){
+      const currentSessionStudents=await sb.from("student_enrollments")
+        .select("students!inner(id,full_name,admission_number)")
+        .eq("academic_year_id",activeFeeYear.id)
+        .in("enrollment_status",["active","completed","left","transferred"])
+        .order("created_at",{ascending:true});
+      if(currentSessionStudents.error)throw currentSessionStudents.error;
+      students=(currentSessionStudents.data||[]).map(item=>item.students).filter(Boolean);
+    }
+    if(principal && !historicalFeeView){
       let classQuery=sb.from("classes").select("id,class_name,section,academic_year_id,is_active")
         .eq("academic_year_id",activeFeeYear.id).order("class_name").order("section");
       if(!historicalFeeView)classQuery=classQuery.eq("is_active",true);
-      const [classResult,studentResult]=await Promise.all([
-        classQuery,
-        sb.from("student_enrollments").select("students!inner(id,full_name,admission_number)")
-          .eq("academic_year_id",activeFeeYear.id)
-          .in("enrollment_status",["active","completed","left","transferred"])
-          .order("created_at",{ascending:true})
-      ]);
-      if(classResult.error)throw classResult.error;if(studentResult.error)throw studentResult.error;
-      const classes=classResult.data||[];
-      students=(studentResult.data||[]).map(item=>item.students).filter(Boolean);
+      const {data:classRows,error:classError}=await classQuery;
+      if(classError)throw classError;
+      const classes=classRows||[];
       const classOptions='<option value="">Select class</option>'+classes.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name)+' '+safe(c.section||'')+'</option>').join("");
       const studentOptions='<option value="">Select student</option>'+students.map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · '+safe(st.admission_number||'')+'</option>').join("");
       if(!historicalFeeView)document.getElementById("admissionScheduleClass").innerHTML=classOptions;
@@ -3690,7 +3693,7 @@ async function openDataModule(moduleName, content) {
         creditRows.forEach(c=>creditByStudent.set(c.student_id,(creditByStudent.get(c.student_id)||0)+Number(c.remaining_amount||0)));
         document.getElementById("paymentStudent").innerHTML='<option value="">Select student</option>'+studentsForPaymentOptions();
         function studentsForPaymentOptions(){
-          return [...new Map([...students,...feeRows.map(x=>x.students).filter(Boolean),...carryForwardByStudent.values().map?[]:[],...creditRows.map(x=>({id:x.student_id,full_name:x.students?.full_name,admission_number:x.students?.admission_number}))].filter(x=>x?.id).map(x=>[x.id,x])).values()]
+          return [...new Map([...students,...feeRows.map(x=>x.students).filter(Boolean),...creditRows.map(x=>({id:x.student_id,full_name:x.students?.full_name,admission_number:x.students?.admission_number}))].filter(x=>x?.id).map(x=>[x.id,x])).values()]
             .sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name)))
             .map(st=>'<option value="'+safe(st.id)+'">'+safe(st.full_name)+' · Due '+formatAmount(balances.get(st.id)?.remaining||0)+' · Advance '+formatAmount(creditByStudent.get(st.id)||0)+'</option>').join("");
         }
