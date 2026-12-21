@@ -4100,7 +4100,7 @@ async function openDataModule(moduleName, content) {
         return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+availabilityRow+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
       if(canEditTimetable)renderTimetableMatrix();
-      if(principal){
+      if(canEditTimetable){
         document.querySelectorAll("[data-mark-absent]").forEach(button=>button.addEventListener("click",async()=>{
           const x=timetableRows.find(row=>row.id===button.dataset.markAbsent);if(!x||!x.teacher_user_id)return;
           if(!confirm("Mark "+(teacherNameMap.get(x.teacher_user_id)||"this teacher")+" absent for this period and open free-teacher choices?"))return;
@@ -4143,7 +4143,7 @@ async function openDataModule(moduleName, content) {
         }));
       }
     };
-    if(principal){
+    if(canEditTimetable){
       const absenceDate=document.getElementById("ttAbsenceDate");
       if(absenceDate){const now=new Date();absenceDate.value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");}
       const renderSubstitutionPlanner=async()=>{
