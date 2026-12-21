@@ -4760,6 +4760,7 @@ async function exportSchoolBackup() {
     const dataByTable = {};
     const workbook = XLSX.utils.book_new();
     const usedSheetNames = new Set();
+    const hiddenFeeSheetNames = [];
 
     for (const tableInfo of tableCatalog) {
       const table = tableInfo.table_name;
@@ -4814,7 +4815,11 @@ async function exportSchoolBackup() {
           s:{r:0,c:0}, e:{r:all.length,c:Math.max(0,keys.length-1)}
         }) };
       }
-      XLSX.utils.book_append_sheet(workbook, sheet, sheetNameFor(table, usedSheetNames));
+      const rawSheetName = sheetNameFor(table, usedSheetNames);
+      XLSX.utils.book_append_sheet(workbook, sheet, rawSheetName);
+      // Preserve all original fee/payment/receipt/credit tables in the file, but hide
+      // their technical tabs so the Principal sees one clear per-student pending-fee sheet.
+      if (/(fee|fees|payment|receipt|credit)/i.test(table)) hiddenFeeSheetNames.push(rawSheetName);
     }
 
     const backupYears = dataByTable.academic_years || [];
@@ -4843,6 +4848,7 @@ async function exportSchoolBackup() {
       return String(bYear?.start_date || b.created_at || "").localeCompare(String(aYear?.start_date || a.created_at || ""));
     });
     let studentsWithoutClass = 0;
+    const resolvedClassByStudent = new Map();
     const masterRows = studentRows.map(student => {
       const enrolments = sortedEnrolments(enrolmentsByStudent.get(student.id));
       const chosenEnrolment = enrolments.find(item => item.enrollment_status === "active") || enrolments[0] || null;
@@ -4851,6 +4857,7 @@ async function exportSchoolBackup() {
       const yearId = classRow?.academic_year_id || chosenEnrolment?.academic_year_id || null;
       const yearRow = yearId ? yearById.get(yearId) : null;
       if (!classRow) studentsWithoutClass++;
+      resolvedClassByStudent.set(student.id, { classId, classRow, yearId, yearRow });
       const linkedParents = linksByStudent.get(student.id) || [];
       const guardianDetails = linkedParents.map(p => [p.full_name, p.phone].filter(Boolean).join(" — ")).filter(Boolean);
       const classLabel = classRow
@@ -4893,12 +4900,65 @@ async function exportSchoolBackup() {
     })};
     XLSX.utils.book_append_sheet(workbook, masterSheet, "Student Master");
 
+    // One simple outstanding-fee row per saved student.
+    // Match the Principal fee ledger calculation: for each fee record, subtract the sum
+    // of linked fee_payments; floor each fee at zero; then add the remaining amounts by student.
+    // Advance credits are tracked separately by the portal and are not deducted from the
+    // displayed outstanding balance, matching the existing Principal fee ledger.
+    const paidPaiseByFeeId = new Map();
+    for (const payment of (dataByTable.fee_payments || [])) {
+      const paidPaise = Math.round(Number(payment.amount_paid || 0) * 100);
+      paidPaiseByFeeId.set(payment.fee_record_id,
+        (paidPaiseByFeeId.get(payment.fee_record_id) || 0) + paidPaise);
+    }
+    const pendingPaiseByStudent = new Map();
+    for (const fee of (dataByTable.fee_records || [])) {
+      const feePaise = Math.round(Number(fee.amount || 0) * 100);
+      const paidPaise = paidPaiseByFeeId.get(fee.id) || 0;
+      const remainingPaise = Math.max(0, feePaise - paidPaise);
+      pendingPaiseByStudent.set(fee.student_id,
+        (pendingPaiseByStudent.get(fee.student_id) || 0) + remainingPaise);
+    }
+    const feePendingRows = studentRows.map(student => {
+      const resolved = resolvedClassByStudent.get(student.id) || {};
+      const classRow = resolved.classRow;
+      const classLabel = classRow
+        ? [classRow.class_name, classRow.section].filter(Boolean).join(" - ")
+        : "Not Assigned";
+      return {
+        "Student Name": safeText(student.full_name),
+        "Class": classLabel,
+        "Roll Number": student.roll_number === null || student.roll_number === undefined ? "" : student.roll_number,
+        "Admission Number": safeText(student.admission_number),
+        "Pending Fee (INR)": (pendingPaiseByStudent.get(student.id) || 0) / 100
+      };
+    }).sort((a,b) =>
+      String(a.Class).localeCompare(String(b.Class), "en", {numeric:true}) ||
+      String(a["Roll Number"]).localeCompare(String(b["Roll Number"]), "en", {numeric:true}) ||
+      String(a["Student Name"]).localeCompare(String(b["Student Name"]), "en")
+    );
+    const feePendingSheet = XLSX.utils.json_to_sheet(feePendingRows.length
+      ? feePendingRows
+      : [{ "Student Name":"No student records saved", "Class":"", "Roll Number":"", "Admission Number":"", "Pending Fee (INR)":0 }]);
+    feePendingSheet["!cols"] = [{wch:30},{wch:22},{wch:16},{wch:22},{wch:22}];
+    if (feePendingRows.length) {
+      feePendingSheet["!autofilter"] = {ref:XLSX.utils.encode_range({
+        s:{r:0,c:0},e:{r:feePendingRows.length-1,c:4}
+      })};
+      for (let row = 1; row <= feePendingRows.length; row++) {
+        const cell = feePendingSheet["E" + (row + 1)];
+        if (cell) cell.z = '"₹"#,##0.00';
+      }
+    }
+    XLSX.utils.book_append_sheet(workbook, feePendingSheet, "Fee Pending");
+
     const guideRows = [
       ["J L PUBLIC SCHOOL — FULL SCHOOL BACKUP", ""],
       ["Created On", new Date().toLocaleString()],
       ["Academic Sessions Included", backupYears.map(y=>y.name).join(", ")],
-      ["STUDENT MASTER", "Open this sheet first. It gives one readable row per saved student, including class, parent contacts, address and emergency contacts."],
-      ["ALL RAW DATA", "The remaining sheets contain all rows fetched from each database table. 'Students Raw' and 'Parent Child Links' preserve the original underlying records."],
+      ["STUDENT MASTER", "Open this sheet for one readable row per saved student."],
+      ["FEE PENDING", "Open this sheet for each student's total outstanding fee: Student Name, Class, Roll Number, Admission Number and Pending Fee only. Technical fee tables are preserved in hidden worksheets."],
+      ["ALL RAW DATA", "The remaining visible and hidden raw sheets preserve the original database columns and values. Fee/payment/receipt/credit raw sheets are hidden to keep the workbook easy to read."],
       ["TECHNICAL IDS", "Columns marked '(technical)' are internal database links. Keep them unchanged; they are needed to reconnect records during a restoration."],
       ["MISSING CLASS", studentsWithoutClass + " student(s) do not have a resolvable current class in the saved student/class/enrolment records. They remain included and are marked for checking."],
       ["PRIVACY", "This workbook contains confidential student, parent, staff, fee and academic information. Keep it in a secure location and share only with authorised people."],
@@ -4907,6 +4967,7 @@ async function exportSchoolBackup() {
       ["SHEET NAME", "WHAT IT CONTAINS"]
     ];
     guideRows.push(["Student Master", "One row per student; easy-to-read combined student profile."]);
+    guideRows.push(["Fee Pending", feePendingRows.length + " students; each row has the total outstanding balance after recorded payments."]);
     for (const table of tables) guideRows.push([sheetNames[table] || table, (recordCounts[table] || 0) + " saved record(s)"]);
     const guide = XLSX.utils.aoa_to_sheet(guideRows);
     guide["!cols"] = [{wch:38},{wch:110}];
@@ -4918,19 +4979,32 @@ async function exportSchoolBackup() {
       ["Academic Sessions", backupYears.map(y=>y.name).join(", ")],
       ["Student Records Saved", studentRows.length],
       ["Students Without Current Class", studentsWithoutClass],
-      ["Data Sheets", tables.length + 1],
+      ["Data Sheets", tables.length + 2],
       ["Excluded", "Device-specific push subscriptions and their private endpoints"],
       ["", ""],
       ["Sheet Name", "Record Count"]
     ];
     summaryRows.push(["Student Master", masterRows.length]);
+    summaryRows.push(["Fee Pending", feePendingRows.length]);
     for (const table of tables) summaryRows.push([sheetNames[table] || table, recordCounts[table]]);
     const summary = XLSX.utils.aoa_to_sheet(summaryRows);
     summary["!cols"] = [{wch:40},{wch:72}];
     XLSX.utils.book_append_sheet(workbook, summary, "Backup Summary");
 
-    workbook.SheetNames = ["START HERE", "Backup Summary", "Student Master",
-      ...workbook.SheetNames.filter(name => !["START HERE","Backup Summary","Student Master"].includes(name))];
+    const firstSheetNames = ["START HERE", "Backup Summary", "Student Master", "Fee Pending"];
+    workbook.SheetNames = [...firstSheetNames,
+      ...workbook.SheetNames.filter(name => !firstSheetNames.includes(name))];
+
+    // Write worksheet visibility explicitly after setting the final workbook order.
+    workbook.Workbook = workbook.Workbook || {};
+    const priorSheetMetadata = Array.isArray(workbook.Workbook.Sheets) ? workbook.Workbook.Sheets : [];
+    const metadataByName = new Map(priorSheetMetadata.map(item => [item.name, item]));
+    workbook.Workbook.Sheets = workbook.SheetNames.map(name => {
+      const meta = metadataByName.get(name) || { name };
+      meta.name = name;
+      meta.Hidden = hiddenFeeSheetNames.includes(name) ? 1 : 0;
+      return meta;
+    });
 
     const fileName = "JL_Public_School_Full_Backup_" + new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     XLSX.writeFile(workbook, fileName);
