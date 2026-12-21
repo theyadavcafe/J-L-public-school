@@ -2936,23 +2936,22 @@ async function openClasses(content) {
     <p>Manage classes and sections for the selected academic year.</p>
     ${historicalView ? '<p class="muted">Historical session classes are shown read-only. Switch to the Active Session to add or update classes.</p>' : ''}
 
-    ${historicalView ? '' : '<form id="classForm">'}
-      <label>Class Name</label>
-      <select id="className" required>
-        <option value="">Select Class</option>
-        ${["Nursery","LKG","UKG","Class 1","Class 2","Class 3",
-          "Class 4","Class 5","Class 6","Class 7","Class 8",
-          "Class 9","Class 10","Class 11","Class 12"]
-          .map(c => `<option value="${c}">${c}</option>`).join("")}
-      </select>
-
-      <label>Section</label>
-      <input id="sectionName" placeholder="A / B / C / D"
-        required maxlength="5">
-
-      <button type="submit">Add Class / Section</button>
-    </form>'}
-    ${historicalView ? '' : '<p id="classMessage"></p>'}
+    ${historicalView ? '' : `
+      <form id="classForm">
+        <label>Class Name</label>
+        <select id="className" required>
+          <option value="">Select Class</option>
+          ${["Nursery","LKG","UKG","Class 1","Class 2","Class 3",
+            "Class 4","Class 5","Class 6","Class 7","Class 8",
+            "Class 9","Class 10","Class 11","Class 12"]
+            .map(c => `<option value="${c}">${c}</option>`).join("")}
+        </select>
+        <label>Section</label>
+        <input id="sectionName" placeholder="A / B / C / D" required maxlength="5">
+        <button type="submit">Add Class / Section</button>
+      </form>
+      <p id="classMessage"></p>
+    `}
     <div id="classList">Loading classes...</div>
   `;
 
