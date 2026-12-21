@@ -9,6 +9,37 @@ const sb = window.supabase.createClient(
 );
 window.JLPSOffline?.init(sb);
 
+/* J L PUBLIC SCHOOL branded replacement for browser alert popups */
+(() => {
+  const messageQueue = [];
+  let showingMessage = false;
+  function showNextSchoolMessage() {
+    if (showingMessage || !messageQueue.length) return;
+    showingMessage = true;
+    const message = messageQueue.shift();
+    const overlay = document.createElement("div");
+    overlay.className = "jlps-dialog-overlay";
+    overlay.innerHTML = '<section class="jlps-dialog" role="alertdialog" aria-modal="true" aria-labelledby="jlpsDialogTitle" aria-describedby="jlpsDialogMessage"><div class="jlps-dialog-brand"><span class="jlps-dialog-logo">JL</span><div><strong id="jlpsDialogTitle">J L PUBLIC SCHOOL</strong><small>School Management Portal</small></div></div><div class="jlps-dialog-message" id="jlpsDialogMessage"></div><div class="jlps-dialog-actions"><button type="button" class="jlps-dialog-ok">OK</button></div></section>';
+    overlay.querySelector(".jlps-dialog-message").textContent = String(message ?? "");
+    document.body.appendChild(overlay);
+    const button = overlay.querySelector(".jlps-dialog-ok");
+    const close = () => {
+      overlay.remove();
+      showingMessage = false;
+      showNextSchoolMessage();
+    };
+    button.addEventListener("click", close, { once: true });
+    overlay.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === "Escape") { event.preventDefault(); close(); }
+    });
+    button.focus();
+  }
+  window.alert = message => {
+    messageQueue.push(message);
+    showNextSchoolMessage();
+  };
+})();
+
 
 /* English / Hindi portal language selector */
 const JLPS_LANGUAGE_PACK = {
