@@ -3920,23 +3920,27 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Timetable"){
     const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const activeYear=await getViewAcademicYear();
-    if(!activeYear)throw new Error("No active academic session was found.");
-    const classResult=principal
-      ? await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")
-      : {data:[],error:null};
+    const historicalTimetable=principal&&isHistoricalAcademicYearView();
+    const canEditTimetable=principal&&!historicalTimetable;
+    if(!activeYear)throw new Error("No academic session was selected.");
+    let classQuery=sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id);
+    if(!historicalTimetable)classQuery=classQuery.eq("is_active",true);
+    const classResult=principal ? await classQuery.order("class_name") : {data:[],error:null};
     if(classResult.error)throw classResult.error;
     const classes=classResult.data||[];
     classes.sort((a,b)=>String(a.class_name||"").localeCompare(String(b.class_name||""),undefined,{numeric:true,sensitivity:"base"})||String(a.section||"").localeCompare(String(b.section||"")));
-    if(principal&&!classes.length){content.innerHTML='<h2>Class-wise Period Table</h2><div class="panel">No active classes found in this academic session.</div>';return;}
+    if(principal&&!classes.length){content.innerHTML='<h2>Class-wise Period Table</h2><div class="panel">No classes found in this academic session.</div>';return;}
     const teacherResult=principal
-      ? await sb.from("profiles").select("user_id,full_name").eq("role","teacher").eq("is_active",true).order("full_name")
+      ? (historicalTimetable
+        ? await sb.from("profiles").select("user_id,full_name").eq("role","teacher").order("full_name")
+        : await sb.from("profiles").select("user_id,full_name").eq("role","teacher").eq("is_active",true).order("full_name"))
       : {data:[],error:null};
     if(teacherResult.error)throw teacherResult.error;
     const teachers=teacherResult.data||[];
     const classOptions=classes.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.class_name+(c.section?' - '+c.section:''))+'</option>').join("");
     const teacherOptions='<option value="">Not assigned / Free period</option>'+teachers.map(t=>'<option value="'+safe(t.user_id)+'">'+safe(t.full_name)+'</option>').join("");
     content.innerHTML='<h2>Class-wise Period Table</h2>'+
-      (principal
+      (canEditTimetable
         ? '<div class="panel"><div class="homework-batch-heading"><div><h3>➕ Add New Period Table</h3><p class="muted">Create and manage class periods, free periods and substitute duties.</p></div><span class="badge">Principal only</span></div>'+
           '<input type="hidden" id="ttEditId" value="">'+
           '<label>Class / Section</label><select id="ttClass">'+classOptions+'</select>'+
@@ -3949,7 +3953,9 @@ async function openDataModule(moduleName, content) {
           '<label>Absent Teacher (only for substitution)</label><select id="ttAbsentTeacher">'+teacherOptions+'</select>'+
           '<label>Duty Note (optional)</label><textarea id="ttNote" rows="2" placeholder="Reason / extra duty details"></textarea>'+
           '<button id="saveTimetable" type="button">Save Period</button> <button id="cancelTimetableEdit" type="button" style="display:none;background:#64748b">Cancel Edit</button><p id="ttMessage" role="status"></p></div>'
-        : '<div class="panel"><h3>My Assigned Periods</h3><p class="muted">This timetable is view-only. Only the Principal can change duties.</p><div id="ttNotifications"></div></div>')+
+        : (historicalTimetable
+          ? '<div class="panel"><h3>Historical Session Timetable</h3><p class="muted">Read-only timetable for '+safe(activeYear.name)+'. Switch to the Active Session to create or change the timetable.</p></div>'
+          : '<div class="panel"><h3>My Assigned Periods</h3><p class="muted">This timetable is view-only. Only the Principal can change duties.</p><div id="ttNotifications"></div></div>'))+
       '<div class="panel"><div class="homework-batch-heading"><div><h3>Weekly Class Schedule</h3><p class="muted">Academic Session: '+safe(activeYear.name)+'</p></div>'+
       (principal?'<button id="ttRefresh" type="button">Refresh</button>':'')+'</div>'+
       (principal?'<div class="profile-grid"><div><label>Filter Class</label><select id="ttFilterClass"><option value="">All Classes</option>'+classOptions+'</select></div><div><label>Filter Day</label><select id="ttFilterDay"><option value="">All Days</option>'+dayOrder.map(d=>'<option>'+d+'</option>').join("")+'</select></div></div>':'')+
@@ -3959,7 +3965,7 @@ async function openDataModule(moduleName, content) {
     let matrixDay="Monday";
     const matrixDraft={};
     let settingsLoaded=false;
-    if(principal){
+    if(canEditTimetable){
       const settingsResult=await sb.from("timetable_settings").select("periods").eq("academic_year_id",activeYear.id).maybeSingle();
       if(settingsResult.error)throw settingsResult.error;
       if(settingsResult.data?.periods?.length)timetablePeriods=settingsResult.data.periods.map(p=>({number:Number(p.number)})).sort((a,b)=>a.number-b.number);
@@ -3997,7 +4003,7 @@ async function openDataModule(moduleName, content) {
       document.getElementById("cancelTimetableEdit").style.display="none";
     };
     const renderTimetableMatrix=()=>{
-      if(!principal)return;
+      if(!canEditTimetable)return;
       const grid=document.getElementById("ttMatrixGrid");if(!grid)return;
       const selectedDay=document.getElementById("ttMatrixDay")?.value||matrixDay;const day=selectedDay==="All Days"?"Monday":selectedDay;matrixDay=selectedDay;
       const periods=[...timetablePeriods].sort((a,b)=>a.number-b.number);
@@ -4089,7 +4095,7 @@ async function openDataModule(moduleName, content) {
         const availabilityRow="";
         return '<section class="timetable-day"><h4>'+safe(day)+'</h4><div class="timetable-grid-wrap"><table class="timetable-grid"><thead><tr><th>Class</th>'+header+'</tr></thead><tbody>'+classRows+availabilityRow+'</tbody></table></div></section>';
       }).join("")||"<p>No timetable periods found.</p>";
-      if(principal)renderTimetableMatrix();
+      if(canEditTimetable)renderTimetableMatrix();
       if(principal){
         document.querySelectorAll("[data-mark-absent]").forEach(button=>button.addEventListener("click",async()=>{
           const x=timetableRows.find(row=>row.id===button.dataset.markAbsent);if(!x||!x.teacher_user_id)return;
