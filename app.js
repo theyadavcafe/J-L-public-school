@@ -1826,7 +1826,7 @@ async function loadProfileClasses() {
 
       if (error) throw error;
 
-      const year = await getActiveAcademicYear();
+      const year = await getViewAcademicYear();
 
       classes = (data || [])
         .map(item => item.classes)
@@ -3621,10 +3621,12 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Results"){
-    content.innerHTML='<h2>Subject-wise Marksheet</h2>'+
-      ((principal||teacher)?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Enter marks for all subjects for one student. The total, percentage, and grade are calculated automatically.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><datalist id="schoolSubjectOptions"><option value="Hindi"><option value="English"><option value="Mathematics"><option value="Science"><option value="SST"><option value="GK"><option value="GS"><option value="Computer"><option value="Sanskrit"><option value="Drawing / Art"><option value="Moral Science"><option value="Physical Education"><option value="EVS"><option value="Urdu"></datalist><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
+    const resultViewYear=await getViewAcademicYear();
+    const allowResultEntry=(principal||teacher)&&!isHistoricalAcademicYearView();
+    content.innerHTML='<h2>Subject-wise Marksheet — '+safe(resultViewYear?.name||"Academic Session")+'</h2>'+
+      (allowResultEntry?'<div class="panel"><h3>Enter Exam Marks</h3><p class="muted">Enter marks for all subjects for one student. The total, percentage, and grade are calculated automatically.</p><label>Class</label><select id="resultClass"></select><label>Student</label><select id="resultStudent" disabled><option value="">Select class first</option></select><label>Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><div id="subjectMarkRows"></div><datalist id="schoolSubjectOptions"><option value="Hindi"><option value="English"><option value="Mathematics"><option value="Science"><option value="SST"><option value="GK"><option value="GS"><option value="Computer"><option value="Sanskrit"><option value="Drawing / Art"><option value="Moral Science"><option value="Physical Education"><option value="EVS"><option value="Urdu"></datalist><button type="button" id="addSubjectMark" class="secondary">+ Add Subject</button><button type="button" id="saveResult">Save Complete Marksheet</button><p id="resultMessage"></p></div>':'')+
       '<div class="panel"><h3>Published Marksheets</h3><div id="resultList">Loading...</div></div>';
-    if(principal||teacher){
+    if(allowResultEntry){
       const classes=await classesForUser();
       const classSelect=document.getElementById("resultClass"),studentSelect=document.getElementById("resultStudent");
       classSelect.innerHTML=optionClasses(classes);
@@ -3672,10 +3674,13 @@ async function openDataModule(moduleName, content) {
     function gradeFor(pct){if(pct>=90)return "A+";if(pct>=80)return "A";if(pct>=70)return "B";if(pct>=60)return "C";if(pct>=50)return "D";if(pct>=33)return "E";return "F";}
     async function loadResults(){
       let data;
+      const viewYear=await getViewAcademicYear();
+      if(!viewYear)throw new Error("No academic session is selected.");
       try {
         data=[];let offset=0;const pageSize=1000;
         while(true){
-          const page=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(full_name,admission_number,classes(class_name,section))").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
+          const page=await sb.from("results").select("exam_name,subject,marks_obtained,max_marks,academic_year_id,academic_years(name),created_at,students(full_name,admission_number,classes(class_name,section))")
+            .eq("academic_year_id",viewYear.id).order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
           if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;
         }
         await window.JLPSOffline?.snapshot("results",data);
@@ -3695,10 +3700,11 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Notices"){
-    let canPublish=principal;
+    const noticeViewYear=await getViewAcademicYear();
+    let canPublish=principal && !isHistoricalAcademicYearView();
     if(teacher){const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();if(pr.error)throw pr.error;canPublish=!!pr.data?.can_publish_notices;}
     let noticeClasses=[];
-    if(canPublish&&principal){const cr=await sb.from("classes").select("id,class_name,section").eq("is_active",true).order("class_name");if(cr.error)throw cr.error;noticeClasses=cr.data||[];}
+    if(canPublish&&principal){const cr=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",noticeViewYear.id).eq("is_active",true).order("class_name");if(cr.error)throw cr.error;noticeClasses=cr.data||[];}
     content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Notice Type</label><select id="noticeAudience"><option value="school">School Notice — Parents & Students</option><option value="teachers">Teacher Notice — Teachers Only</option></select><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea>'+(principal?'<div id="noticeClassTarget"><h4>Send To Classes</h4><p class="muted">Choose one class, multiple classes, or select all classes. No selection means all classes.</p><div class="notice-select-all-row"><input type="checkbox" id="noticeSelectAll"><label for="noticeSelectAll">Select All Classes</label></div><div id="noticeClassChoices" class="notice-class-list">'+noticeClasses.map(k=>'<div class="notice-class-option"><input type="checkbox" class="notice-class-choice" id="noticeClass_'+safe(k.id)+'" value="'+safe(k.id)+'"><label for="noticeClass_'+safe(k.id)+'">'+safe(k.class_name)+(k.section?' - '+safe(k.section):'')+'</label></div>').join("")+ '</div></div>':'')+'<button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
     const audienceSelect=canPublish?document.getElementById("noticeAudience"):null;
     if(audienceSelect&&principal){audienceSelect.addEventListener("change",()=>{const box=document.getElementById("noticeClassTarget");if(box)box.style.display=audienceSelect.value==="teachers"?"none":"";});}
@@ -3715,7 +3721,7 @@ async function openDataModule(moduleName, content) {
       if(principal&&audience==="school"&&selectedClassIds.length===0&&!confirm("कोई class select नहीं है। यह notice सभी classes को भेजा जाएगा। जारी रखें?"))return;
       button.disabled=true;
       try{
-        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id,target_class_ids:targetClassIds,target_audience:audience}).select("id").single();
+        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id,target_class_ids:targetClassIds,target_audience:audience,academic_year_id:noticeViewYear.id}).select("id").single();
         if(error)throw error;
         let pushMessage="Notice published successfully.";
         try {
@@ -3729,13 +3735,13 @@ async function openDataModule(moduleName, content) {
         msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";if(principal){allBox.checked=false;choices.forEach(x=>x.checked=false);}await loadNotices();
       } catch(e){msg("noticeStatus",getErrorMessage(e),true);}finally{button.disabled=false;}
     });
-    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at,target_class_ids,target_audience").order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}let visibleClassIds=null;if(currentProfile?.role==="parent"){const pr=await sb.from("parents").select("id").eq("user_id",currentProfile.user_id).maybeSingle();if(pr.error)throw pr.error;if(pr.data){const links=await sb.from("parent_students").select("student_id").eq("parent_id",pr.data.id);if(links.error)throw links.error;const ids=(links.data||[]).map(x=>x.student_id);if(ids.length){const st=await sb.from("students").select("class_id").in("id",ids);if(st.error)throw st.error;visibleClassIds=new Set((st.data||[]).map(x=>x.class_id).filter(Boolean));}else visibleClassIds=new Set();}else visibleClassIds=new Set();}else if(currentProfile?.role==="student"){const st=await sb.from("students").select("class_id").eq("user_id",currentProfile.user_id).maybeSingle();if(st.error)throw st.error;visibleClassIds=new Set(st.data?.class_id?[st.data.class_id]:[]);}if(currentProfile?.role==="parent"||currentProfile?.role==="student"){data=data.filter(n=>(n.target_audience||"school")==="school");}else if(currentProfile?.role==="teacher"){data=data.filter(n=>(n.target_audience||"school")==="school"||(n.target_audience||"school")==="teachers");}if(visibleClassIds){data=data.filter(n=>!Array.isArray(n.target_class_ids)||n.target_class_ids.length===0||n.target_class_ids.some(id=>visibleClassIds.has(id)));}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+((n.target_audience||"school")==="teachers"?"[Teacher Notice] ":"")+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices for your class.</p>";}
+    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at,target_class_ids,target_audience,academic_year_id").or("academic_year_id.is.null,academic_year_id.eq."+noticeViewYear.id).order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}let visibleClassIds=null;if(currentProfile?.role==="parent"){const pr=await sb.from("parents").select("id").eq("user_id",currentProfile.user_id).maybeSingle();if(pr.error)throw pr.error;if(pr.data){const links=await sb.from("parent_students").select("student_id").eq("parent_id",pr.data.id);if(links.error)throw links.error;const ids=(links.data||[]).map(x=>x.student_id);if(ids.length){const st=await sb.from("students").select("class_id").in("id",ids);if(st.error)throw st.error;visibleClassIds=new Set((st.data||[]).map(x=>x.class_id).filter(Boolean));}else visibleClassIds=new Set();}else visibleClassIds=new Set();}else if(currentProfile?.role==="student"){const st=await sb.from("students").select("class_id").eq("user_id",currentProfile.user_id).maybeSingle();if(st.error)throw st.error;visibleClassIds=new Set(st.data?.class_id?[st.data.class_id]:[]);}if(currentProfile?.role==="parent"||currentProfile?.role==="student"){data=data.filter(n=>(n.target_audience||"school")==="school");}else if(currentProfile?.role==="teacher"){data=data.filter(n=>(n.target_audience||"school")==="school"||(n.target_audience||"school")==="teachers");}if(visibleClassIds){data=data.filter(n=>!Array.isArray(n.target_class_ids)||n.target_class_ids.length===0||n.target_class_ids.some(id=>visibleClassIds.has(id)));}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+((n.target_audience||"school")==="teachers"?"[Teacher Notice] ":"")+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices for your class.</p>";}
     await loadNotices();return;
   }
 
   if(moduleName==="Timetable"){
     const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-    const activeYear=await getActiveAcademicYear();
+    const activeYear=await getViewAcademicYear();
     if(!activeYear)throw new Error("No active academic session was found.");
     const classResult=principal
       ? await sb.from("classes").select("id,class_name,section").eq("academic_year_id",activeYear.id).eq("is_active",true).order("class_name")
@@ -4108,9 +4114,11 @@ async function openDataModule(moduleName, content) {
 
   if(moduleName==="Teachers"){
     if(!hasRole("principal")){content.textContent="You do not have permission to perform this action.";return;}
-    content.innerHTML='<h2>Teacher Directory & Class Assignments</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10-digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Reset Teacher Password</h3><p class="muted">Select a teacher and generate a new temporary password. The old password cannot be viewed.</p><label>Teacher</label><select id="resetTeacherSelect"><option value="">Select teacher</option></select><button type="button" id="resetTeacherPasswordButton">Generate New Password</button><p id="resetTeacherPasswordStatus"></p><div id="resetTeacherPasswordResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Only selected teachers will have permission to publish school notices.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Select the teacher role for this class.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Only the Class In-charge can add student admissions to their assigned class. Other roles will have standard teacher permissions.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
-    const activeYear = await getActiveAcademicYear();
-    if (!activeYear) throw new Error("No active academic session was found.");
+    const teacherViewYear=await getViewAcademicYear();
+    const teacherHistoricalView=isHistoricalAcademicYearView();
+    content.innerHTML='<h2>Teacher Directory & Class Assignments — '+safe(teacherViewYear?.name||"Academic Session")+'</h2><div class="panel"><h3>Create Teacher Login</h3><label>Teacher Full Name</label><input id="newTeacherName"><label>Mobile Number</label><input id="newTeacherPhone" type="tel" placeholder="10-digit mobile"><button id="createTeacherButton">Create Teacher Account</button><p id="newTeacherMessage"></p><div id="newTeacherResult"></div></div><div class="panel"><h3>Reset Teacher Password</h3><p class="muted">Select a teacher and generate a new temporary password. The old password cannot be viewed.</p><label>Teacher</label><select id="resetTeacherSelect"><option value="">Select teacher</option></select><button type="button" id="resetTeacherPasswordButton">Generate New Password</button><p id="resetTeacherPasswordStatus"></p><div id="resetTeacherPasswordResult"></div></div><div class="panel"><h3>Notice Publishing Permission</h3><p class="muted">Only selected teachers will have permission to publish school notices.</p><div id="teacherPermissions">Loading teachers...</div><p id="teacherPermissionStatus"></p></div><div class="panel"><h3>Assign Teacher to Class</h3><p class="muted">Select the teacher role for this class.</p><label>Teacher</label><select id="assignTeacher"><option value="">Select teacher</option></select><label>Class</label><select id="assignClass"><option value="">Select class</option></select><label>Teacher Assignment Type</label><select id="assignmentType"><option value="class_teacher">Class Teacher</option><option value="class_incharge">Class In-charge</option><option value="extra_teacher">Extra Teacher</option><option value="subject_teacher">Subject Teacher</option></select><p class="muted">Only the Class In-charge can add student admissions to their assigned class. Other roles will have standard teacher permissions.</p><button id="saveAssignment">Save Class Assignment</button><p id="assignmentMessage"></p></div><div class="panel"><h3>Current Assignments</h3><div id="teacherList">Loading...</div></div>';
+    const activeYear = teacherViewYear;
+    if (!activeYear) throw new Error("No academic session was selected.");
     let tr,cr;
     try {
       [tr,cr]=await Promise.all([
