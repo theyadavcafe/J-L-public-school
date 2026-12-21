@@ -4702,8 +4702,19 @@ async function exportSchoolBackup() {
   const labelFor = key => humanLabels[key] || key.split("_").map(word =>
     word ? word[0].toUpperCase() + word.slice(1) : ""
   ).join(" ");
-  const isTechnicalColumn = key => key === "id" || key === "user_id" ||
-    key === "class_id" || key === "academic_year_id" || /_id$/.test(key);
+  const isTechnicalColumn = key => {
+    const normalized = String(key || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return normalized === "id" ||
+      normalized === "userid" ||
+      normalized === "loginid" ||
+      normalized === "loginaccountid" ||
+      normalized === "studentrecordid" ||
+      normalized === "studentid" ||
+      normalized === "classid" ||
+      normalized === "sessionid" ||
+      normalized === "academicyearid" ||
+      /(?:^|_)(?:id|user_id|login_id|login_account_id|student_record_id|student_id|class_id|session_id|academic_year_id)$/.test(String(key || "").toLowerCase());
+  };
 
   try {
     // Ask the database for the live list of public tables and current column names.
@@ -4807,6 +4818,8 @@ async function exportSchoolBackup() {
     ];
     for (const key of studentExtraKeys) {
       const label = labelFor(key);
+      const normalisedLabel = label.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      if (/^(studentrecordid|classid|sessionid|academicyearid|loginid|loginaccountid|userid)$/.test(normalisedLabel)) continue;
       if (!studentHeaders.includes(label)) studentHeaders.push(label);
     }
     const studentRows = students.map(student => {
@@ -4922,7 +4935,7 @@ async function exportSchoolBackup() {
 
     // Keep exactly the four requested visible worksheets and no extra/hidden raw sheets.
     workbook.SheetNames = ["Student Master","Fee Pending","Academic Sessions","Staff Profiles"];
-    const fileName = "JL_Public_School_Student_Fee_Sessions_Staff_" +
+    const fileName = "JL_Public_School_CLEAN_4_SHEETS_" +
       new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z") + ".xlsx";
     XLSX.writeFile(workbook, fileName);
 
