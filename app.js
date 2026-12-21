@@ -2928,12 +2928,15 @@ async function openClasses(content) {
     content.textContent = "You do not have permission to perform this action.";
     return;
   }
+  const historicalView = isHistoricalAcademicYearView();
+  const viewYear = await getViewAcademicYear();
 
   content.innerHTML = `
-    <h2>Classes Management</h2>
-    <p>Manage classes and sections for the active academic year.</p>
+    <h2>Classes Management — ${safe(viewYear?.name || "Academic Session")}</h2>
+    <p>Manage classes and sections for the selected academic year.</p>
+    ${historicalView ? '<p class="muted">Historical session classes are shown read-only. Switch to the Active Session to add or update classes.</p>' : ''}
 
-    <form id="classForm">
+    ${historicalView ? '' : '<form id="classForm">'}
       <label>Class Name</label>
       <select id="className" required>
         <option value="">Select Class</option>
@@ -2948,9 +2951,8 @@ async function openClasses(content) {
         required maxlength="5">
 
       <button type="submit">Add Class / Section</button>
-    </form>
-
-    <p id="classMessage"></p>
+    </form>'}
+    ${historicalView ? '' : '<p id="classMessage"></p>'}
     <div id="classList">Loading classes...</div>
   `;
 
@@ -2959,10 +2961,10 @@ async function openClasses(content) {
     if (!list) return;
 
     try {
-      const year = await getActiveAcademicYear();
+      const year = await getViewAcademicYear();
 
       if (!year) {
-        list.textContent = "No active academic year was found.";
+        list.textContent = "No academic year was found.";
         return;
       }
 
@@ -2978,9 +2980,7 @@ async function openClasses(content) {
         <div class="class-row">
           <b>${safe(c.class_name)} - ${safe(c.section)}</b>
           <span>${c.is_active ? "Active" : "Inactive"}</span>
-          <button onclick="toggleClass('${safe(c.id)}',${Boolean(c.is_active)})">
-            ${c.is_active ? "Deactivate" : "Activate"}
-          </button>
+          ${historicalView ? '<span class="muted">Read Only</span>' : '<button onclick="toggleClass(\''+safe(c.id)+'\','+Boolean(c.is_active)+')">'+(c.is_active ? "Deactivate" : "Activate")+'</button>'}
         </div>
       `).join("") || "<p>No classes found yet.</p>";
 
@@ -2989,7 +2989,7 @@ async function openClasses(content) {
     }
   }
 
-  document.getElementById("classForm")
+  if (!historicalView) document.getElementById("classForm")
     .addEventListener("submit", async event => {
       event.preventDefault();
 
@@ -3007,8 +3007,8 @@ async function openClasses(content) {
       try {
         const year = await getActiveAcademicYear();
 
-        if (!year) {
-          message.textContent = "No active academic year was found.";
+        if (!year || isHistoricalAcademicYearView()) {
+          message.textContent = "Switch to the Active Session before adding classes.";
           return;
         }
 
@@ -3288,7 +3288,7 @@ async function openDataModule(moduleName, content) {
   const role = currentProfile?.role, principal = role === "principal", teacher = role === "teacher", parent = role === "parent";
   const msg = (id, text, bad=false) => { const e=document.getElementById(id); if(e){e.textContent=text;e.style.color=bad?"#b91c1c":"#15803d";} };
   const classesForUser = async () => {
-    const year = await getActiveAcademicYear();
+    const year = await getViewAcademicYear();
     if (!year) return [];
     if (principal) {
       try {
