@@ -972,8 +972,16 @@ async function showDashboard(profile) {
   let teacherIsClassIncharge = false;
   if (role === "teacher") {
     try {
-      const assignmentCheck = await sb.from("teacher_assignments").select("id")
-        .eq("teacher_user_id", profile.user_id).eq("is_class_incharge", true).limit(1);
+      const teacherSession = await getActiveAcademicYear();
+      const assignmentCheck = teacherSession
+        ? await sb.from("teacher_assignments")
+            .select("id,classes!inner(academic_year_id,is_active)")
+            .eq("teacher_user_id", profile.user_id)
+            .eq("is_class_incharge", true)
+            .eq("classes.academic_year_id", teacherSession.id)
+            .eq("classes.is_active", true)
+            .limit(1)
+        : { data: [], error: null };
       if (assignmentCheck.error) throw assignmentCheck.error;
       teacherIsClassIncharge = (assignmentCheck.data || []).length > 0;
       await window.JLPSOffline?.snapshot("teacherIsClassIncharge", teacherIsClassIncharge);
@@ -4050,8 +4058,8 @@ async function openDataModule(moduleName, content) {
       }));
     };
     const refreshList=async()=>{
-      let query=sb.from("timetable").select("id,class_id,day_of_week,period_number,period_type,subject,teacher_name,start_time,end_time,teacher_user_id,substitute_for_teacher_user_id,duty_note,updated_at,classes(class_name,section)").order("period_number");
-      if(!principal)query=query.eq("teacher_user_id",currentProfile.user_id);
+      let query=sb.from("timetable").select("id,class_id,day_of_week,period_number,period_type,subject,teacher_name,start_time,end_time,teacher_user_id,substitute_for_teacher_user_id,duty_note,updated_at,classes!inner(class_name,section,academic_year_id)").order("period_number");
+      if(!principal)query=query.eq("teacher_user_id",currentProfile.user_id).eq("classes.academic_year_id",activeYear.id);
       else query=query.in("class_id",classes.map(c=>c.id));
       const r=await query;
       if(r.error)throw r.error;
@@ -4288,8 +4296,8 @@ async function openDataModule(moduleName, content) {
       const notes=nr.data||[];
       const todayLocal=new Date().toLocaleDateString("en-CA");
       const [coverResult,absenceResult]=await Promise.all([
-        sb.from("timetable_substitutions").select("substitution_date,period_number,subject,classes(class_name,section)").eq("substitute_teacher_user_id",currentProfile.user_id).gte("substitution_date",todayLocal).order("substitution_date"),
-        sb.from("timetable_substitutions").select("substitution_date,period_number,subject,classes(class_name,section)").eq("absent_teacher_user_id",currentProfile.user_id).gte("substitution_date",todayLocal).order("substitution_date")
+        sb.from("timetable_substitutions").select("substitution_date,period_number,subject,classes!inner(class_name,section,academic_year_id)").eq("substitute_teacher_user_id",currentProfile.user_id).eq("classes.academic_year_id",activeYear.id).gte("substitution_date",todayLocal).order("substitution_date"),
+        sb.from("timetable_substitutions").select("substitution_date,period_number,subject,classes!inner(class_name,section,academic_year_id)").eq("absent_teacher_user_id",currentProfile.user_id).eq("classes.academic_year_id",activeYear.id).gte("substitution_date",todayLocal).order("substitution_date")
       ]);
       if(coverResult.error)throw coverResult.error;if(absenceResult.error)throw absenceResult.error;
       const coverDuties=coverResult.data||[],coveredDuties=absenceResult.data||[];
