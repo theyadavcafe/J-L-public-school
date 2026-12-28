@@ -2524,7 +2524,7 @@ async function showCompleteStudentProfile(
         <div class="profile-section">
           <h3>📋 Attendance Summary</h3>
           <div class="profile-stats">
-            <div><b>${totalDays}</b><span>Total Days</span></div>
+            <div><b>${totalDays}</b><span>Total Days (School Open)</span></div>
             <div><b>${presentCount}</b><span>Present Days</span></div>
             <div><b>${absentCount}</b><span>Absent Days</span></div>
           </div>
