@@ -127,6 +127,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hi, {
   "Admission Number":"प्रवेश संख्या","Father's Name":"पिता का नाम","Mother's Name":"माता का नाम",
   "Phone Number":"फोन नंबर","Address":"पता","Save Changes":"बदलाव सुरक्षित करें",
   "One-time Combined Homework":"एक साथ सभी विषयों का गृहकार्य",
+  "Homework Date":"गृहकार्य की तिथि",
   "Class":"कक्षा","Due Date (optional)":"जमा करने की तिथि (वैकल्पिक)",
   "Publish All Selected Subjects Together":"चुने हुए सभी विषयों का गृहकार्य एक साथ प्रकाशित करें",
   "Published Homework":"प्रकाशित गृहकार्य","Homework for Your Children":"आपके बच्चों का गृहकार्य",
@@ -177,6 +178,7 @@ Object.assign(JLPS_LANGUAGE_PACK.hinglish, {
   "Admission Number":"Admission number","Father's Name":"Father naam","Mother's Name":"Mother naam",
   "Phone Number":"Phone number","Address":"Address",
   "One-time Combined Homework":"Ek saath sabhi subjects homework",
+  "Homework Date":"Homework date",
   "Due Date (optional)":"Due date (optional)",
   "Publish All Selected Subjects Together":"Selected subjects homework ek saath publish karein",
   "Published Homework":"Published Homework","Homework for Your Children":"Aapke bachchon Homework",
@@ -3513,7 +3515,7 @@ async function openDataModule(moduleName, content) {
       "Moral Science","Value Education","Physical Education","Library","Other Subject"
     ];
     content.innerHTML='<h2>Homework & Assignments</h2>'+
-      (!parent&&!historicalHomework?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Due Date (optional)</label><input id="hwDue" type="date"><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
+      (!parent&&!historicalHomework?'<div class="panel"><h3>One-time Combined Homework</h3><p class="muted">Choose a class, tick the subjects that need homework, and enter the work for each. All selected subjects will be published together.</p><label>Class</label><select id="hwClass"></select><label>Homework Date</label><input id="hwDate" type="date" required><div id="hwSubjectList" class="homework-subject-list"></div><button id="saveHomework" type="button">Publish All Selected Subjects Together</button><p id="hwMessage" role="status"></p></div>':'')+
       '<div class="panel"><h3>'+(parent?'Homework for Your Children':'Published Homework')+'</h3><div id="hwList">Loading...</div></div>';
     if(!parent&&!historicalHomework){
       const classes=await classesForUser();
@@ -3532,7 +3534,7 @@ async function openDataModule(moduleName, content) {
       });
       document.getElementById("saveHomework").addEventListener("click",async()=>{
         const class_id=document.getElementById("hwClass").value;
-        const due_date=document.getElementById("hwDue").value||null;
+        const due_date=document.getElementById("hwDate").value||null;
         const selected=[...subjectBox.querySelectorAll(".hwSubjectCheck:checked")];
         const entries=selected.map(check=>{
           const subject=check.dataset.subject;
@@ -3557,7 +3559,7 @@ async function openDataModule(moduleName, content) {
           msg("hwMessage",saved.offline?"Homework was saved on this device and will sync when internet is available.":"All selected subjects have been published together.");
           subjectBox.querySelectorAll(".hwSubjectCheck").forEach(check=>{check.checked=false;});
           subjectBox.querySelectorAll(".hwSubjectText,.hwSubjectName").forEach(area=>{area.value="";area.disabled=true;});
-          document.getElementById("hwDue").value="";
+          document.getElementById("hwDate").value="";
           await loadHomework();
         }catch(e){msg("hwMessage",getErrorMessage(e),true);}
         finally{button.disabled=false;button.textContent="Publish All Selected Subjects Together";}
@@ -3601,7 +3603,7 @@ async function openDataModule(moduleName, content) {
       });
       document.getElementById("hwList").innerHTML=batches.map(batch=>
         '<article class="homework-batch-card"><div class="homework-batch-heading"><b>'+safe((batch.classes?.class_name||"Class")+" "+(batch.classes?.section||""))+'</b><small>'+safe(formatDate(batch.created_at))+'</small></div>'+
-        '<p class="muted">Due: '+safe(formatDate(batch.due_date))+'</p>'+
+        '<p class="muted">Date: '+safe(formatDate(batch.due_date))+'</p>'+
         batch.items.map(item=>'<div class="homework-batch-subject"><b>'+safe(item.subject)+'</b><p>'+safe(item.description||"")+'</p></div>').join("")+
         '</article>'
       ).join("")||"<p>No homework available.</p>";
