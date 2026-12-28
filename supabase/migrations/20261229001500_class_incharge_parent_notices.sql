@@ -136,3 +136,50 @@ with check (
     )
   )
 );
+
+-- Use explicit column aliases for array elements in the policy checks.
+drop policy if exists "principal or active permitted teacher publish notices" on public.notices;
+create policy "principal or active permitted teacher publish notices"
+on public.notices for insert to authenticated
+with check (
+  private.is_principal()
+  or (
+    published_by = auth.uid()
+    and exists (
+      select 1 from public.profiles p
+      where p.user_id = auth.uid() and p.role = 'teacher' and p.is_active is true
+    )
+    and (
+      exists (
+        select 1 from public.profiles p
+        where p.user_id = auth.uid() and p.can_publish_notices is true
+      )
+      or (
+        coalesce(target_audience,'school') = 'school'
+        and (
+          (
+            coalesce(cardinality(target_student_ids),0) > 0
+            and coalesce(cardinality(target_class_ids),0) = 0
+            and not exists (
+              select 1 from unnest(target_student_ids) as target(student_id)
+              where not exists (
+                select 1 from public.students s
+                where s.id = target.student_id
+                  and private.teacher_is_class_incharge_for_class(s.class_id)
+              )
+            )
+          )
+          or
+          (
+            coalesce(cardinality(target_class_ids),0) > 0
+            and coalesce(cardinality(target_student_ids),0) = 0
+            and not exists (
+              select 1 from unnest(target_class_ids) as target(class_id)
+              where not private.teacher_is_class_incharge_for_class(target.class_id)
+            )
+          )
+        )
+      )
+    )
+  )
+);
