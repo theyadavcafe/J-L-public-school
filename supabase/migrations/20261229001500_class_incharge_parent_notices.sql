@@ -183,3 +183,55 @@ with check (
     )
   )
 );
+
+-- An individual notice is visible only to linked parents, not the student's own portal login.
+create or replace function private.can_read_school_notice(
+  p_target_class_ids uuid[],
+  p_target_student_ids uuid[],
+  p_target_audience text
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public, private
+as $$
+declare
+  v_role text;
+  v_allowed boolean := false;
+begin
+  select role into v_role from public.profiles
+  where user_id = auth.uid() and is_active is true;
+  if v_role in ('principal','super_admin','teacher') then
+    return true;
+  end if;
+  if v_role not in ('parent','student') or coalesce(p_target_audience,'school') <> 'school' then
+    return false;
+  end if;
+  if v_role = 'parent' then
+    select exists (
+      select 1
+      from public.parent_students ps
+      join public.parents p on p.id = ps.parent_id
+      join public.students s on s.id = ps.student_id
+      where p.user_id = auth.uid()
+        and (
+          (coalesce(cardinality(p_target_student_ids),0) > 0 and s.id = any(p_target_student_ids))
+          or
+          (coalesce(cardinality(p_target_student_ids),0) = 0 and
+            (coalesce(cardinality(p_target_class_ids),0) = 0 or s.class_id = any(p_target_class_ids)))
+        )
+    ) into v_allowed;
+  else
+    if coalesce(cardinality(p_target_student_ids),0) > 0 then
+      return false;
+    end if;
+    select exists (
+      select 1 from public.students s
+      where s.user_id = auth.uid()
+        and (coalesce(cardinality(p_target_class_ids),0) = 0 or s.class_id = any(p_target_class_ids))
+    ) into v_allowed;
+  end if;
+  return v_allowed;
+end;
+$$;
