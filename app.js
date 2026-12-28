@@ -4763,7 +4763,7 @@ async function openDataModule(moduleName, content) {
       '<div id="parentLoginLinkedChildren" class="panel muted">When you enter a mobile number, all children with that number saved in the Father or Mother mobile field will appear here.</div>'+
       '<label id="parentLoginStudentLabel" hidden>Children</label><select id="parentLoginStudents" multiple hidden></select>'+
       ''+
-      '<button type="button" id="createParentLoginButton">Create Parents Login</button> <button type="button" id="createUpdateParentLoginButton">Create &amp; Update Parents Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
+      '<button type="button" id="createParentLoginButton">Create Parents Login</button> <button type="button" id="createUpdateParentLoginButton" onclick="document.getElementById(&quot;createParentLoginButton&quot;).click()">Create &amp; Update Parents Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
       '<div class="panel"><h3>Reset Parent Password</h3><p>A new temporary password will be generated for the registered mobile number. The previous password cannot be retrieved.</p><label>Parent Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10-digit mobile number"><button id="resetFamilyButton">Generate New Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>'+
       '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>';
     const studentSelect=document.getElementById("parentLoginStudents");
@@ -4803,7 +4803,7 @@ async function openDataModule(moduleName, content) {
         }else{
           document.getElementById("parentLoginName").readOnly=false;
           const namedMatch=phoneMatches.find(student=>normalizePhone(student.father_phone)?.slice(-10)===key && student.father_name) || phoneMatches.find(student=>normalizePhone(student.mother_phone)?.slice(-10)===key && student.mother_name) || phoneMatches.find(student=>student.father_name||student.mother_name);
-          document.getElementById("parentLoginName").value=namedMatch ? (normalizePhone(namedMatch.father_phone)?.slice(-10)===key ? namedMatch.father_name : namedMatch.mother_name) : "";
+          document.getElementById("parentLoginName").value=namedMatch ? (normalizePhone(namedMatch.father_phone)?.slice(-10)===key ? namedMatch.father_name : namedMatch.mother_name) : ("Parent " + phone.slice(-4));
         }
         const linked=(parent?.parent_students||[]).map(link=>link.students).filter(Boolean);
         const unique=new Map();
