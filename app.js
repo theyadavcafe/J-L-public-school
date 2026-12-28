@@ -556,7 +556,8 @@ const modules = [
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
   { name: "Attendance", icon: "📝", roles: ["teacher"] },
-  { name: "Timetable", icon: "🕒", roles: ["principal", "teacher"] },
+  { name: "Period Table", icon: "🕒", roles: ["principal", "teacher"] },
+  { name: "Timetable", icon: "📝", roles: ["principal", "parent"] },
   { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Academic Years", icon: "📅", roles: ["principal"] },
@@ -3994,6 +3995,87 @@ async function openDataModule(moduleName, content) {
   }
 
   if(moduleName==="Timetable"){
+    const examYear = principal ? await getViewAcademicYear() : (await sb.from("academic_years").select("id,name").eq("is_active",true).maybeSingle()).data;
+    if(!examYear) throw new Error("No active academic session was found.");
+    const isHistoricalExamView = principal && isHistoricalAcademicYearView();
+    let examClasses = [];
+    let parentChildren = [];
+    if(principal){
+      let q=sb.from("classes").select("id,class_name,section").eq("academic_year_id",examYear.id);
+      if(!isHistoricalExamView) q=q.eq("is_active",true);
+      const cr=await q.order("class_name");
+      if(cr.error) throw cr.error;
+      examClasses=cr.data||[];
+    } else if(currentProfile?.role==="parent"){
+      const pr=await sb.from("parents").select("id").eq("user_id",currentProfile.user_id).maybeSingle();
+      if(pr.error) throw pr.error;
+      if(pr.data){
+        const links=await sb.from("parent_students").select("student_id").eq("parent_id",pr.data.id);
+        if(links.error) throw links.error;
+        const ids=(links.data||[]).map(x=>x.student_id);
+        if(ids.length){
+          const er=await sb.from("student_enrollments").select("student_id,class_id,students(full_name,admission_number),classes(class_name,section)").eq("academic_year_id",examYear.id).eq("enrollment_status","active").in("student_id",ids);
+          if(er.error) throw er.error;
+          parentChildren=(er.data||[]).filter(x=>x.class_id&&x.classes).map(x=>({student_id:x.student_id,class_id:x.class_id,student_name:x.students?.full_name||"Child",class_name:x.classes?.class_name||"",section:x.classes?.section||""}));
+        }
+      }
+      examClasses=[...new Map(parentChildren.map(x=>[x.class_id,{id:x.class_id,class_name:x.class_name,section:x.section}])).values()];
+    } else { content.textContent="You do not have permission to view this module."; return; }
+    const classLabel=c=>c.class_name+(c.section?" - "+c.section:"");
+    if(principal){
+      const options=examClasses.map(c=>'<option value="'+safe(c.id)+'">'+safe(classLabel(c))+'</option>').join("");
+      content.innerHTML='<h2>Examination Timetable</h2>'+
+        (isHistoricalExamView?'<div class="panel"><p class="muted">Historical session — read only.</p></div>':
+        '<div class="panel"><h3>Add Examination Paper</h3><input type="hidden" id="examEditId"><label>Academic Exam Name</label><input id="examName" placeholder="e.g. Half Yearly Examination"><label>Class / Section</label><select id="examClass">'+options+'</select><label>Subject</label><input id="examSubject" placeholder="e.g. Mathematics"><label>Paper Date</label><input id="examDate" type="date"><div class="profile-grid"><div><label>Start Time</label><input id="examStart" type="time"></div><div><label>End Time</label><input id="examEnd" type="time"></div></div><label>Instructions (optional)</label><textarea id="examInstructions" rows="2" placeholder="Bring required stationery..."></textarea><button type="button" id="saveExamTimetable">Save Exam Timetable</button> <button type="button" id="cancelExamEdit" style="display:none;background:#64748b">Cancel Edit</button><p id="examTimetableStatus" role="status"></p></div>')+
+        '<div class="panel"><h3>Class-wise Examination Schedule</h3><label>Filter Class</label><select id="examClassFilter"><option value="">All Classes</option>'+options+'</select><div id="examTimetableList">Loading...</div></div>';
+    } else {
+      if(!parentChildren.length){content.innerHTML='<h2>My Child’s Examination Timetable</h2><div class="panel">No active child enrollment was found for this academic session.</div>';return;}
+      const childOptions=parentChildren.map((x,i)=>'<option value="'+safe(x.class_id)+'">'+safe(x.student_name+' — '+x.class_name+(x.section?' - '+x.section:''))+'</option>').join("");
+      content.innerHTML='<h2>My Child’s Examination Timetable</h2><div class="panel"><label>Select Your Child</label><select id="parentExamClass">'+childOptions+'</select><p class="muted">Only examination dates, subjects and paper timings for your linked child’s class are shown.</p><div id="parentExamTimetableList">Loading...</div></div>';
+    }
+    const renderExamRows=async(classId,containerId)=>{
+      let q=sb.from("exam_timetables").select("id,academic_year_id,class_id,exam_name,exam_date,subject,start_time,end_time,instructions,classes(class_name,section)").eq("academic_year_id",examYear.id).order("exam_date").order("start_time");
+      if(classId) q=q.eq("class_id",classId);
+      const r=await q;
+      if(r.error) throw r.error;
+      const rows=r.data||[];
+      const box=document.getElementById(containerId); if(!box)return;
+      box.innerHTML=rows.length?rows.map(x=>'<article class="class-row"><b>'+safe(x.exam_name)+'</b><p><b>'+safe(x.classes?.class_name||"Class")+' '+safe(x.classes?.section||"")+'</b> · '+safe(x.subject)+'</p><p>📅 '+safe(formatDate(x.exam_date))+' · ⏰ '+safe(String(x.start_time||"").slice(0,5))+' – '+safe(String(x.end_time||"").slice(0,5))+'</p>'+(x.instructions?'<p>'+safe(x.instructions)+'</p>':'')+(principal&&!isHistoricalExamView?'<button type="button" data-edit-exam="'+safe(x.id)+'">Edit</button> <button type="button" data-delete-exam="'+safe(x.id)+'" style="background:#b91c1c">Delete</button>':'')+'</article>').join(""):'<p class="muted">No examination timetable has been published for this class.</p>';
+      if(principal&&!isHistoricalExamView){
+        box.querySelectorAll("[data-edit-exam]").forEach(btn=>btn.addEventListener("click",()=>{
+          const x=rows.find(v=>v.id===btn.dataset.editExam);if(!x)return;
+          document.getElementById("examEditId").value=x.id;document.getElementById("examName").value=x.exam_name;document.getElementById("examClass").value=x.class_id;document.getElementById("examSubject").value=x.subject;document.getElementById("examDate").value=x.exam_date;document.getElementById("examStart").value=String(x.start_time).slice(0,5);document.getElementById("examEnd").value=String(x.end_time).slice(0,5);document.getElementById("examInstructions").value=x.instructions||"";document.getElementById("saveExamTimetable").textContent="Update Exam Timetable";document.getElementById("cancelExamEdit").style.display="inline-block";
+        }));
+        box.querySelectorAll("[data-delete-exam]").forEach(btn=>btn.addEventListener("click",async()=>{if(!confirm("Delete this examination timetable entry?"))return;const d=await sb.from("exam_timetables").delete().eq("id",btn.dataset.deleteExam);if(d.error){document.getElementById("examTimetableStatus").textContent=getErrorMessage(d.error);return;}await renderExamRows(document.getElementById("examClassFilter").value,"examTimetableList");}));
+      }
+    };
+    if(principal){
+      const filter=document.getElementById("examClassFilter");
+      const refresh=()=>renderExamRows(filter.value,"examTimetableList").catch(e=>{document.getElementById("examTimetableList").textContent=getErrorMessage(e);});
+      filter.addEventListener("change",refresh);
+      if(!isHistoricalExamView){
+        const reset=()=>{["examEditId","examName","examSubject","examDate","examStart","examEnd","examInstructions"].forEach(id=>document.getElementById(id).value="");document.getElementById("saveExamTimetable").textContent="Save Exam Timetable";document.getElementById("cancelExamEdit").style.display="none";};
+        document.getElementById("cancelExamEdit").addEventListener("click",reset);
+        document.getElementById("saveExamTimetable").addEventListener("click",async()=>{
+          const id=document.getElementById("examEditId").value,exam_name=document.getElementById("examName").value.trim(),class_id=document.getElementById("examClass").value,subject=document.getElementById("examSubject").value.trim(),exam_date=document.getElementById("examDate").value,start_time=document.getElementById("examStart").value,end_time=document.getElementById("examEnd").value,instructions=document.getElementById("examInstructions").value.trim();
+          const status=document.getElementById("examTimetableStatus");
+          if(!exam_name||!class_id||!subject||!exam_date||!start_time||!end_time||end_time<=start_time){status.textContent="Please complete all required fields and check the paper timing.";return;}
+          const payload={academic_year_id:examYear.id,class_id,exam_name,exam_date,subject,start_time,end_time,instructions:instructions||null,created_by:currentProfile.user_id,updated_at:new Date().toISOString()};
+          const save=id?await sb.from("exam_timetables").update(payload).eq("id",id):await sb.from("exam_timetables").insert(payload);
+          if(save.error){status.textContent=getErrorMessage(save.error);return;}
+          status.textContent="Examination timetable saved.";reset();await refresh();
+        });
+      }
+      await refresh();
+    } else {
+      const childSelect=document.getElementById("parentExamClass");
+      const refresh=()=>renderExamRows(childSelect.value,"parentExamTimetableList").catch(e=>{document.getElementById("parentExamTimetableList").textContent=getErrorMessage(e);});
+      childSelect.addEventListener("change",refresh);await refresh();
+    }
+    return;
+  }
+
+  if(moduleName==="Period Table"){
     const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const activeYear=await getViewAcademicYear();
     const historicalTimetable=principal&&isHistoricalAcademicYearView();
