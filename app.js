@@ -2338,12 +2338,21 @@ async function showCompleteStudentProfile(
     if(effectiveClassId)attendanceQuery=attendanceQuery.eq("class_id",effectiveClassId);
     if(attendanceYear?.start_date)attendanceQuery=attendanceQuery.gte("attendance_date",attendanceYear.start_date);
     if(attendanceYear?.end_date)attendanceQuery=attendanceQuery.lte("attendance_date",attendanceYear.end_date);
-    let classDaysQuery=effectiveClassId
-      ? sb.from("attendance").select("attendance_date").eq("class_id",effectiveClassId)
-      : Promise.resolve({data:[],error:null});
-    if(effectiveClassId&&attendanceYear?.start_date)classDaysQuery=classDaysQuery.gte("attendance_date",attendanceYear.start_date);
-    if(effectiveClassId&&attendanceYear?.end_date)classDaysQuery=classDaysQuery.lte("attendance_date",attendanceYear.end_date);
-    if(effectiveClassId)classDaysQuery=classDaysQuery.range(0,9999);
+    const loadClassDays=async()=>{
+      if(!effectiveClassId)return {data:[],error:null};
+      const rows=[];let offset=0;
+      while(true){
+        let query=sb.from("attendance").select("attendance_date").eq("class_id",effectiveClassId);
+        if(attendanceYear?.start_date)query=query.gte("attendance_date",attendanceYear.start_date);
+        if(attendanceYear?.end_date)query=query.lte("attendance_date",attendanceYear.end_date);
+        const page=await query.range(offset,offset+999);
+        if(page.error)return {data:[],error:page.error};
+        const batch=page.data||[];rows.push(...batch);
+        if(batch.length<1000)break;
+        offset+=1000;
+      }
+      return {data:rows,error:null};
+    };
 
     let feeQuery=sb.from("fee_records")
       .select("id,fee_title,fee_type,amount,due_date,fee_month,academic_year_id,created_at")
@@ -2367,7 +2376,7 @@ async function showCompleteStudentProfile(
       resultQuery.order("created_at",{ascending:false}).limit(500),
       sb.from("fee_receipts").select("id,amount_received,payment_date,payment_method,receipt_number,amount_applied,amount_credited")
         .eq("student_id",studentId).order("payment_date",{ascending:false}),
-      classDaysQuery
+      loadClassDays()
     ]);
 
     if (attendanceResult.error) throw attendanceResult.error;
