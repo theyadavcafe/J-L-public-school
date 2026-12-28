@@ -3961,12 +3961,35 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Notices"){
     const noticeViewYear=await getViewAcademicYear();
     let canPublish=principal && !isHistoricalAcademicYearView();
-    if(teacher){const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();if(pr.error)throw pr.error;canPublish=!!pr.data?.can_publish_notices;}
-    let noticeClasses=[];
+    let noticeClasses=[], classInchargeClasses=[], classInchargeStudents=[];
+    if(teacher){
+      const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();
+      if(pr.error)throw pr.error;
+      const ta=await sb.from("teacher_assignments").select("class_id").eq("teacher_user_id",currentProfile.user_id).eq("is_class_incharge",true);
+      if(ta.error)throw ta.error;
+      const inchargeIds=[...new Set((ta.data||[]).map(x=>x.class_id).filter(Boolean))];
+      if(inchargeIds.length){
+        const cr=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",noticeViewYear.id).eq("is_active",true).in("id",inchargeIds).order("class_name");
+        if(cr.error)throw cr.error;
+        classInchargeClasses=cr.data||[];
+        if(classInchargeClasses.length){
+          const sr=await sb.from("students").select("id,full_name,admission_number,class_id").eq("status","active").in("class_id",classInchargeClasses.map(x=>x.id)).order("full_name");
+          if(sr.error)throw sr.error;
+          classInchargeStudents=sr.data||[];
+        }
+      }
+      canPublish=!!pr.data?.can_publish_notices || classInchargeClasses.length>0;
+    }
     if(canPublish&&principal){const cr=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",noticeViewYear.id).eq("is_active",true).order("class_name");if(cr.error)throw cr.error;noticeClasses=cr.data||[];}
-    content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Notice Type</label><select id="noticeAudience"><option value="school">School Notice — Parents & Students</option><option value="teachers">Teacher Notice — Teachers Only</option></select><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea>'+(principal?'<div id="noticeClassTarget"><h4>Send To Classes</h4><p class="muted">Choose one class, multiple classes, or select all classes. No selection means all classes.</p><div class="notice-select-all-row"><input type="checkbox" id="noticeSelectAll"><label for="noticeSelectAll">Select All Classes</label></div><div id="noticeClassChoices" class="notice-class-list">'+noticeClasses.map(k=>'<div class="notice-class-option"><input type="checkbox" class="notice-class-choice" id="noticeClass_'+safe(k.id)+'" value="'+safe(k.id)+'"><label for="noticeClass_'+safe(k.id)+'">'+safe(k.class_name)+(k.section?' - '+safe(k.section):'')+'</label></div>').join("")+ '</div></div>':'')+'<button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
+    content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Notice Type</label><select id="noticeAudience"><option value="school">School Notice — Parents & Students</option><option value="teachers">Teacher Notice — Teachers Only</option></select><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea>'+(principal?'<div id="noticeClassTarget"><h4>Send To Classes</h4><p class="muted">Choose one class, multiple classes, or select all classes. No selection means all classes.</p><div class="notice-select-all-row"><input type="checkbox" id="noticeSelectAll"><label for="noticeSelectAll">Select All Classes</label></div><div id="noticeClassChoices" class="notice-class-list">'+noticeClasses.map(k=>'<div class="notice-class-option"><input type="checkbox" class="notice-class-choice" id="noticeClass_'+safe(k.id)+'" value="'+safe(k.id)+'"><label for="noticeClass_'+safe(k.id)+'">'+safe(k.class_name)+(k.section?' - '+safe(k.section):'')+'</label></div>').join("")+ '</div></div>':(classInchargeClasses.length?'<div class="panel" id="inchargeNoticeTarget"><h4>Send To Your Class</h4><label>Notice Recipient</label><select id="inchargeNoticeMode"><option value="class">Entire Class — All Parents</option><option value="student">One Student — Their Parents Only</option></select><label>Class / Section</label><select id="inchargeNoticeClass">'+classInchargeClasses.map(k=>'<option value="'+safe(k.id)+'">'+safe(k.class_name)+(k.section?' - '+safe(k.section):'')+'</option>').join("")+'</select><div id="inchargeStudentWrap" style="display:none"><label>Student</label><select id="inchargeNoticeStudent"><option value="">Select student</option>'+classInchargeStudents.map(s=>'<option value="'+safe(s.id)+'" data-class="'+safe(s.class_id)+'">'+safe(s.full_name)+' · '+safe(s.admission_number||'')+'</option>').join("")+'</select></div><p class="muted">Only parents linked to the selected child or children in your assigned in-charge class will receive this notice.</p></div>':'') )+'<button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
     const audienceSelect=canPublish?document.getElementById("noticeAudience"):null;
-    if(audienceSelect&&principal){audienceSelect.addEventListener("change",()=>{const box=document.getElementById("noticeClassTarget");if(box)box.style.display=audienceSelect.value==="teachers"?"none":"";});}
+    if(audienceSelect&&(principal||classInchargeClasses.length)){audienceSelect.addEventListener("change",()=>{const box=document.getElementById("noticeClassTarget")||document.getElementById("inchargeNoticeTarget");if(box)box.style.display=audienceSelect.value==="teachers"?"none":"";});}
+    if(classInchargeClasses.length&&!principal){
+      const mode=document.getElementById("inchargeNoticeMode"),classBox=document.getElementById("inchargeNoticeClass"),studentWrap=document.getElementById("inchargeStudentWrap"),studentBox=document.getElementById("inchargeNoticeStudent");
+      const refreshStudents=()=>{if(!studentBox)return;[...studentBox.options].forEach((o,i)=>{if(i>0)o.hidden=o.dataset.class!==classBox.value;});studentBox.value="";};
+      mode.addEventListener("change",()=>{studentWrap.style.display=mode.value==="student"?"":"none";});
+      classBox.addEventListener("change",refreshStudents);refreshStudents();
+    }
     if(canPublish&&principal){
       const allBox=document.getElementById("noticeSelectAll"),choices=[...document.querySelectorAll(".notice-class-choice")];
       allBox.addEventListener("change",()=>choices.forEach(x=>x.checked=allBox.checked));
@@ -3976,11 +3999,23 @@ async function openDataModule(moduleName, content) {
       const button=document.getElementById("publishNotice");if(button.disabled)return;
       const title=document.getElementById("noticeTitle").value.trim(),messageText=document.getElementById("noticeMessage").value.trim(),audience=audienceSelect?.value||"school";if(!title||!messageText){msg("noticeStatus","A title and message are required.",true);return;}
       const selectedClassIds=principal&&audience==="school"?[...document.querySelectorAll(".notice-class-choice:checked")].map(x=>x.value):null;
-      const targetClassIds=principal&&audience==="school"&&selectedClassIds.length&&selectedClassIds.length!==noticeClasses.length?selectedClassIds:null;
+      let targetClassIds=principal&&audience==="school"&&selectedClassIds.length&&selectedClassIds.length!==noticeClasses.length?selectedClassIds:null;
+      let targetStudentIds=null;
       if(principal&&audience==="school"&&selectedClassIds.length===0&&!confirm("कोई class select नहीं है। यह notice सभी classes को भेजा जाएगा। जारी रखें?"))return;
+      if(teacher&&classInchargeClasses.length&&!principal&&audience==="school"){
+        const mode=document.getElementById("inchargeNoticeMode").value;
+        const classId=document.getElementById("inchargeNoticeClass").value;
+        if(!classInchargeClasses.some(x=>x.id===classId)){msg("noticeStatus","You can send notices only to your assigned in-charge class.",true);return;}
+        if(mode==="student"){
+          const studentId=document.getElementById("inchargeNoticeStudent").value;
+          const student=classInchargeStudents.find(x=>x.id===studentId&&x.class_id===classId);
+          if(!student){msg("noticeStatus","Select a student from your in-charge class.",true);return;}
+          targetStudentIds=[studentId];targetClassIds=null;
+        }else{targetClassIds=[classId];}
+      }
       button.disabled=true;
       try{
-        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id,target_class_ids:targetClassIds,target_audience:audience,academic_year_id:noticeViewYear.id}).select("id").single();
+        const {data:notice,error}=await sb.from("notices").insert({title,message:messageText,published_by:currentProfile.user_id,target_class_ids:targetClassIds,target_student_ids:targetStudentIds,target_audience:audience,academic_year_id:noticeViewYear.id}).select("id").single();
         if(error)throw error;
         let pushMessage="Notice published successfully.";
         try {
@@ -3991,10 +4026,10 @@ async function openDataModule(moduleName, content) {
           console.error("Notice push send:",pushError);
           pushMessage += " Push delivery setup is pending or failed; the notice is published in the portal.";
         }
-        msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";if(principal){allBox.checked=false;choices.forEach(x=>x.checked=false);}await loadNotices();
+        msg("noticeStatus",pushMessage);document.getElementById("noticeTitle").value="";document.getElementById("noticeMessage").value="";if(principal){allBox.checked=false;choices.forEach(x=>x.checked=false);}if(teacher&&classInchargeClasses.length&&!principal){document.getElementById("inchargeNoticeStudent").value="";}await loadNotices();
       } catch(e){msg("noticeStatus",getErrorMessage(e),true);}finally{button.disabled=false;}
     });
-    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at,target_class_ids,target_audience,academic_year_id").or("academic_year_id.is.null,academic_year_id.eq."+noticeViewYear.id).order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}let visibleClassIds=null;if(currentProfile?.role==="parent"){const pr=await sb.from("parents").select("id").eq("user_id",currentProfile.user_id).maybeSingle();if(pr.error)throw pr.error;if(pr.data){const links=await sb.from("parent_students").select("student_id").eq("parent_id",pr.data.id);if(links.error)throw links.error;const ids=(links.data||[]).map(x=>x.student_id);if(ids.length){const st=await sb.from("students").select("class_id").in("id",ids);if(st.error)throw st.error;visibleClassIds=new Set((st.data||[]).map(x=>x.class_id).filter(Boolean));}else visibleClassIds=new Set();}else visibleClassIds=new Set();}else if(currentProfile?.role==="student"){const st=await sb.from("students").select("class_id").eq("user_id",currentProfile.user_id).maybeSingle();if(st.error)throw st.error;visibleClassIds=new Set(st.data?.class_id?[st.data.class_id]:[]);}if(currentProfile?.role==="parent"||currentProfile?.role==="student"){data=data.filter(n=>(n.target_audience||"school")==="school");}else if(currentProfile?.role==="teacher"){data=data.filter(n=>(n.target_audience||"school")==="school"||(n.target_audience||"school")==="teachers");}if(visibleClassIds){data=data.filter(n=>!Array.isArray(n.target_class_ids)||n.target_class_ids.length===0||n.target_class_ids.some(id=>visibleClassIds.has(id)));}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+((n.target_audience||"school")==="teachers"?"[Teacher Notice] ":"")+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices for your class.</p>";}
+    async function loadNotices(){let data=[],offset=0;const pageSize=1000;while(true){const page=await sb.from("notices").select("title,message,created_at,target_class_ids,target_student_ids,target_audience,academic_year_id").or("academic_year_id.is.null,academic_year_id.eq."+noticeViewYear.id).order("created_at",{ascending:false}).range(offset,offset+pageSize-1);if(page.error)throw page.error;const rows=page.data||[];data.push(...rows);if(rows.length<pageSize)break;offset+=pageSize;}let visibleClassIds=null,visibleStudentIds=null;if(currentProfile?.role==="parent"){const pr=await sb.from("parents").select("id").eq("user_id",currentProfile.user_id).maybeSingle();if(pr.error)throw pr.error;if(pr.data){const links=await sb.from("parent_students").select("student_id").eq("parent_id",pr.data.id);if(links.error)throw links.error;const ids=(links.data||[]).map(x=>x.student_id);visibleStudentIds=new Set(ids);if(ids.length){const st=await sb.from("students").select("class_id").in("id",ids);if(st.error)throw st.error;visibleClassIds=new Set((st.data||[]).map(x=>x.class_id).filter(Boolean));}else visibleClassIds=new Set();}else{visibleClassIds=new Set();visibleStudentIds=new Set();}}else if(currentProfile?.role==="student"){const st=await sb.from("students").select("id,class_id").eq("user_id",currentProfile.user_id).maybeSingle();if(st.error)throw st.error;visibleStudentIds=new Set(st.data?.id?[st.data.id]:[]);visibleClassIds=new Set(st.data?.class_id?[st.data.class_id]:[]);}if(currentProfile?.role==="parent"||currentProfile?.role==="student"){data=data.filter(n=>(n.target_audience||"school")==="school");}else if(currentProfile?.role==="teacher"){data=data.filter(n=>(n.target_audience||"school")==="school"||(n.target_audience||"school")==="teachers");}if(visibleStudentIds){data=data.filter(n=>Array.isArray(n.target_student_ids)&&n.target_student_ids.length?n.target_student_ids.some(id=>visibleStudentIds.has(id)):(!visibleClassIds||!Array.isArray(n.target_class_ids)||n.target_class_ids.length===0||n.target_class_ids.some(id=>visibleClassIds.has(id))));}else if(visibleClassIds){data=data.filter(n=>!Array.isArray(n.target_class_ids)||n.target_class_ids.length===0||n.target_class_ids.some(id=>visibleClassIds.has(id)));}document.getElementById("noticeList").innerHTML=data.map(n=>'<article class="class-row"><b>'+((n.target_audience||"school")==="teachers"?"[Teacher Notice] ":"")+safe(n.title)+'</b><p>'+safe(n.message)+'</p><small>'+safe(formatDate(n.created_at))+'</small></article>').join("")||"<p>No notices for your class.</p>";}
     await loadNotices();return;
   }
 
