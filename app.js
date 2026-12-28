@@ -3536,6 +3536,7 @@ async function openDataModule(moduleName, content) {
         const class_id=document.getElementById("hwClass").value;
         const due_date=document.getElementById("hwDate").value||null;
         const selected=[...subjectBox.querySelectorAll(".hwSubjectCheck:checked")];
+        if(!due_date){msg("hwMessage","Please select the homework date.",true);return;}
         const entries=selected.map(check=>{
           const subject=check.dataset.subject;
           const textarea=subjectBox.querySelector('.hwSubjectText[data-subject="'+CSS.escape(subject)+'"]');
