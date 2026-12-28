@@ -4756,20 +4756,20 @@ async function openDataModule(moduleName, content) {
     content.innerHTML='<h2>Parent Mobile Login Management</h2>'+
       '<div class="panel"><h3>Search Parent by Mobile Number</h3><p>Enter a mobile number and select Search. All children linked to this number will be shown together.</p><label>Parent Mobile Number</label><input id="parentChildrenSearchPhone" type="tel" inputmode="numeric" placeholder="10-digit mobile number"><button type="button" id="searchParentChildrenButton">Search</button><p id="searchParentChildrenStatus"></p><div id="searchParentChildrenResults"></div></div>'+
       '<div class="panel"><h3>Create Parent Login</h3><p>The mobile number will be the Parent Login ID. A password will be generated for a new number. If the same number is entered again, children will be added to the existing login and its password will remain unchanged.</p>'+
-      '<label>Parent Name</label><input id="parentLoginName" placeholder="Parent name">'+
+      '<input id="parentLoginName" type="hidden">'+
       '<label>Parent Mobile Number (Login ID)</label><input id="parentLoginPhone" type="tel" placeholder="Father ya Mother 10 digit number">'+
-      '<label>Who does this number belong to?</label><select id="parentLoginRelation"><option value="Father">Father</option><option value="Mother">Mother</option><option value="Guardian">Guardian</option><option value="Parent">Parent / Common Number</option></select>'+
+      '<input id="parentLoginRelation" type="hidden" value="Parent">'+
       '<p class="muted">Enter the number that should be used for the login. The system will search both the Father Mobile and Mother Mobile fields. If the number is not listed, you can select children manually.</p>'+
       '<div id="parentLoginLinkedChildren" class="panel muted">When you enter a mobile number, all children with that number saved in the Father or Mother mobile field will appear here.</div>'+
-      '<label id="parentLoginStudentLabel">Select Child / Children</label><select id="parentLoginStudents" multiple size="8" style="min-height:170px"></select>'+
-      '<p class="muted">To select multiple children, hold Ctrl while selecting. On a Chromebook, use the Ctrl key.</p>'+
-      '<button type="button" id="createParentLoginButton">Create / Update Parent Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
+      '<label id="parentLoginStudentLabel" hidden>Children</label><select id="parentLoginStudents" multiple hidden></select>'+
+      ''+
+      '<button type="button" id="createParentLoginButton">Create Parents Login</button> <button type="button" id="createUpdateParentLoginButton">Create &amp; Update Parents Login</button><p id="parentLoginStatus"></p><div id="parentLoginResult"></div></div>'+
       '<div class="panel"><h3>Reset Parent Password</h3><p>A new temporary password will be generated for the registered mobile number. The previous password cannot be retrieved.</p><label>Parent Mobile Number</label><input id="resetFamilyPhone" type="tel" placeholder="10-digit mobile number"><button id="resetFamilyButton">Generate New Password</button><p id="resetFamilyMessage"></p><div id="resetFamilyResult"></div></div>'+
       '<div class="panel"><h3>Registered Parent Mobile Logins</h3><div id="parentLoginDirectory">Loading...</div></div>';
     const studentSelect=document.getElementById("parentLoginStudents");
     const linkedChildrenBox=document.getElementById("parentLoginLinkedChildren");
     const studentLabel=document.getElementById("parentLoginStudentLabel");
-    const studentResult=await sb.from("students").select("id,full_name,admission_number,father_phone,mother_phone,classes(class_name,section)").order("full_name");
+    const studentResult=await sb.from("students").select("id,full_name,admission_number,father_name,father_phone,mother_name,mother_phone,classes(class_name,section)").order("full_name");
     if(studentResult.error)throw studentResult.error;
     const allParentLoginStudents=studentResult.data||[];
     const studentOption=s=>'<option value="'+safe(s.id)+'">'+safe(s.full_name)+' · '+safe(s.admission_number||"")+' · '+safe(s.classes?.class_name||"")+' '+safe(s.classes?.section||"")+'</option>';
@@ -4802,6 +4802,8 @@ async function openDataModule(moduleName, content) {
           document.getElementById("parentLoginName").readOnly=true;
         }else{
           document.getElementById("parentLoginName").readOnly=false;
+          const namedMatch=phoneMatches.find(student=>normalizePhone(student.father_phone)?.slice(-10)===key && student.father_name) || phoneMatches.find(student=>normalizePhone(student.mother_phone)?.slice(-10)===key && student.mother_name) || phoneMatches.find(student=>student.father_name||student.mother_name);
+          document.getElementById("parentLoginName").value=namedMatch ? (normalizePhone(namedMatch.father_phone)?.slice(-10)===key ? namedMatch.father_name : namedMatch.mother_name) : "";
         }
         const linked=(parent?.parent_students||[]).map(link=>link.students).filter(Boolean);
         const unique=new Map();
@@ -4910,7 +4912,7 @@ async function openDataModule(moduleName, content) {
       const student_ids=Array.from(studentSelect.selectedOptions).map(o=>o.value);
       const status=document.getElementById("parentLoginStatus"),result=document.getElementById("parentLoginResult"),button=document.getElementById("createParentLoginButton");
       result.innerHTML="";
-      if(!full_name||!normalizePhone(phone)||!student_ids.length){status.textContent="Enter the parent name, a valid 10-digit mobile number, and select at least one student.";return;}
+      if(!normalizePhone(phone)||!student_ids.length){status.textContent="Enter a valid 10-digit mobile number. Children are detected automatically from Father/Mother mobile fields.";return;}
       if(!confirm("Use this mobile number as the Parent Login ID and link the selected students? If the number is already registered, its existing password will remain unchanged."))return;
       button.disabled=true;status.textContent="Processing the parent login...";
       try{
