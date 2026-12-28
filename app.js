@@ -1621,9 +1621,14 @@ async function openStudents(content) {
           <label>Student Full Name *</label>
           <input id="studentName" required>
 
+          <label>Class / Section *</label>
+          <select id="studentClass" required>
+            <option value="">Select Class</option>
+          </select>
+
           <label>Class Roll Number *</label>
-          <input id="studentRollNumber" type="number" min="1" step="1" required ${isPrincipal ? "readonly" : ""} placeholder="${isPrincipal ? "Select class to auto-assign" : "1, 2, 3..."}">
-          <small id="studentRollHint" class="muted">${isPrincipal ? "Class select karte hi next roll number automatically fill hoga." : "Each student in this class must have a unique roll number."}</small>
+          <input id="studentRollNumber" type="number" min="1" step="1" required readonly placeholder="Select class to auto-assign">
+          <small id="studentRollHint" class="muted">Class select karte hi next roll number automatically fill hoga.</small>
 
           <div class="form-grid">
             <div>
@@ -1644,10 +1649,6 @@ async function openStudents(content) {
           <label>Admission Date</label>
           <input id="studentAdmissionDate" type="date">
 
-          <label>Class / Section</label>
-          <select id="studentClass" required>
-            <option value="">Select Class</option>
-          </select>
           ${isPrincipal ? `
             <label>Admission Fee Override (₹) — optional</label>
             <input id="studentAdmissionFeeOverride" type="number" min="0" step="0.01" placeholder="Blank chhodein to class-wise annual fee lagegi">
