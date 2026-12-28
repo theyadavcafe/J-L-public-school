@@ -3961,11 +3961,11 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Notices"){
     const noticeViewYear=await getViewAcademicYear();
     let canPublish=principal && !isHistoricalAcademicYearView();
-    let noticeClasses=[], classInchargeClasses=[], classInchargeStudents=[];
+    let noticeClasses=[], classInchargeClasses=[], classInchargeStudents=[], teacherCanPublishAll=false;
     if(teacher){
       const pr=await sb.from("profiles").select("can_publish_notices").eq("user_id",currentProfile.user_id).single();
       if(pr.error)throw pr.error;
-      const ta=await sb.from("teacher_assignments").select("class_id").eq("teacher_user_id",currentProfile.user_id).eq("is_class_incharge",true);
+      const ta=await sb.from("teacher_assignments").select("class_id") .eq("teacher_user_id",currentProfile.user_id).or("is_class_incharge.eq.true,assignment_type.eq.class_incharge");
       if(ta.error)throw ta.error;
       const inchargeIds=[...new Set((ta.data||[]).map(x=>x.class_id).filter(Boolean))];
       if(inchargeIds.length){
@@ -3978,11 +3978,13 @@ async function openDataModule(moduleName, content) {
           classInchargeStudents=sr.data||[];
         }
       }
-      canPublish=!!pr.data?.can_publish_notices || classInchargeClasses.length>0;
+      teacherCanPublishAll=!!pr.data?.can_publish_notices;
+      canPublish=teacherCanPublishAll || classInchargeClasses.length>0;
     }
     if(canPublish&&principal){const cr=await sb.from("classes").select("id,class_name,section").eq("academic_year_id",noticeViewYear.id).eq("is_active",true).order("class_name");if(cr.error)throw cr.error;noticeClasses=cr.data||[];}
     content.innerHTML='<h2>School Notices</h2>'+(canPublish?'<div class="panel"><h3>Publish Notice</h3><label>Notice Type</label><select id="noticeAudience"><option value="school">School Notice — Parents & Students</option><option value="teachers">Teacher Notice — Teachers Only</option></select><label>Title</label><input id="noticeTitle"><label>Message</label><textarea id="noticeMessage" rows="5"></textarea>'+(principal?'<div id="noticeClassTarget"><h4>Send To Classes</h4><p class="muted">Choose one class, multiple classes, or select all classes. No selection means all classes.</p><div class="notice-select-all-row"><input type="checkbox" id="noticeSelectAll"><label for="noticeSelectAll">Select All Classes</label></div><div id="noticeClassChoices" class="notice-class-list">'+noticeClasses.map(k=>'<div class="notice-class-option"><input type="checkbox" class="notice-class-choice" id="noticeClass_'+safe(k.id)+'" value="'+safe(k.id)+'"><label for="noticeClass_'+safe(k.id)+'">'+safe(k.class_name)+(k.section?' - '+safe(k.section):'')+'</label></div>').join("")+ '</div></div>':(classInchargeClasses.length?'<div class="panel" id="inchargeNoticeTarget"><h4>Send To Your Class</h4><label>Notice Recipient</label><select id="inchargeNoticeMode"><option value="class">Entire Class — All Parents</option><option value="student">One Student — Their Parents Only</option></select><label>Class / Section</label><select id="inchargeNoticeClass">'+classInchargeClasses.map(k=>'<option value="'+safe(k.id)+'">'+safe(k.class_name)+(k.section?' - '+safe(k.section):'')+'</option>').join("")+'</select><div id="inchargeStudentWrap" style="display:none"><label>Student</label><select id="inchargeNoticeStudent"><option value="">Select student</option>'+classInchargeStudents.map(s=>'<option value="'+safe(s.id)+'" data-class="'+safe(s.class_id)+'">'+safe(s.full_name)+' · '+safe(s.admission_number||'')+'</option>').join("")+'</select></div><p class="muted">Only parents linked to the selected child or children in your assigned in-charge class will receive this notice.</p></div>':'') )+'<button id="publishNotice">Publish Notice</button><p id="noticeStatus"></p></div>':'')+'<div class="panel"><h3>Latest Notices</h3><div id="noticeList">Loading...</div></div>';
     const audienceSelect=canPublish?document.getElementById("noticeAudience"):null;
+    if(audienceSelect&&teacher&&classInchargeClasses.length&&!teacherCanPublishAll){const teacherOption=audienceSelect.querySelector('option[value="teachers"]');if(teacherOption)teacherOption.disabled=true;}
     if(audienceSelect&&(principal||classInchargeClasses.length)){audienceSelect.addEventListener("change",()=>{const box=document.getElementById("noticeClassTarget")||document.getElementById("inchargeNoticeTarget");if(box)box.style.display=audienceSelect.value==="teachers"?"none":"";});}
     if(classInchargeClasses.length&&!principal){
       const mode=document.getElementById("inchargeNoticeMode"),classBox=document.getElementById("inchargeNoticeClass"),studentWrap=document.getElementById("inchargeStudentWrap"),studentBox=document.getElementById("inchargeNoticeStudent");
