@@ -5287,69 +5287,95 @@ async function exportSchoolBackup() {
 
     const workbook = XLSX.utils.book_new();
 
-    // SHEET 1 — Student Master. Keep useful student fields, but never export internal IDs.
-    const studentMeta = catalogByName.get("students");
-    const studentExtraKeys = (studentMeta.columns || []).filter(key =>
-      !isTechnicalColumn(key) &&
-      !["admission_number","full_name","date_of_birth","admission_date","status","gender",
-        "father_name","father_phone","mother_name","mother_phone","guardian_name",
-        "guardian_relation","guardian_phone","address","emergency_contact_name",
-        "emergency_contact_phone","roll_number"].includes(key)
-    );
-    const studentHeaders = [
-      "Admission Number","Student Name","Class / Section","Roll Number","Gender",
-      "Date of Birth","Admission Date","Student Status","Academic Session","Enrolment Status",
-      "Father Name","Father Mobile","Mother Name","Mother Mobile","Guardian Name",
-      "Guardian Relation","Guardian Mobile","Home Address","Emergency Contact Name",
-      "Emergency Contact Mobile","Linked Parent Account(s)"
-    ];
-    for (const key of studentExtraKeys) {
-      const label = labelFor(key);
-      const normalisedLabel = label.toLowerCase().replace(/[^a-z0-9]+/g, "");
-      if (/^(studentrecordid|classid|sessionid|academicyearid|loginid|loginaccountid|userid)$/.test(normalisedLabel)) continue;
-      if (!studentHeaders.includes(label)) studentHeaders.push(label);
+    // SHEET 1 — Student Master. Exactly the Principal-requested fields, class-wise.
+    // Fee totals are calculated only for the student's resolved academic session.
+    const paidByFeeForMaster = new Map();
+    for (const payment of (dataByTable.fee_payments || [])) {
+      paidByFeeForMaster.set(payment.fee_record_id,
+        (paidByFeeForMaster.get(payment.fee_record_id) || 0) +
+        Math.round(Number(payment.amount_paid || 0) * 100));
     }
+    const feeTotalsByStudentSession = new Map();
+    for (const fee of (dataByTable.fee_records || [])) {
+      const key = String(fee.student_id || "") + "|" + String(fee.academic_year_id || "");
+      const totalPaise = Math.round(Number(
+        fee.amount ?? (Number(fee.gross_amount || 0) - Number(fee.discount_amount || 0))
+      ) * 100);
+      const paidPaise = paidByFeeForMaster.get(fee.id) || 0;
+      const current = feeTotalsByStudentSession.get(key) || { total:0, paid:0 };
+      current.total += totalPaise;
+      current.paid += paidPaise;
+      feeTotalsByStudentSession.set(key, current);
+    }
+
+    const studentHeaders = [
+      "Admission Number",
+      "Class",
+      "Student Name",
+      "Roll Number",
+      "Gender",
+      "Date of Birth",
+      "Admission Date",
+      "Student Status",
+      "Academic Session",
+      "Father Name",
+      "Mother Name",
+      "Parent Mobile Number",
+      "Home Address",
+      "Total Session Fee (INR)",
+      "Fee Paid (INR)",
+      "Pending Fee (INR)"
+    ];
     const studentRows = students.map(student => {
       const resolved = resolveStudentClass(student);
       const classLabel = resolved.classRow
         ? [resolved.classRow.class_name, resolved.classRow.section].filter(Boolean).join(" - ")
         : "Not Assigned";
-      const parentSummary = (parentsByStudent.get(student.id) || []).map(parent =>
-        [parent.name, parent.phone, parent.relation].filter(Boolean).join(" — ")
-      ).join(" | ");
-      const row = {
+      const sessionKey = String(student.id) + "|" + String(resolved.sessionRow?.id || "");
+      const feeTotals = feeTotalsByStudentSession.get(sessionKey) || { total:0, paid:0 };
+      const totalSessionFee = feeTotals.total / 100;
+      const feePaid = feeTotals.paid / 100;
+      const pendingFee = Math.max(0, feeTotals.total - feeTotals.paid) / 100;
+      return {
         "Admission Number":student.admission_number ?? "",
+        "Class":classLabel,
         "Student Name":student.full_name ?? "",
-        "Class / Section":classLabel,
         "Roll Number":student.roll_number ?? "",
         "Gender":student.gender ?? "",
         "Date of Birth":student.date_of_birth ?? "",
         "Admission Date":student.admission_date ?? "",
-        "Student Status":student.status ?? "",
+        "Student Status":student.status ?? resolved.enrolment?.enrollment_status ?? "",
         "Academic Session":resolved.sessionRow?.name ?? "",
-        "Enrolment Status":resolved.enrolment?.enrollment_status ?? "",
         "Father Name":student.father_name ?? "",
-        "Father Mobile":student.father_phone ?? "",
         "Mother Name":student.mother_name ?? "",
-        "Mother Mobile":student.mother_phone ?? "",
-        "Guardian Name":student.guardian_name ?? "",
-        "Guardian Relation":student.guardian_relation ?? "",
-        "Guardian Mobile":student.guardian_phone ?? "",
+        "Parent Mobile Number":student.father_phone || student.mother_phone || "",
         "Home Address":student.address ?? "",
-        "Emergency Contact Name":student.emergency_contact_name ?? "",
-        "Emergency Contact Mobile":student.emergency_contact_phone ?? "",
-        "Linked Parent Account(s)":parentSummary
+        "Total Session Fee (INR)":totalSessionFee,
+        "Fee Paid (INR)":feePaid,
+        "Pending Fee (INR)":pendingFee
       };
-      for (const key of studentExtraKeys) row[labelFor(key)] =
-        Array.isArray(student[key]) || (student[key] && typeof student[key] === "object")
-          ? JSON.stringify(student[key]) : (student[key] ?? "");
-      return row;
-    });
-    const studentSheet = XLSX.utils.json_to_sheet(studentRows.length ? studentRows : [Object.fromEntries(studentHeaders.map(h=>[h,""]))], { header:studentHeaders });
-    studentSheet["!cols"] = studentHeaders.map(header => ({ wch:Math.min(36,Math.max(14,header.length+3)) }));
+    }).sort((a,b) =>
+      String(a.Class).localeCompare(String(b.Class),"en",{numeric:true,sensitivity:"base"}) ||
+      String(a["Roll Number"]).localeCompare(String(b["Roll Number"]),"en",{numeric:true,sensitivity:"base"}) ||
+      String(a["Student Name"]).localeCompare(String(b["Student Name"]),"en",{numeric:true,sensitivity:"base"})
+    );
+
+    const studentSheet = XLSX.utils.json_to_sheet(
+      studentRows.length ? studentRows : [Object.fromEntries(studentHeaders.map(h=>[h,""]))],
+      { header:studentHeaders }
+    );
+    studentSheet["!cols"] = studentHeaders.map(header => ({
+      wch:Math.min(30,Math.max(14,header.length+3))
+    }));
     if (studentRows.length) studentSheet["!autofilter"] = { ref:XLSX.utils.encode_range({
       s:{r:0,c:0}, e:{r:studentRows.length,c:studentHeaders.length-1}
     })};
+    for (let row = 2; row <= studentRows.length + 1; row++) {
+      for (const col of ["N","O","P"]) {
+        const cell = studentSheet[col + row];
+        if (cell) cell.z = '"₹"#,##0.00';
+      }
+    }
     XLSX.utils.book_append_sheet(workbook, studentSheet, "Student Master");
 
     // SHEET 2 — Fee Pending. Balance formula matches the live Principal fee ledger:
