@@ -2321,6 +2321,7 @@ async function showCompleteStudentProfile(
     }
     const effectiveClassId=student.class_id;
     const historicalView=sessionScopedProfile && isHistoricalAcademicYearView();
+    const attendanceYear = profileViewYear || await getActiveAcademicYear();
 
     if (
       hasRole("teacher") &&
@@ -2334,7 +2335,15 @@ async function showCompleteStudentProfile(
     let attendanceQuery=sb.from("attendance")
       .select("attendance_date,status")
       .eq("student_id",studentId);
-    if(sessionScopedProfile && effectiveClassId)attendanceQuery=attendanceQuery.eq("class_id",effectiveClassId);
+    if(effectiveClassId)attendanceQuery=attendanceQuery.eq("class_id",effectiveClassId);
+    if(attendanceYear?.start_date)attendanceQuery=attendanceQuery.gte("attendance_date",attendanceYear.start_date);
+    if(attendanceYear?.end_date)attendanceQuery=attendanceQuery.lte("attendance_date",attendanceYear.end_date);
+    let classDaysQuery=effectiveClassId
+      ? sb.from("attendance").select("attendance_date").eq("class_id",effectiveClassId)
+      : Promise.resolve({data:[],error:null});
+    if(effectiveClassId&&attendanceYear?.start_date)classDaysQuery=classDaysQuery.gte("attendance_date",attendanceYear.start_date);
+    if(effectiveClassId&&attendanceYear?.end_date)classDaysQuery=classDaysQuery.lte("attendance_date",attendanceYear.end_date);
+    if(effectiveClassId)classDaysQuery=classDaysQuery.range(0,9999);
 
     let feeQuery=sb.from("fee_records")
       .select("id,fee_title,fee_type,amount,due_date,fee_month,academic_year_id,created_at")
@@ -2351,22 +2360,25 @@ async function showCompleteStudentProfile(
       .eq("student_id",studentId);
     if(sessionScopedProfile)resultQuery=resultQuery.eq("academic_year_id",profileViewYear.id);
 
-    const [attendanceResult,feeResult,homeworkResult,resultResult,receiptResult]=await Promise.all([
+    const [attendanceResult,feeResult,homeworkResult,resultResult,receiptResult,classDaysResult]=await Promise.all([
       attendanceQuery.order("attendance_date",{ascending:false}).range(0,999),
       feeQuery.order("created_at",{ascending:false}),
       homeworkQuery,
       resultQuery.order("created_at",{ascending:false}).limit(500),
       sb.from("fee_receipts").select("id,amount_received,payment_date,payment_method,receipt_number,amount_applied,amount_credited")
-        .eq("student_id",studentId).order("payment_date",{ascending:false})
+        .eq("student_id",studentId).order("payment_date",{ascending:false}),
+      classDaysQuery
     ]);
 
     if (attendanceResult.error) throw attendanceResult.error;
+    if (classDaysResult.error) throw classDaysResult.error;
     if (feeResult.error) throw feeResult.error;
     if (homeworkResult.error) throw homeworkResult.error;
     if (resultResult.error) throw resultResult.error;
     if (receiptResult.error) throw receiptResult.error;
  
     const attendance = attendanceResult.data || [];
+    const totalDays = new Set((classDaysResult.data || []).map(item => item.attendance_date).filter(Boolean)).size;
     let attendanceOffset = attendance.length;
     while (attendance.length === 1000) {
       let nextAttendanceQuery=sb.from("attendance").select("attendance_date,status").eq("student_id",studentId);
@@ -2431,10 +2443,6 @@ async function showCompleteStudentProfile(
 
     const absentCount = attendance.filter(
       item => item.status === "absent"
-    ).length;
-
-    const lateCount = attendance.filter(
-      item => item.status === "late"
     ).length;
 
     const attendanceNote = attendance.length >= 500
@@ -2507,9 +2515,9 @@ async function showCompleteStudentProfile(
         <div class="profile-section">
           <h3>📋 Attendance Summary</h3>
           <div class="profile-stats">
-            <div><b>${presentCount}</b><span>Present</span></div>
-            <div><b>${absentCount}</b><span>Absent</span></div>
-            <div><b>${lateCount}</b><span>Late</span></div>
+            <div><b>${totalDays}</b><span>Total Days</span></div>
+            <div><b>${presentCount}</b><span>Present Days</span></div>
+            <div><b>${absentCount}</b><span>Absent Days</span></div>
           </div>
 
           ${attendanceNote}
@@ -3431,7 +3439,21 @@ async function openDataModule(moduleName, content) {
         try{
           const records=rows.map(r=>({student_id:r.dataset.id,class_id:sel.value,attendance_date:document.getElementById("attDate").value,status:r.querySelector(".att-status:checked")?.value||"present",marked_by:currentProfile.user_id}));
           const saved=await window.JLPSOffline.save("attendance",records,"student_id,attendance_date");
-          msg("attMessage",records.length+" attendance for "+(saved.offline?"was saved on this device and will sync when internet is available.":"was saved successfully."));
+          let alertStatus="";
+          if(!saved.offline){
+            try{
+              const {data:alertResult,error:alertError}=await sb.functions.invoke("send-attendance-alert",{
+                body:{class_id:sel.value,attendance_date:document.getElementById("attDate").value,academic_year_id:attendanceViewYear.id}
+              });
+              if(alertError)throw alertError;
+              if(!alertResult?.success)throw new Error(alertResult?.error||"Attendance alert delivery did not complete.");
+              alertStatus=" Parent and teacher portal notices created; push alerts sent to "+Number(alertResult.sent||0)+" devices.";
+            }catch(alertError){
+              console.warn("Attendance saved, but parent/teacher alert could not be sent:",alertError);
+              alertStatus=" Attendance saved, but parent/teacher alerts could not be sent: "+getErrorMessage(alertError);
+            }
+          }
+          msg("attMessage",records.length+" attendance "+(saved.offline?"was saved on this device and will sync when internet is available.":"was saved successfully.")+alertStatus);
           await loadHistory();
         }catch(e){msg("attMessage",getErrorMessage(e),true);}finally{button.disabled=false;}
       });
