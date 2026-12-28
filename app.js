@@ -550,16 +550,17 @@ function subscribeToParentNoticeUpdates() {
 
 
 const modules = [
+  // Teacher dashboard order: Students → Attendance → Notices → Homework → Results → Fees → Period Table
   { name: "Students", icon: "🎓", roles: ["principal", "teacher"] },
-  { name: "Teachers", icon: "👩‍🏫", roles: ["principal"] },
-  { name: "Classes", icon: "🏫", roles: ["principal"] },
+  { name: "Attendance", icon: "📝", roles: ["teacher"] },
+  { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
-  { name: "Attendance", icon: "📝", roles: ["teacher"] },
+  { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
   { name: "Period Table", icon: "🕒", roles: ["principal", "teacher"] },
   { name: "Timetable", icon: "📝", roles: ["principal", "parent"] },
-  { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
-  { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
+  { name: "Teachers", icon: "👩‍🏫", roles: ["principal"] },
+  { name: "Classes", icon: "🏫", roles: ["principal"] },
   { name: "Academic Years", icon: "📅", roles: ["principal"] },
   { name: "Student Promotion", icon: "🎓", roles: ["principal"] },
   { name: "Parent Mobile Logins", icon: "📱", roles: ["principal"] },
