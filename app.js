@@ -555,6 +555,7 @@ const modules = [
   { name: "Classes", icon: "🏫", roles: ["principal"] },
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
+  { name: "Attendance", icon: "📝", roles: ["teacher"] },
   { name: "Timetable", icon: "🕒", roles: ["principal", "teacher"] },
   { name: "Fees", icon: "💳", roles: ["principal", "teacher"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
