@@ -237,6 +237,29 @@
           }
         }
         if (!result.error) {
+          if(item.table==="attendance"&&Array.isArray(item.rows)){
+            const groups=new Map();
+            item.rows.forEach(row=>{
+              const key=row.class_id+":"+row.attendance_date;
+              if(!groups.has(key))groups.set(key,{classId:row.class_id,date:row.attendance_date});
+            });
+            const cachedClasses=await snapshot("classes")||[];
+            for(const group of groups.values()){
+              let yearId=cachedClasses.find(cls=>cls.id===group.classId)?.academic_year_id||null;
+              if(!yearId){
+                const classResult=await client.from("classes").select("academic_year_id").eq("id",group.classId).maybeSingle();
+                if(!classResult.error)yearId=classResult.data?.academic_year_id||null;
+              }
+              if(yearId){
+                try{
+                  const alert=await client.functions.invoke("send-attendance-alert",{
+                    body:{class_id:group.classId,attendance_date:group.date,academic_year_id:yearId}
+                  });
+                  if(alert.error||alert.data?.success===false)console.warn("Synced attendance alert could not be sent:",alert.error||alert.data?.error);
+                }catch(alertError){console.warn("Synced attendance alert could not be sent:",alertError);}
+              }
+            }
+          }
           await del(OUTBOX, item.id);
           result=null;
         } else if (networkError(result.error)) {
