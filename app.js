@@ -1365,6 +1365,9 @@ async function loadParentChildren() {
               <button onclick="selectChild('${safe(s.id)}')">
                 View Complete Profile
               </button>
+              <button type="button" class="secondary" onclick="openParentChildAttendance('${safe(s.id)}')">
+                📅 View Attendance
+              </button>
             </div>
           `;
         }).join("") || "<p>No children are linked yet.</p>"}
@@ -1378,7 +1381,7 @@ async function loadParentChildren() {
   }
 }
 
-async function selectChild(studentId) {
+async function selectChild(studentId, focusAttendance = false) {
   if (!hasRole("parent")) return;
 
   const panel = document.getElementById("child-records");
@@ -1414,10 +1417,18 @@ async function selectChild(studentId) {
     `;
 
     await showCompleteStudentProfile(data.id, "parent-complete-profile");
+    if (focusAttendance) {
+      document.getElementById("parent-attendance-section")?.scrollIntoView({behavior:"smooth",block:"start"});
+    }
 
   } catch (error) {
     panel.textContent = "Profile load error: " + getErrorMessage(error);
   }
+}
+
+async function openParentChildAttendance(studentId) {
+  if (!hasRole("parent")) return;
+  await selectChild(studentId, true);
 }
 
 // PARENT RECORDS
@@ -2527,7 +2538,7 @@ async function showCompleteStudentProfile(
           </div>
         </div>
 
-        <div class="profile-section">
+        <div class="profile-section" id="parent-attendance-section">
           <h3>📋 Attendance Summary</h3>
           <div class="profile-stats">
             <div><b>${totalDays}</b><span>Total Days (School Open)</span></div>
