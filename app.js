@@ -554,7 +554,7 @@ function subscribeToParentNoticeUpdates() {
 const modules = [
   // Teacher dashboard order: Students → Attendance → Notices → Homework → Results → Fees → Period Table
   { name: "Students", icon: "🎓", roles: ["principal", "teacher"] },
-  { name: "Attendance", icon: "📝", roles: ["teacher"] },
+  { name: "Attendance", icon: "📝", roles: ["teacher", "parent"] },
   { name: "Notices", icon: "📢", roles: ["principal", "teacher", "parent"] },
   { name: "Homework", icon: "📚", roles: ["principal", "teacher", "parent"] },
   { name: "Results", icon: "📊", roles: ["principal", "teacher", "parent"] },
@@ -3415,6 +3415,39 @@ async function openDataModule(moduleName, content) {
   if(moduleName==="Attendance"){
     const attendanceViewYear=await getViewAcademicYear();
     const historicalAttendance=isHistoricalAcademicYearView();
+    if(parent){
+      content.innerHTML='<h2>📅 Child Attendance</h2><div class="panel"><p>Select a child to see every date\'s attendance separately.</p><label>Child</label><select id="parentAttendanceChild"><option value="">Select child</option></select><div id="parentAttendanceSummary"></div><div id="parentAttendanceDates"></div></div>';
+      const childSelect=document.getElementById("parentAttendanceChild");
+      const summary=document.getElementById("parentAttendanceSummary");
+      const datesBox=document.getElementById("parentAttendanceDates");
+      try{
+        const {data:parentRow,error:parentError}=await sb.from("parents").select("id").eq("user_id",currentProfile.user_id).single();
+        if(parentError)throw parentError;
+        const {data:links,error:linksError}=await sb.from("parent_students").select("students(id,full_name,admission_number,classes(class_name,section))").eq("parent_id",parentRow.id);
+        if(linksError)throw linksError;
+        const children=(links||[]).map(x=>x.students).filter(Boolean);
+        childSelect.innerHTML='<option value="">Select child</option>'+children.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.full_name)+' — '+safe(x.classes?.class_name||"Class not assigned")+' '+safe(x.classes?.section||"")+'</option>').join("");
+        const loadParentAttendance=async()=>{
+          const studentId=childSelect.value;
+          summary.innerHTML="";datesBox.innerHTML="";
+          if(!studentId){datesBox.textContent="Please select a child.";return;}
+          datesBox.textContent="Loading attendance by date...";
+          try{
+            const {data:rows,error}=await sb.from("attendance").select("attendance_date,status").eq("student_id",studentId).order("attendance_date",{ascending:false}).limit(2000);
+            if(error)throw error;
+            const records=rows||[];
+            const present=records.filter(x=>String(x.status).toLowerCase()==="present").length;
+            const absent=records.filter(x=>String(x.status).toLowerCase()==="absent").length;
+            const percent=records.length?Math.round(present/records.length*100):0;
+            summary.innerHTML='<div class="profile-stats"><div><b>'+records.length+'</b><span>Total Attendance Days</span></div><div><b>'+present+'</b><span>Present</span></div><div><b>'+absent+'</b><span>Absent</span></div><div><b>'+percent+'%</b><span>Attendance</span></div></div>';
+            datesBox.innerHTML='<h3>Daily Attendance Record</h3>'+records.map(x=>'<div class="class-row" style="display:flex;justify-content:space-between;gap:12px;align-items:center"><b>'+safe(formatDate(x.attendance_date))+'</b><strong style="color:'+(String(x.status).toLowerCase()==="present"?"#15803d":"#b91c1c")+'">'+safe(String(x.status||"Not marked").toUpperCase())+'</strong></div>').join("")||"<p>No attendance has been recorded for this child yet.</p>";
+          }catch(e){datesBox.textContent="Attendance could not be loaded: "+getErrorMessage(e);}
+        };
+        childSelect.addEventListener("change",loadParentAttendance);
+        if(children.length===1){childSelect.value=children[0].id;await loadParentAttendance();}
+      }catch(e){datesBox.textContent="Parent attendance error: "+getErrorMessage(e);}
+      return;
+    }
     content.innerHTML='<h2>Attendance Management — '+safe(attendanceViewYear?.name||"Academic Session")+'</h2>'+
       (!parent&&!historicalAttendance?'<div class="panel"><h3>Mark / Update Attendance</h3><label>Class</label><select id="attClass"></select><label>Date</label><input id="attDate" type="date" value="'+today+'"><div id="attRoster">Select a class.</div><button id="saveAttendance" disabled>Save Attendance</button><p id="attMessage"></p></div>':'')+
       '<div class="panel"><h3>Attendance History</h3>'+
